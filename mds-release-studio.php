@@ -3,7 +3,7 @@
  * Plugin Name: MDS Release Studio
  * Plugin URI: https://mustydungeon.com
  * Description: Standalone WordPress.org-pristine Artist and Release baseline with catalog editing, native presentation, and extension contracts.
- * Version: 3.2.3
+ * Version: 3.2.4
  * Requires at least: 7.0
  * Requires PHP: 8.0
  * Author: Musty Dungeon Studios
@@ -25,10 +25,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'MDS_RS_VERSION' ) ) {
-	define( 'MDS_RS_VERSION', '3.2.3' );
+	define( 'MDS_RS_VERSION', '3.2.4' );
 }
 if ( ! defined( 'MDS_RS_API_VERSION' ) ) {
-	define( 'MDS_RS_API_VERSION', '3.0.0' );
+	define( 'MDS_RS_VERSION', '3.2.4' );
 }
 if ( ! defined( 'MDS_RS_FILE' ) ) {
 	define( 'MDS_RS_FILE', __FILE__ );

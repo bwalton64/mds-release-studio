@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.2.3
+Stable tag: 3.2.4
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -29,11 +29,11 @@ On WordPress Multisite, the writable Hub can synchronize Release and Artist reco
 
 == Installation ==
 
-1. Upload the `mds-release-studio` folder to `wp-content/plugins`, or upload the plugin ZIP through **Plugins â†’ Add New â†’ Upload Plugin**.
+1. Upload the `mds-release-studio` folder to `wp-content/plugins`, or upload the plugin ZIP through **Plugins Ã¢â€ â€™ Add New Ã¢â€ â€™ Upload Plugin**.
 2. Activate **Release Studio**.
-3. Open **Release Studio â†’ Dashboard**. New users can complete the Artist runway; administrators can switch to **Label** mode.
-4. Review **Release Studio â†’ Settings â†’ General** before publishing.
-5. Create records under **Release Studio â†’ Artists** and **Release Studio â†’ Releases**.
+3. Open **Release Studio Ã¢â€ â€™ Dashboard**. New users can complete the Artist runway; administrators can switch to **Label** mode.
+4. Review **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** before publishing.
+5. Create records under **Release Studio Ã¢â€ â€™ Artists** and **Release Studio Ã¢â€ â€™ Releases**.
 
 == Frequently Asked Questions ==
 
@@ -55,7 +55,7 @@ No. The UPC/EAN and release date determine the catalog state. Draft, pending, fu
 
 = Can I select a custom archive page? =
 
-Yes. Open **Release Studio â†’ Settings â†’ General** and choose a published WordPress page under **Custom Discography / Archive Page**.
+Yes. Open **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** and choose a published WordPress page under **Custom Discography / Archive Page**.
 
 = Can I use Release Studio on WordPress Multisite? =
 
@@ -63,10 +63,11 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 
 = Does Release Studio support AI crawler policies? =
 
-Yes. **Release Studio â†’ Settings â†’ General** includes crawler-protection and licensing-policy controls for catalog pages.
+Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
-
+= 3.2.4 =
+* Fixed: Made proxied Help tray topic cards show useful descriptions and authoritative documentation excerpts consistently, with safe fallback when relay transport is unavailable.
 = 3.2.3 =
 * Added the action-led Artist dashboard and draft-first setup runway with pause and resume support.
 * Added the administrator-only Label pipeline with filtering, readiness, pagination, and private saved views.
@@ -108,7 +109,7 @@ Yes. **Release Studio â†’ Settings â†’ General** includes crawler-prot
 = 2.1.0 =
 
 * Added the native **Catalog / Discography Explorer** (`mds-rs/catalog-explorer` Gutenberg block, `[catalog-explorer]` shortcode, `GET /mds/v1/catalog` public REST endpoint) with server-rendered initial load, live search (title, artist, UPC/EAN), faceted filters (Artist, Release Type, Year, Release Tags, Record Label, Media Format), sorting, active filter chips, bookmarkable URL query sync, configurable **Numbered Pagination** or **Load More**, inline 1-click JIT Audio Preview buttons, and an optional **Use Catalog Explorer on `/release/` Archive Page** toggle in **Default Templates**.
-* Renamed `CsvHandler` â†’ `ImportExportHandler` and `CsvFieldMapper` â†’ `ImportFieldMapper` for format-agnostic CSV/JSON/XML import/export support.
+* Renamed `CsvHandler` Ã¢â€ â€™ `ImportExportHandler` and `CsvFieldMapper` Ã¢â€ â€™ `ImportFieldMapper` for format-agnostic CSV/JSON/XML import/export support.
 * Moved direct Gemini/OpenAI LLM column mapping out of Free Core into companion `mds-metadata` via neutral `mds_rs_import_ai_status` / `mds_rs_import_ai_map_columns` filters for a 100% self-contained, Clean-Core WordPress.org experience.
 
 = 2.0.4 =
@@ -133,7 +134,7 @@ Yes. **Release Studio â†’ Settings â†’ General** includes crawler-prot
 = 2.0.0 =
 
 * Introduced the versioned `MDS\ReleaseStudio\Api\ExtensionApi` (`2.0.0`) facade, Unified Audio API (`AudioApi`), and mobile-first **Release Player** (`mds-rs/release-player` / `[release-player]`) with built-in HTML5 preview fallback.
-* Added automatic theme color-scheme detection (`ThemeScheme`) via WordPress Global Styles (`theme.json`), sticky real-time **Live Preview** and starter presets (**Auto-Match Theme**, **Twenty Twenty-Five â€” Light**, **Twenty Twenty-Five â€” Evening**) across both **Block Defaults** and **Default Templates**, and a unified theme-swatch color picker across all four Gutenberg blocks.
+* Added automatic theme color-scheme detection (`ThemeScheme`) via WordPress Global Styles (`theme.json`), sticky real-time **Live Preview** and starter presets (**Auto-Match Theme**, **Twenty Twenty-Five Ã¢â‚¬â€ Light**, **Twenty Twenty-Five Ã¢â‚¬â€ Evening**) across both **Block Defaults** and **Default Templates**, and a unified theme-swatch color picker across all four Gutenberg blocks.
 * Upgraded Hub-and-Spoke Multisite synchronization with a transport-agnostic `SyncTransportInterface`, asynchronous `SyncQueue` (Action Scheduler with WP-Cron fallback), and lifecycle mirroring (`trash`/`untrash`/`delete`).
 * Replaced legacy Release and Artist meta boxes with tabbed native React workspaces, added Live Preview modals, Cache Management (9 cache plugins), 2-tier Artist/Release routing, and Media Formats multi-format Buy Now modals.
 * Retired the legacy `Audio Player Manager` tab and `MDS_RS_*` global class aliases; see `changelog.md` for full details.

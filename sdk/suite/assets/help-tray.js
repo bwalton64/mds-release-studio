@@ -210,6 +210,30 @@
 			);
 		});
 
+		document.querySelectorAll('[data-mds-docs-excerpt="1"]').forEach(function (excerptEl) {
+			var qs = new URLSearchParams();
+			qs.set('plugin', excerptEl.dataset.plugin || '');
+			qs.set('tab', 'manual');
+			qs.set('section', excerptEl.dataset.section || '');
+			qs.set('paragraphs', '1');
+			qs.set('format', 'text');
+
+			window.wp
+				.apiFetch({ path: (config.queryEndpoint || '/mds-docs/v1/query') + '?' + qs.toString() })
+				.then(function (data) {
+					var excerpt = data && data.excerpt ? String(data.excerpt).trim() : '';
+					if (!excerpt) {
+						excerptEl.dataset.loadState = 'fallback';
+						return;
+					}
+					excerptEl.textContent = excerpt;
+					excerptEl.dataset.loadState = 'docs';
+				})
+				.catch(function () {
+					excerptEl.dataset.loadState = 'fallback';
+				});
+		});
+
 		var form = document.getElementById('mds-docs-tray-ai-form');
 		if (!form) {
 			return;

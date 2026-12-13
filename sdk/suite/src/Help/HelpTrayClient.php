@@ -161,14 +161,27 @@ final class HelpTrayClient {
 			'settings-customization'   => __( 'Settings & Customization', 'mds-system-manager' ),
 			'troubleshooting-faq'      => __( 'Troubleshooting & FAQ', 'mds-system-manager' ),
 		);
+		$descriptions = array(
+			'overview-getting-started' => __( 'Learn what this product manages, its prerequisites, and the first steps to get started.', 'mds-system-manager' ),
+			'core-workflows'           => __( 'Follow the primary workflows and complete common tasks from start to finish.', 'mds-system-manager' ),
+			'settings-customization'   => __( 'Review the available settings, defaults, and supported customization options.', 'mds-system-manager' ),
+			'troubleshooting-faq'      => __( 'Find answers to common issues, diagnostics, and recovery questions.', 'mds-system-manager' ),
+		);
 
-		echo '<div class="mds-docs-tray"><p>' . esc_html( $label ) . '</p><ul class="mds-docs-tray__list">';
+		echo '<div class="mds-docs-tray"><p class="mds-docs-tray__intro">';
+		printf(
+			/* translators: %s: active admin screen label */
+			esc_html__( 'Contextual documentation for %s. Select any guide below to open it in a popup without leaving this screen.', 'mds-system-manager' ),
+			'<strong id="mds-docs-tray-screen-label">' . esc_html( $label ) . '</strong>'
+		);
+		echo '</p><ul class="mds-docs-tray__list">';
 		foreach ( $topics as $sec_slug => $sec_label ) {
 			printf(
-				'<li class="mds-docs-tray__item"><button type="button" class="button-link mds-docs-help-open" data-plugin="%1$s" data-tab="manual" data-section="%2$s" data-heading="">%3$s</button></li>',
+				'<li class="mds-docs-tray__item"><button type="button" class="button-link mds-docs-help-open" data-plugin="%1$s" data-tab="manual" data-section="%2$s" data-heading="">%3$s</button><p class="mds-docs-tray__excerpt" data-mds-docs-excerpt="1" data-load-state="pending" data-plugin="%1$s" data-section="%2$s">%4$s</p></li>',
 				esc_attr( $plugin ),
 				esc_attr( $sec_slug ),
-				esc_html( $sec_label )
+				esc_html( $sec_label ),
+				esc_html( $descriptions[ $sec_slug ] )
 			);
 		}
 		echo '</ul></div>';
