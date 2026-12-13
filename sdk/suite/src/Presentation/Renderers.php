@@ -119,13 +119,22 @@ final class Renderers {
 		if ( null === $context || empty( $context['audio']['available'] ) ) {
 			return '';
 		}
-		$attributes = Runtime::policy( 'release-player', $attributes );
-		$preview    = esc_url( (string) ( $context['audio']['preview_url'] ?? '' ) );
-		$proxy      = esc_url( (string) ( $context['audio']['proxy_url'] ?? '' ) );
-		$artwork    = ! empty( $attributes['showArtwork'] ) ? esc_url( (string) $context['artwork_url'] ) : '';
-		$title      = esc_html( (string) $context['title'] );
-		$artist     = esc_html( (string) $context['artist'] );
-		$tracklist  = '';
+		$attributes     = Runtime::policy( 'release-player', $attributes );
+		$player_allowed = (bool) apply_filters(
+			'mds_suite_sdk_presentation_player_enabled',
+			true,
+			$context,
+			$attributes
+		);
+		if ( ! $player_allowed ) {
+			return '';
+		}
+		$preview   = esc_url( (string) ( $context['audio']['preview_url'] ?? '' ) );
+		$proxy     = esc_url( (string) ( $context['audio']['proxy_url'] ?? '' ) );
+		$artwork   = ! empty( $attributes['showArtwork'] ) ? esc_url( (string) $context['artwork_url'] ) : '';
+		$title     = esc_html( (string) $context['title'] );
+		$artist    = esc_html( (string) $context['artist'] );
+		$tracklist = '';
 		if ( ! empty( $attributes['showTracklist'] ) ) {
 			foreach ( (array) $context['tracks'] as $track ) {
 				$tracklist .= '<li>' . esc_html( (string) ( $track['title'] ?? '' ) ) . '</li>';

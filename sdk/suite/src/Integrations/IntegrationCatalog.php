@@ -70,6 +70,26 @@ final class IntegrationCatalog {
 	 */
 	private static function metadata(): array {
 		return array(
+			'deezer'                => array(
+				'label'      => 'Deezer',
+				'category'   => 'metadata',
+				'runtimes'   => array( 'gateway', 'system-manager' ),
+				'scopes'     => array( 'release' ),
+				'stage'      => 'digital',
+				'auth_mode'  => 'zero_auth',
+				'zero_setup' => true,
+				'priority'   => 'core',
+				'endpoint'   => 'https://api.deezer.com/album/upc:{upc}',
+				'impact'     => 'Zero-auth UPC album metadata, tracklist, artist, artwork, label, release date, and Deezer release links.',
+				'notice'     => 'Gateway uses the public catalog endpoint for server-side metadata lookup. No developer application or consumer credentials are required.',
+				'steps'      => array(
+					'Active automatically—no Deezer developer application is required.',
+					'Run Test Connection to verify the public album-by-UPC endpoint.',
+				),
+				'apply_url'  => 'https://developers.deezer.com/api',
+				'fields'     => array(),
+				'order'      => 5,
+			),
 			'musicbrainz'           => array(
 				'label'      => 'MusicBrainz',
 				'category'   => 'metadata',
@@ -81,6 +101,7 @@ final class IntegrationCatalog {
 				'priority'   => 'core',
 				'endpoint'   => 'https://musicbrainz.org/ws/2/release/ & /artist/',
 				'impact'     => 'Zero-setup open music encyclopedia powering barcode, ISRC, ISWC, tracklist, Cover Art Archive, and Artist MBID lookups.',
+				'notice'     => 'No key is required. MusicBrainz limits by User-Agent and source IP, normally to one request per second, and may return a retryable 503 when globally busy.',
 				'steps'      => array( 'Active automatically—no API keys required. Run Test Connection to verify live reachability.' ),
 				'apply_url'  => 'https://musicbrainz.org/',
 				'fields'     => array(),
@@ -97,6 +118,7 @@ final class IntegrationCatalog {
 				'priority'   => 'core',
 				'endpoint'   => 'https://itunes.apple.com/lookup & /search',
 				'impact'     => 'Zero-setup Apple catalog lookup for UPC barcodes, tracklists, previews, and Apple Music Artist IDs.',
+				'notice'     => 'The Search API is zero-auth but promotional assets and previews must be displayed next to an Apple store destination and may not be used as standalone entertainment.',
 				'steps'      => array( 'Active automatically—no API keys required. Run Test Connection to verify live reachability.' ),
 				'apply_url'  => 'https://performance-partners.apple.com/',
 				'fields'     => array(),
@@ -111,7 +133,7 @@ final class IntegrationCatalog {
 				'auth_mode' => 'optional_paid',
 				'endpoint'  => 'https://api.music.apple.com/v1/catalog/{storefront}/albums?filter[upc]=...',
 				'impact'    => 'Optional Apple Music API upgrade for official catalog, UPC, ISRC, artist, and storefront data.',
-				'notice'    => 'Keep the .p8 private key server-side. Gateway and System Manager encrypt it in their separate vaults.',
+				'notice'    => 'Keep the .p8 private key server-side. Gateway generates short-lived MusicKit developer tokens from it. No browser OAuth callback is required.',
 				'steps'     => array(
 					'Open Apple Developer → Certificates, Identifiers & Profiles → Keys.',
 					'Create a key with MusicKit enabled and download the .p8 file.',
@@ -143,13 +165,7 @@ final class IntegrationCatalog {
 						'label'       => 'Storefront',
 						'type'        => 'text',
 						'placeholder' => 'us, gb, ca',
-						'required'    => true,
-					),
-					array(
-						'field'  => 'developer_token',
-						'label'  => 'Pre-Save Developer Token',
-						'type'   => 'password',
-						'secret' => true,
+						'required'    => false,
 					),
 				),
 				'order'     => 30,
@@ -163,11 +179,12 @@ final class IntegrationCatalog {
 				'auth_mode' => 'optional_paid',
 				'endpoint'  => 'https://api.discogs.com/database/search & /artists/{id}',
 				'impact'    => 'Authenticated barcode searches, vinyl/CD metadata, artist discographies, and catalog-number coverage.',
-				'notice'    => 'Every request requires a unique User-Agent. OAuth Consumer Key/Secret requires the full OAuth flow for user resources.',
+				'notice'    => 'Every request requires a unique User-Agent. For this Gateway metadata integration, use a Discogs User Token or Consumer Key + Consumer Secret. A callback URL is not used because Gateway does not run a Discogs user-login OAuth flow.',
 				'steps'     => array(
-					'Choose a Personal Access Token or OAuth Consumer Key/Secret.',
-					'Register the Website and Callback URLs for OAuth.',
-					'Save the credentials and run Test Connection.',
+					'Open Discogs → Settings → Developers and choose the application you use for Gateway.',
+					'Copy either the generated User Token, or both the Consumer Key and Consumer Secret.',
+					'Do not configure an OAuth callback for this integration; Gateway uses Discogs application authentication and does not sign in Discogs users.',
+					'Save the selected credential group and wait for the Saved in Gateway Vault confirmation before testing.',
 				),
 				'apply_url' => 'https://www.discogs.com/settings/developers',
 				'fields'    => array(
@@ -184,7 +201,7 @@ final class IntegrationCatalog {
 					),
 					array(
 						'field'  => 'token',
-						'label'  => 'Personal Access Token',
+						'label'  => 'Discogs User Token',
 						'type'   => 'password',
 						'secret' => true,
 					),
@@ -228,7 +245,7 @@ final class IntegrationCatalog {
 				'auth_mode' => 'paid_only',
 				'endpoint'  => 'https://api.musicfetch.io/upc',
 				'impact'    => 'Commercial UPC/ISRC cross-platform metadata and link matching across major DSPs.',
-				'notice'    => 'Tokens are secret, server-side credentials. Review current quota and request limits in the authenticated portal.',
+				'notice'    => 'Use the Access Token from the Musicfetch Account page with the x-token header. Tokens and account rate-limit capacity are shared by the account.',
 				'steps'     => array( 'Choose a Musicfetch plan.', 'Copy an Access Token from the account page.', 'Save the token and test the connection.' ),
 				'apply_url' => 'https://musicfetch.io/',
 				'fields'    => array(
@@ -251,8 +268,8 @@ final class IntegrationCatalog {
 				'auth_mode' => 'paid_only',
 				'endpoint'  => 'https://account.soundcharts.com/oauth/token & https://customer.api.soundcharts.com/',
 				'impact'    => 'Label-grade catalog, ISRC, chart, playlist, radio, and audience data.',
-				'notice'    => 'The guided flow uses short-lived OAuth credentials; bulk feeds are separately licensed.',
-				'steps'     => array( 'Create an API client in the Soundcharts developer console.', 'Copy Client ID and Client Secret; add Team ID for multi-team accounts.', 'Save and test the connection.' ),
+				'notice'    => 'New integrations use server-side client credentials and short-lived bearer tokens. No browser callback URL is used. Legacy x-app-id/x-api-key credentials remain supported for existing accounts.',
+				'steps'     => array( 'Create an API client in the Soundcharts console Credentials section.', 'Copy Client ID and Client Secret; add Team ID for accounts with multiple teams.', 'Save and test. Gateway exchanges the client credentials for a bearer token and renews it automatically.' ),
 				'apply_url' => 'https://developers.soundcharts.com/login',
 				'fields'    => array(
 					array(
@@ -296,7 +313,7 @@ final class IntegrationCatalog {
 				'auth_mode' => 'paid_only',
 				'endpoint'  => 'https://eu-api-v2.acrcloud.com/api/external-metadata/tracks',
 				'impact'    => 'ISRC/UPC metadata and platform-link resolution across major DSPs.',
-				'notice'    => 'Use an External Metadata API token, not Audio/Video Recognition project keys.',
+				'notice'    => 'Use an External Metadata API Bearer token from ACRCloud Developer settings, not Audio/Video Recognition access keys or project secrets.',
 				'steps'     => array( 'Open ACRCloud Account → Developer.', 'Create an External Metadata API token.', 'Save the Bearer token and test the connection.' ),
 				'apply_url' => 'https://console.acrcloud.com/account#/developer',
 				'fields'    => array(
@@ -319,7 +336,7 @@ final class IntegrationCatalog {
 				'auth_mode' => 'required_free_key',
 				'endpoint'  => 'https://account.kkbox.com/oauth2/token & https://api.kkbox.com/v1.1/search',
 				'impact'    => 'Asia-Pacific release and ISRC catalog lookup with localized titles.',
-				'notice'    => 'Commercial use requires KKBOX approval. Terms restrict audio, lyrics, caching, and broad redistribution.',
+				'notice'    => 'Use KKBOX client-credentials OAuth; there is no browser callback URL. Commercial reuse, audio/lyrics, caching, and redistribution remain subject to KKBOX approval and terms.',
 				'steps'     => array( 'Register a client-credentials app in the KKBOX Developer Portal.', 'Copy Client ID and Client Secret.', 'Choose a supported territory and test the connection.' ),
 				'apply_url' => 'https://developer.kkbox.com/#/app',
 				'fields'    => array(

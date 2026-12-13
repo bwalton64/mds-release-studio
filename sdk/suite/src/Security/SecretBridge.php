@@ -59,7 +59,7 @@ final class SecretBridge {
 	 * @param array<string, mixed> $options   Optional `SecretVault::get()` options.
 	 * @return string
 	 */
-	public static function get_vault_secret( string $namespace, string $field, array $options = array() ): string {
+	public static function get_vault_secret( string $namespace, string $field, array $options = array() ): string { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.namespaceFound -- Public SDK parameter contract.
 		if ( class_exists( \MDS\SystemManager\Hub\Security\CredentialVault::class ) ) {
 			return trim(
 				(string) \MDS\SystemManager\Hub\Security\CredentialVault::get(
@@ -80,7 +80,7 @@ final class SecretBridge {
 	 * @param string $value     Plaintext secret value.
 	 * @return bool True if stored via Core SecretVault.
 	 */
-	public static function set_vault_secret( string $namespace, string $field, string $value ): bool {
+	public static function set_vault_secret( string $namespace, string $field, string $value ): bool { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.namespaceFound -- Public SDK parameter contract.
 		if ( class_exists( \MDS\SystemManager\Hub\Security\CredentialVault::class ) ) {
 			$result = \MDS\SystemManager\Hub\Security\CredentialVault::set(
 				sanitize_key( $namespace ),
@@ -220,6 +220,7 @@ final class SecretBridge {
 	 *
 	 * @param string $base64_payload Base64 ciphertext payload.
 	 * @param string $key            32-byte binary key.
+	 * @param string $aad            Authenticated associated data.
 	 * @return string
 	 */
 	private static function decrypt_openssl_gcm( string $base64_payload, string $key, string $aad = '' ): string {

@@ -33,10 +33,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class AiClient {
 
-	public const ROUTE_GATEWAY          = 'gateway';
-	public const ROUTE_WP_CONNECTORS    = 'wp_connectors';
-	public const ROUTE_DETERMINISTIC     = 'deterministic_only';
-	public const ROUTES                 = array(
+	public const ROUTE_GATEWAY       = 'gateway';
+	public const ROUTE_WP_CONNECTORS = 'wp_connectors';
+	public const ROUTE_DETERMINISTIC = 'deterministic_only';
+	public const ROUTES              = array(
 		self::ROUTE_GATEWAY,
 		self::ROUTE_WP_CONNECTORS,
 		self::ROUTE_DETERMINISTIC,
@@ -219,7 +219,7 @@ final class AiClient {
 				$plugin_slug
 			);
 			if ( is_array( $res ) && ! empty( $res['ok'] ) ) {
-				$unwrapped = ( isset( $res['data'] ) && is_array( $res['data'] ) && ! empty( $res['data']['ok'] ) )
+				$unwrapped          = ( isset( $res['data'] ) && is_array( $res['data'] ) && ! empty( $res['data']['ok'] ) )
 					? $res['data']
 					: $res;
 				$unwrapped['route'] = $route;
@@ -285,10 +285,16 @@ final class AiClient {
 			? \MDS\SystemManager\Hub\Ai\AiRouter::class
 			: null;
 		if ( null === $ai_router_class ) {
-			return array( 'provider' => self::ROUTE_GATEWAY, 'byo_unlocked' => false );
+			return array(
+				'provider'     => self::ROUTE_GATEWAY,
+				'byo_unlocked' => false,
+			);
 		}
 		$config = $ai_router_class::get_config();
-		return is_array( $config ) ? $config : array( 'provider' => self::ROUTE_GATEWAY, 'byo_unlocked' => false );
+		return is_array( $config ) ? $config : array(
+			'provider'     => self::ROUTE_GATEWAY,
+			'byo_unlocked' => false,
+		);
 	}
 
 	/**
@@ -514,7 +520,7 @@ final class AiClient {
 			'text'           => $clean_text,
 			'copyright_mode' => sanitize_key( $copyright_mode ),
 		);
-		$route  = self::resolve_route();
+		$route   = self::resolve_route();
 
 		if ( self::ROUTE_GATEWAY === $route ) {
 			$mod_bridge = class_exists( \MDS\SystemManagerBridge\SystemManagerBridge::class )
@@ -591,6 +597,7 @@ final class AiClient {
 	 * @param string               $task        Task identifier.
 	 * @param array<string, mixed> $context     Sanitized context payload.
 	 * @param string               $tone        Tone string.
+	 * @param string               $route       Optional resolved route.
 	 * @return string
 	 */
 	private static function build_cache_key( string $prefix, string $plugin_slug, string $task, array $context, string $tone, string $route = '' ): string {

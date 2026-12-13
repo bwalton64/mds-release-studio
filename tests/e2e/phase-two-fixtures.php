@@ -122,7 +122,7 @@ if ( 'export-seed' === $action ) {
 			);
 			$state['releases'][] = $release_id;
 			update_post_meta( $release_id, 'upc_ean', (string) ( $base_upc + $index ) );
-			$check( wp_set_post_terms( $release_id, array( (int) $ters->term_id ), 'release_type' ) );
+			$check( wp_set_post_terms( $release_id, array( (int) $term->term_id ), 'release_type' ) );
 		}
 
 		echo 'MDS_RS_TEST_JSON:' . wp_json_encode( $state );
@@ -169,9 +169,9 @@ if ( 'check-upc' === $action ) {
 		delete_post_meta( $post_id, '_mds_normalized_upc' );
 		update_option( 'mds_rs_normalized_upc_migration_complete', '0', false );
 
-		$legacy_result = \MDS\ReleaseStudio\Core\ReleaseModel::validate( 0, $upc, array( (int) $ters->term_id ) );
+		$legacy_result = \MDS\ReleaseStudio\Core\ReleaseModel::validate( 0, $upc, array( (int) $term->term_id ) );
 		update_post_meta( $post_id, '_mds_normalized_upc', $upc );
-		$indexed_result = \MDS\ReleaseStudio\Core\ReleaseModel::validate( 0, $upc, array( (int) $ters->term_id ) );
+		$indexed_result = \MDS\ReleaseStudio\Core\ReleaseModel::validate( 0, $upc, array( (int) $term->term_id ) );
 
 		echo 'MDS_RS_TEST_JSON:' . wp_json_encode(
 			array(

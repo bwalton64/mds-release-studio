@@ -146,19 +146,19 @@ if ( ! class_exists( __NAMESPACE__ . '\MdsLogger', false ) ) {
 				$qm_msg = sprintf( '[MDS:%s] %s', $safe_channel, $message );
 				switch ( $level ) {
 					case 'debug':
-						// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Query Monitor native action.
+						// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- Query Monitor native action.
 						do_action( 'qm/debug', $qm_msg, $safe_context );
 						break;
 					case 'info':
-						// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Query Monitor native action.
+						// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- Query Monitor native action.
 						do_action( 'qm/info', $qm_msg, $safe_context );
 						break;
 					case 'warning':
-						// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Query Monitor native action.
+						// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- Query Monitor native action.
 						do_action( 'qm/warning', $qm_msg, $safe_context );
 						break;
 					case 'error':
-						// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Query Monitor native action.
+						// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- Query Monitor native action.
 						do_action( 'qm/error', $qm_msg, $safe_context );
 						break;
 				}
@@ -167,7 +167,7 @@ if ( ! class_exists( __NAMESPACE__ . '\MdsLogger', false ) ) {
 			// 2. Structured JSON line to PHP error_log when verbose logging or error severity.
 			$wp_debug_log = defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG;
 			if ( 'error' === $level || ( $verbose_enabled && $wp_debug_log ) ) {
-				$encoded = function_exists( 'wp_json_encode' ) ? wp_json_encode( $entry ) : json_encode( $entry );
+				$encoded = wp_json_encode( $entry );
 				if ( is_string( $encoded ) && '' !== $encoded ) {
 					// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Intentional structured JSON logger gated by debug flags or error severity.
 					error_log( '[MDS] ' . $encoded );

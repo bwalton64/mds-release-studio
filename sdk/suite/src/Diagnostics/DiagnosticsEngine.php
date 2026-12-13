@@ -140,9 +140,9 @@ if ( ! class_exists( __NAMESPACE__ . '\DiagnosticsEngine', false ) ) {
 		public static function run_probes( string $gateway_url, string $plugin_slug = 'mds-backstage' ): array {
 			$clean_slug = (string) preg_replace( '/[^a-z0-9_\-]/', '', strtolower( trim( $plugin_slug ) ) );
 			$slug       = '' !== $clean_slug ? $clean_slug : 'mds-backstage';
-			$url    = rtrim( trim( $gateway_url ), '/' );
-			$probes = array();
-			$health = EntitlementResolver::get_health_state();
+			$url        = rtrim( trim( $gateway_url ), '/' );
+			$probes     = array();
+			$health     = EntitlementResolver::get_health_state();
 
 			// Probe 1: Entitlement Resolver Cache / Grace Health.
 			$h_state  = (string) ( $health['state'] ?? 'unseeded' );
@@ -367,7 +367,7 @@ if ( ! class_exists( __NAMESPACE__ . '\DiagnosticsEngine', false ) ) {
 			if ( self::is_local_url( $url ) ) {
 				return false;
 			}
-			$host = strtolower( (string) parse_url( $url, PHP_URL_HOST ) );
+			$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
 			if ( str_starts_with( $host, 'sqa.' ) || str_starts_with( $host, 'staging.' ) ) {
 				return false;
 			}
@@ -384,7 +384,7 @@ if ( ! class_exists( __NAMESPACE__ . '\DiagnosticsEngine', false ) ) {
 		 * @return bool
 		 */
 		private static function is_local_url( string $url ): bool {
-			$host = strtolower( (string) parse_url( $url, PHP_URL_HOST ) );
+			$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
 			return in_array( $host, array( 'localhost', '127.0.0.1', '::1' ), true )
 				|| str_ends_with( $host, '.local' )
 				|| str_ends_with( $host, '.test' );

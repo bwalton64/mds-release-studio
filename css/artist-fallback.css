@@ -7,18 +7,22 @@
 	border: var(--mds-artist-container-border, none);
 	border-radius: var(--mds-artist-container-radius, 0);
 }
+
 .mds-artist-fallback__hero {
 	display: grid;
 	grid-template-columns: minmax(0, var(--mds-artist-image-size, 300px)) minmax(0, 1fr);
 	gap: var(--mds-artist-gap, 25px);
 	align-items: start;
 }
+
 .mds-artist-fallback__media {
 	text-align: var(--mds-artist-portrait-align, center);
 }
+
 .mds-artist-fallback--stacked .mds-artist-fallback__media {
 	margin-bottom: var(--mds-artist-gap, 25px);
 }
+
 .mds-artist-fallback__image {
 	display: inline-block;
 	width: min(100%, var(--mds-artist-image-size, 300px));
@@ -27,8 +31,9 @@
 	object-fit: cover;
 	border: var(--mds-artist-image-border, none);
 	border-radius: var(--mds-artist-image-radius, 50%);
-	box-shadow: var(--mds-artist-image-shadow, 0 4px 12px rgba(0, 0, 0, .1));
+	box-shadow: var(--mds-artist-image-shadow, 0 4px 12px rgba(0, 0, 0, 0.1));
 }
+
 .mds-artist-fallback__body {
 	min-width: 0;
 	color: var(--mds-artist-body-color, inherit);
@@ -37,18 +42,22 @@
 	line-height: var(--mds-artist-body-line-height, 1.6);
 	text-align: var(--mds-artist-body-align, left);
 }
+
 .mds-artist-fallback__body > :first-child {
 	margin-top: 0;
 }
+
 .mds-artist-fallback__intro {
 	min-width: 0;
 }
+
 .mds-artist-fallback__body.is-collapsed {
 	max-height: 260px;
 	overflow: hidden;
 	-webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
 	mask-image: linear-gradient(to bottom, #000 72%, transparent);
 }
+
 .mds-artist-fallback__read-more {
 	display: inline-flex;
 	align-items: center;
@@ -63,12 +72,14 @@
 	font: inherit;
 	cursor: pointer;
 }
+
 .mds-artist-fallback__actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
 	margin-bottom: 20px;
 }
+
 .mds-artist-fallback__action {
 	display: inline-flex;
 	align-items: center;
@@ -84,22 +95,27 @@
 	text-decoration: none;
 	cursor: pointer;
 }
+
 .mds-artist-fallback__action.is-primary {
 	border-color: var(--mds-theme-accent, #2271b1);
 	background: var(--mds-theme-accent, #2271b1);
 	color: var(--mds-theme-accent-text, #fff);
 }
+
 .mds-artist-fallback__action:focus-visible,
 .mds-artist-fallback__read-more:focus-visible {
 	outline: 2px solid var(--mds-theme-accent, #2271b1);
 	outline-offset: 2px;
 }
+
 .mds-artist-fallback > * + * {
 	margin-top: var(--mds-artist-gap, 25px);
 }
+
 .mds-artist-fallback__discography h2 {
 	margin-top: 0;
 }
+
 .mds-artist-fallback__contact {
 	padding: var(--mds-artist-contact-padding, 20px);
 	border: var(--mds-artist-contact-border, none);
@@ -108,40 +124,50 @@
 	color: var(--mds-artist-contact-color, var(--mds-theme-text, inherit));
 	text-align: left;
 }
+
 .mds-artist-fallback__contact h2 {
 	margin-top: 0;
 }
+
 .mds-discography__scroll {
 	max-width: 100%;
 	overflow-x: auto;
 }
+
 .mds-discography table {
 	width: 100%;
 	border-collapse: collapse;
 	text-align: left;
 }
+
 .mds-discography th,
 .mds-discography td {
-	padding: .6em;
+	padding: 0.6em;
 	border: 1px solid var(--mds-theme-border, #ddd);
 }
+
 .mds-discography__pagination {
 	display: flex;
 	flex-wrap: wrap;
-	gap: .75em;
+	gap: 0.75em;
 	margin-top: 1em;
 }
+
 @media (max-width: 767px) {
+
 	.mds-artist-fallback {
 		padding: var(--mds-artist-padding-vertical, 20px) var(--mds-artist-padding-horizontal, 16px);
 	}
+
 	.mds-artist-fallback__hero {
 		grid-template-columns: minmax(0, 1fr);
 	}
+
 	.mds-discography__scroll {
 		-webkit-overflow-scrolling: touch;
 		overflow: visible;
 	}
+
 	.mds-discography__scroll table,
 	.mds-discography__scroll tbody,
 	.mds-discography__scroll tr,
@@ -149,6 +175,7 @@
 		display: block;
 		width: 100%;
 	}
+
 	.mds-discography__scroll thead {
 		position: absolute;
 		width: 1px;
@@ -157,12 +184,14 @@
 		clip: rect(0 0 0 0);
 		white-space: nowrap;
 	}
+
 	.mds-discography__scroll tr {
 		padding: 12px;
 		border: 1px solid var(--mds-theme-border, #ddd);
 		border-radius: 8px;
 		margin-bottom: 10px;
 	}
+
 	.mds-discography__scroll td {
 		display: grid;
 		grid-template-columns: minmax(90px, 35%) minmax(0, 1fr);
@@ -170,19 +199,23 @@
 		border: 0;
 		padding: 4px 0;
 	}
+
 	.mds-discography__scroll td::before {
 		content: attr(data-label);
 		font-weight: 600;
 	}
-	.mds-discography__scroll td:first-child a {
-		font-weight: 700;
-	}
+
 	.mds-discography table a {
 		display: inline-block;
 		padding: 6px 0;
 		min-height: 36px;
 		line-height: 1.4;
 	}
+
+	.mds-discography__scroll td:first-child a {
+		font-weight: 700;
+	}
+
 	.mds-artist-fallback__action {
 		flex: 1 1 calc(50% - 8px);
 	}

@@ -19,7 +19,7 @@
 }
 
 .wp-block-mds-rs-artist-discography.has-text-color {
-	--mds-discography-default-color: currentColor;
+	--mds-discography-default-color: currentcolor;
 }
 
 .wp-block-mds-rs-artist-discography:is([class*="-font-size"], [style*="font-size:"]) {
@@ -27,7 +27,7 @@
 }
 
 .wp-block-mds-rs-artist-discography[style*="--mds-discography-cell-"] .mds-discography :is(th, td) {
-	padding: var(--mds-discography-cell-padding-top, .6em) var(--mds-discography-cell-padding-right, .6em) var(--mds-discography-cell-padding-bottom, .6em) var(--mds-discography-cell-padding-left, .6em);
+	padding: var(--mds-discography-cell-padding-top, 0.6em) var(--mds-discography-cell-padding-right, 0.6em) var(--mds-discography-cell-padding-bottom, 0.6em) var(--mds-discography-cell-padding-left, 0.6em);
 	border: var(--mds-discography-cell-border-width, 1px) var(--mds-discography-cell-border-style, solid) var(--mds-discography-cell-border-color, #ddd);
 }
 
@@ -76,9 +76,11 @@
 	gap: 16px;
 	margin-bottom: 18px;
 }
+
 .mds-discography__header h2 {
 	margin: 0;
 }
+
 .mds-discography__views {
 	display: inline-flex;
 	gap: 4px;
@@ -86,6 +88,7 @@
 	border: 1px solid var(--mds-theme-border, #c3c4c7);
 	border-radius: 999px;
 }
+
 .mds-discography__view {
 	min-height: 36px;
 	padding: 7px 13px;
@@ -96,43 +99,51 @@
 	cursor: pointer;
 	font: inherit;
 }
+
 .mds-discography__view[aria-pressed="true"] {
 	background: var(--mds-theme-accent, #2271b1);
 	color: var(--mds-theme-accent-text, #fff);
 }
+
 .mds-discography__view:focus-visible {
 	outline: 2px solid var(--mds-theme-accent, #2271b1);
 	outline-offset: 2px;
 }
+
 .mds-discography__cards {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
 	gap: 18px;
 }
+
 .mds-discography [hidden] {
 	display: none !important;
 }
+
 .mds-discography__card {
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	border: 1px solid var(--mds-theme-border, rgba(0, 0, 0, .16));
+	border: 1px solid var(--mds-theme-border, rgba(0, 0, 0, 0.16));
 	border-radius: var(--mds-discography-card-radius, 10px);
 	background: var(--mds-discography-card-background, var(--mds-theme-surface, #fff));
-	box-shadow: 0 4px 18px rgba(0, 0, 0, .08);
+	box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
 }
+
 .mds-discography__card-cover {
 	display: block;
 	aspect-ratio: 1;
 	overflow: hidden;
 	background: var(--mds-theme-surface-alt, #2d2d2d);
 }
+
 .mds-discography__card-cover img {
 	display: block;
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
 }
+
 .mds-discography__placeholder {
 	display: flex;
 	align-items: center;
@@ -144,37 +155,43 @@
 	padding: 18px;
 	box-sizing: border-box;
 	background:
-		linear-gradient(145deg, color-mix(in srgb, var(--mds-theme-accent, #2271b1) 28%, transparent), rgba(0, 0, 0, .14)),
+		linear-gradient(145deg, color-mix(in srgb, var(--mds-theme-accent, #2271b1) 28%, transparent), rgba(0, 0, 0, 0.14)),
 		var(--mds-theme-surface-alt, #2d2d2d);
 	color: var(--mds-theme-text, inherit);
 	text-align: center;
 }
+
 .mds-discography__placeholder-mark {
 	font-size: clamp(36px, 5vw, 56px);
 	font-weight: 800;
 	line-height: 1;
-	letter-spacing: -.06em;
-	opacity: .42;
+	letter-spacing: -0.06em;
+	opacity: 0.42;
 }
+
 .mds-discography__placeholder-label {
 	max-width: 15ch;
-	letter-spacing: .08em;
+	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	opacity: .8;
+	opacity: 0.8;
 }
+
 .mds-discography__card-body {
 	display: flex;
 	flex-direction: column;
 	flex: 1;
 	padding: 14px;
 }
+
 .mds-discography__card h3 {
 	margin: 0;
 }
+
 .mds-discography__year {
 	margin: 6px 0 12px;
 	color: var(--mds-theme-muted, #50575e);
 }
+
 .mds-discography__action {
 	display: inline-flex;
 	align-items: center;
@@ -187,18 +204,23 @@
 	text-decoration: none;
 	margin-top: auto;
 }
+
 @media (max-width: 600px) {
+
 	.mds-discography__header {
 		align-items: flex-start;
 		flex-direction: column;
 	}
+
 	.mds-discography__cards {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 12px;
 	}
+
 	.mds-discography__card-body {
 		padding: 11px;
 	}
+
 	.mds-discography__action {
 		width: 100%;
 	}

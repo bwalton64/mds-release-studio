@@ -136,13 +136,13 @@ final class WordPressVersion {
 	/**
 	 * Returns a stable runtime lane for frontend compatibility tests.
 	 *
-	 * @return array{wordpress:string,wordpress_72:bool,entity_fields:bool,required_abilities:bool}
+	 * @return array{WordPress:string,wordpress_72:bool,entity_fields:bool,required_abilities:bool}
 	 */
 	public static function runtime_summary(): array {
 		return array(
-			'wordpress'         => self::current(),
-			'wordpress_72'      => self::supports_wp_72(),
-			'entity_fields'     => self::supports_entity_fields(),
+			'wordpress'          => self::current(),
+			'wordpress_72'       => self::supports_wp_72(),
+			'entity_fields'      => self::supports_entity_fields(),
 			'required_abilities' => self::supports_required_abilities(),
 		);
 	}

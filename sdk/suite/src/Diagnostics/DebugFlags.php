@@ -35,9 +35,9 @@ if ( ! class_exists( __NAMESPACE__ . '\DebugFlags', false ) ) {
 	 */
 	final class DebugFlags {
 
-		public const OPTION_GATEWAY   = 'mds_cg_debug_flags';
+		public const OPTION_GATEWAY        = 'mds_cg_debug_flags';
 		public const OPTION_SYSTEM_MANAGER = 'mds_sm_debug_flags';
-		public const USER_META_TIER   = '_mds_sm_sim_tier';
+		public const USER_META_TIER        = '_mds_sm_sim_tier';
 
 		/**
 		 * Valid simulated tiers for non-production admin preview.
@@ -444,19 +444,19 @@ if ( ! class_exists( __NAMESPACE__ . '\DebugFlags', false ) ) {
 			$health   = class_exists( EntitlementResolver::class ) && method_exists( EntitlementResolver::class, 'get_health_state' ) ? EntitlementResolver::get_health_state() : array();
 
 			$fields = array(
-				'suite_sdk_version'   => array(
+				'suite_sdk_version'        => array(
 					'label' => __( 'MDS Suite SDK Version', 'mds-backstage' ),
 					'value' => class_exists( '\\MDS\\SuiteSdk\\SuiteSdkLoader' ) ? \MDS\SuiteSdk\SuiteSdkLoader::active_version() : 'unknown',
 				),
-				'environment'         => array(
+				'environment'              => array(
 					'label' => __( 'Detected Environment', 'mds-backstage' ),
 					'value' => DiagnosticsEngine::is_production_environment() ? 'production' : ( function_exists( 'wp_get_environment_type' ) ? wp_get_environment_type() : 'non-production' ),
 				),
-				'query_monitor'       => array(
+				'query_monitor'            => array(
 					'label' => __( 'Query Monitor Bridge', 'mds-backstage' ),
 					'value' => $bs_state['qm_active'] ? __( 'Active (MDS Suite Collector enabled)', 'mds-backstage' ) : __( 'Inactive (Zero production overhead)', 'mds-backstage' ),
 				),
-				'entitlement_source'  => array(
+				'entitlement_source'       => array(
 					'label' => __( 'Entitlement Authority', 'mds-backstage' ),
 					'value' => (string) ( $health['source'] ?? 'unseeded' ),
 				),
@@ -464,11 +464,11 @@ if ( ! class_exists( __NAMESPACE__ . '\DebugFlags', false ) ) {
 					'label' => __( 'Active System Manager Debug Overrides', 'mds-backstage' ),
 					'value' => (string) (int) $bs_state['active_count'],
 				),
-				'gateway_overrides'   => array(
+				'gateway_overrides'        => array(
 					'label' => __( 'Active Gateway Debug Overrides', 'mds-backstage' ),
 					'value' => (string) (int) $gw_state['active_count'],
 				),
-				'multisite'           => array(
+				'multisite'                => array(
 					'label' => __( 'Multisite Topology', 'mds-backstage' ),
 					'value' => is_multisite() ? sprintf( 'Multisite (Blog #%d)', get_current_blog_id() ) : 'Single-Site',
 				),

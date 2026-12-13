@@ -1347,6 +1347,7 @@ final class ImportExportHandler {
 			$headers[] = 'Streaming Links (JSON)';
 		}
 
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- CSV is intentionally streamed through an in-memory handle.
 		$fh = fopen( 'php://temp', 'r+' );
 		if ( false === $fh ) {
 			return new \WP_REST_Response(
@@ -1358,6 +1359,7 @@ final class ImportExportHandler {
 			);
 		}
 		if ( $include_bom ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writing directly to the in-memory CSV stream.
 			fwrite( $fh, "\xEF\xBB\xBF" );
 		}
 		fputcsv( $fh, $headers );
@@ -1393,6 +1395,7 @@ final class ImportExportHandler {
 
 		rewind( $fh );
 		$csv_content = (string) stream_get_contents( $fh );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closing the in-memory CSV stream.
 		fclose( $fh );
 
 		return new \WP_REST_Response(

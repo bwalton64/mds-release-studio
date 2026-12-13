@@ -1,6 +1,6 @@
-const { defineConfig } = require('@playwright/test');
+const { defineConfig } = require( '@playwright/test' );
 
-module.exports = defineConfig({
+module.exports = defineConfig( {
 	testDir: './tests/e2e',
 	testMatch: [
 		'system-manager-overhaul.spec.js',
@@ -15,8 +15,8 @@ module.exports = defineConfig({
 	expect: { timeout: 15000 },
 	retries: 0,
 	reporter: [
-		['list'],
-		['json', { outputFile: 'test-results/suite-e2e-results.json' }],
+		[ 'list' ],
+		[ 'json', { outputFile: 'test-results/suite-e2e-results.json' } ],
 	],
 	use: {
 		baseURL: 'http://bgw-dev.local',
@@ -29,4 +29,4 @@ module.exports = defineConfig({
 		trace: 'on-first-retry',
 		screenshot: 'only-on-failure',
 	},
-});
+} );

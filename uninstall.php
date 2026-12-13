@@ -104,6 +104,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 			$post_ids = get_posts(
 				array(
 					'post_type'              => array( 'release', 'artist' ),
+					// phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_numberposts -- Uninstall deletes plugin posts in bounded batches.
 					'numberposts'            => 200,
 					'post_status'            => $statuses,
 					'fields'                 => 'ids',

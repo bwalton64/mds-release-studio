@@ -79,6 +79,7 @@ final class EntityResolver {
 				'fields'                 => 'ids',
 				'no_found_rows'          => true,
 				'update_post_term_cache' => false,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Canonical UUID is a bounded unique lookup.
 				'meta_query'             => array(
 					array(
 						'key'   => '_mds_artist_uuid',

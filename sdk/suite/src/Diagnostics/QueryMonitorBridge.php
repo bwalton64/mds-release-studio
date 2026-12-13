@@ -106,7 +106,7 @@ if ( ! class_exists( __NAMESPACE__ . '\QueryMonitorBridge', false ) ) {
 		 */
 		public static function start_timer( string $timer_id ): void {
 			if ( function_exists( 'do_action' ) ) {
-				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Query Monitor native action.
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- Query Monitor native action.
 				do_action( 'qm/start', $timer_id );
 			}
 		}
@@ -119,7 +119,7 @@ if ( ! class_exists( __NAMESPACE__ . '\QueryMonitorBridge', false ) ) {
 		 */
 		public static function stop_timer( string $timer_id ): void {
 			if ( function_exists( 'do_action' ) ) {
-				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Query Monitor native action.
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- Query Monitor native action.
 				do_action( 'qm/stop', $timer_id );
 			}
 		}
@@ -216,16 +216,16 @@ if ( ! class_exists( __NAMESPACE__ . '\QueryMonitorBridge', false ) ) {
 			$health       = class_exists( EntitlementResolver::class ) && method_exists( EntitlementResolver::class, 'get_health_state' ) ? EntitlementResolver::get_health_state() : array();
 
 			return array(
-				'sdk_version'        => class_exists( '\\MDS\\SuiteSdk\\SuiteSdkLoader' ) ? \MDS\SuiteSdk\SuiteSdkLoader::active_version() : 'unknown',
-				'entitlement_health' => $health,
-				'system_manager_debug'    => DebugFlags::get_state( 'system-manager' ),
-				'gateway_debug'      => DebugFlags::get_state( 'gateway' ),
-				'rpcs'               => self::$rpcs,
-				'entitlement_checks' => self::$entitlement_checks,
-				'blog_switches'      => self::$blog_switches,
-				'blog_balanced'      => 0 === self::$initial_blog_id || $current_blog === self::$initial_blog_id,
-				'queue_dispatches'   => self::$queue_dispatches,
-				'logs'               => MdsLogger::get_request_buffer(),
+				'sdk_version'          => class_exists( '\\MDS\\SuiteSdk\\SuiteSdkLoader' ) ? \MDS\SuiteSdk\SuiteSdkLoader::active_version() : 'unknown',
+				'entitlement_health'   => $health,
+				'system_manager_debug' => DebugFlags::get_state( 'system-manager' ),
+				'gateway_debug'        => DebugFlags::get_state( 'gateway' ),
+				'rpcs'                 => self::$rpcs,
+				'entitlement_checks'   => self::$entitlement_checks,
+				'blog_switches'        => self::$blog_switches,
+				'blog_balanced'        => 0 === self::$initial_blog_id || $current_blog === self::$initial_blog_id,
+				'queue_dispatches'     => self::$queue_dispatches,
+				'logs'                 => MdsLogger::get_request_buffer(),
 			);
 		}
 

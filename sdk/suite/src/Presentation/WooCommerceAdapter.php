@@ -43,6 +43,17 @@ final class WooCommerceAdapter {
 			return;
 		}
 		self::$registered = true;
+		add_filter(
+			'render_block',
+			static function ( $content, $block ) use ( $items ) {
+				if ( is_admin() || ! is_singular( 'product' ) ) {
+					return $content;
+				}
+				return self::inject_block_item( (string) $content, is_array( $block ) ? $block : array(), $items );
+			},
+			15,
+			2
+		);
 		add_action(
 			'wp',
 			static function () use ( $items ): void {
@@ -50,14 +61,6 @@ final class WooCommerceAdapter {
 					return;
 				}
 				self::register_classic_hooks( $items );
-				add_filter(
-					'render_block',
-					static function ( $content, $block ) use ( $items ) {
-						return self::inject_block_item( (string) $content, is_array( $block ) ? $block : array(), $items );
-					},
-					15,
-					2
-				);
 			}
 		);
 	}
@@ -162,7 +165,7 @@ final class WooCommerceAdapter {
 			'below_title'        => array( array( 'core/post-title', 'woocommerce/product-query/product-title' ), 'after' ),
 			'below_price'        => array( array( 'woocommerce/product-price' ), 'after' ),
 			'before_add_to_cart' => array( array( 'core/post-excerpt' ), 'after' ),
-			'after_add_to_cart'  => array( array( 'woocommerce/add-to-cart-form', 'woocommerce/add-to-cart-with-options' ), 'after' ),
+			'after_add_to_cart'  => array( array( 'woocommerce/add-to-cart-form', 'woocommerce/add-to-cart-with-options', 'woocommerce/single-product', 'core/post-content' ), 'after' ),
 			'below_summary'      => array( array( 'woocommerce/product-meta' ), 'after' ),
 			'after_summary'      => array( array( 'woocommerce/product-details' ), 'before' ),
 		);

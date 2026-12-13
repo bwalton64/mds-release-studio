@@ -16,6 +16,7 @@
 	border-color: var(--mds-meta-border-color-desktop, transparent);
 	border-radius: var(--mds-meta-radius-desktop, 0);
 }
+
 .mds-release-meta__item {
 	display: inline-flex;
 	align-items: center;
@@ -23,18 +24,25 @@
 	gap: var(--mds-meta-icon-gap-desktop, 6px);
 	overflow-wrap: anywhere;
 }
+
 .mds-release-meta__icon {
 	flex: none;
 	color: var(--mds-meta-icon-color-desktop, inherit);
 	font-size: var(--mds-meta-icon-size-desktop, 1em);
-	opacity: var(--mds-meta-icon-opacity-desktop, .8);
+	opacity: var(--mds-meta-icon-opacity-desktop, 0.8);
 }
-.mds-release-meta__icon.dashicons { width: 1em; height: 1em; }
+
+.mds-release-meta__icon.dashicons {
+	width: 1em;
+	height: 1em;
+}
+
 .wp-block-mds-rs-release-meta .mds-release-meta__item > span:not(.screen-reader-text) {
 	font-style: var(--mds-meta-font-style-desktop, inherit);
 	letter-spacing: var(--mds-meta-letter-spacing-desktop, inherit);
 	text-align: var(--mds-meta-text-align-desktop, inherit);
 }
+
 .mds-release-meta .screen-reader-text {
 	position: absolute;
 	width: 1px;
@@ -46,7 +54,9 @@
 	white-space: nowrap;
 	border: 0;
 }
+
 @media (max-width: 1024px) {
+
 	.mds-release-meta {
 		flex-wrap: var(--mds-meta-wrap-tablet, var(--mds-meta-wrap-desktop, wrap));
 		flex-direction: var(--mds-meta-direction-tablet, var(--mds-meta-direction-desktop, row));
@@ -64,19 +74,26 @@
 		border-color: var(--mds-meta-border-color-tablet, var(--mds-meta-border-color-desktop, transparent));
 		border-radius: var(--mds-meta-radius-tablet, var(--mds-meta-radius-desktop, 0));
 	}
+
 	.wp-block-mds-rs-release-meta .mds-release-meta__item > span:not(.screen-reader-text) {
 		font-style: var(--mds-meta-font-style-tablet, var(--mds-meta-font-style-desktop, inherit));
 		letter-spacing: var(--mds-meta-letter-spacing-tablet, var(--mds-meta-letter-spacing-desktop, inherit));
 		text-align: var(--mds-meta-text-align-tablet, var(--mds-meta-text-align-desktop, inherit));
 	}
-	.mds-release-meta__item { gap: var(--mds-meta-icon-gap-tablet, var(--mds-meta-icon-gap-desktop, 6px)); }
+
+	.mds-release-meta__item {
+		gap: var(--mds-meta-icon-gap-tablet, var(--mds-meta-icon-gap-desktop, 6px));
+	}
+
 	.mds-release-meta__icon {
 		color: var(--mds-meta-icon-color-tablet, var(--mds-meta-icon-color-desktop, inherit));
 		font-size: var(--mds-meta-icon-size-tablet, var(--mds-meta-icon-size-desktop, 1em));
-		opacity: var(--mds-meta-icon-opacity-tablet, var(--mds-meta-icon-opacity-desktop, .8));
+		opacity: var(--mds-meta-icon-opacity-tablet, var(--mds-meta-icon-opacity-desktop, 0.8));
 	}
 }
+
 @media (max-width: 767px) {
+
 	.mds-release-meta {
 		flex-wrap: var(--mds-meta-wrap-mobile, var(--mds-meta-wrap-tablet, var(--mds-meta-wrap-desktop, wrap)));
 		flex-direction: var(--mds-meta-direction-mobile, var(--mds-meta-direction-tablet, var(--mds-meta-direction-desktop, row)));
@@ -94,16 +111,21 @@
 		border-color: var(--mds-meta-border-color-mobile, var(--mds-meta-border-color-tablet, var(--mds-meta-border-color-desktop, transparent)));
 		border-radius: var(--mds-meta-radius-mobile, var(--mds-meta-radius-tablet, var(--mds-meta-radius-desktop, 0)));
 	}
+
 	.wp-block-mds-rs-release-meta .mds-release-meta__item > span:not(.screen-reader-text) {
 		font-style: var(--mds-meta-font-style-mobile, var(--mds-meta-font-style-tablet, var(--mds-meta-font-style-desktop, inherit)));
 		letter-spacing: var(--mds-meta-letter-spacing-mobile, var(--mds-meta-letter-spacing-tablet, var(--mds-meta-letter-spacing-desktop, inherit)));
 		text-align: var(--mds-meta-text-align-mobile, var(--mds-meta-text-align-tablet, var(--mds-meta-text-align-desktop, inherit)));
 	}
-	.mds-release-meta__item { gap: var(--mds-meta-icon-gap-mobile, var(--mds-meta-icon-gap-tablet, var(--mds-meta-icon-gap-desktop, 6px))); }
+
+	.mds-release-meta__item {
+		gap: var(--mds-meta-icon-gap-mobile, var(--mds-meta-icon-gap-tablet, var(--mds-meta-icon-gap-desktop, 6px)));
+	}
+
 	.mds-release-meta__icon {
 		color: var(--mds-meta-icon-color-mobile, var(--mds-meta-icon-color-tablet, var(--mds-meta-icon-color-desktop, inherit)));
 		font-size: var(--mds-meta-icon-size-mobile, var(--mds-meta-icon-size-tablet, var(--mds-meta-icon-size-desktop, 1em)));
-		opacity: var(--mds-meta-icon-opacity-mobile, var(--mds-meta-icon-opacity-tablet, var(--mds-meta-icon-opacity-desktop, .8)));
+		opacity: var(--mds-meta-icon-opacity-mobile, var(--mds-meta-icon-opacity-tablet, var(--mds-meta-icon-opacity-desktop, 0.8)));
 	}
 }
 
@@ -112,7 +134,7 @@
 	width: 1em;
 	height: 1em;
 	vertical-align: -0.125em;
-	background-color: currentColor;
-	-webkit-mask: url('../assets/icon.svg') no-repeat center / contain;
-	mask: url('../assets/icon.svg') no-repeat center / contain;
+	background-color: currentcolor;
+	-webkit-mask: url(../assets/icon.svg) no-repeat center / contain;
+	mask: url(../assets/icon.svg) no-repeat center / contain;
 }

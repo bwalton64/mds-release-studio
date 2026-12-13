@@ -293,6 +293,7 @@ final class SettingsApi {
 			array(
 				'post_type'              => 'page',
 				'post_status'            => 'publish',
+				// phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- Page selector is intentionally bounded to avoid an unbounded admin query.
 				'posts_per_page'         => 200,
 				'orderby'                => 'title',
 				'order'                  => 'ASC',
@@ -316,19 +317,19 @@ final class SettingsApi {
 		}
 
 		$payload = array(
-			'general'     => array(
+			'general'   => array(
 				'global_redirect'   => '1' === (string) get_option( 'mds_rs_global_redirect', '0' ),
 				'default_sort'      => (string) get_option( 'mds_rs_default_sort', 'date_desc' ),
 				'fa_source'         => Assets::sanitize_font_awesome_source( get_option( 'mds_rs_fa_support', 'auto' ) ),
 				'detected_fa'       => Assets::detect_font_awesome_plugin(),
 				'wipe_on_uninstall' => '1' === (string) get_site_option( 'mds_rs_wipe_on_uninstall', '0' ),
 			),
-			'templates'   => array(
+			'templates' => array(
 				'archive_page_id' => TemplateDefaults::get_archive_page_id(),
 				'artist_routing'  => '1' === (string) get_option( 'mds_rs_artist_routing_enabled', '1' ),
 				'pages'           => $pages,
 			),
-			'tdm'         => array(
+			'tdm'       => array(
 				'tdm_reservation'   => 1 === (int) $tdm['reservation'],
 				'ai_crawler_policy' => (string) $tdm['ai_crawler_policy'],
 				'tdm_policy_url'    => (string) $tdm['policy_url'],
@@ -368,9 +369,9 @@ final class SettingsApi {
 	 * @return WP_REST_Response
 	 */
 	public static function save_settings( WP_REST_Request $req ): WP_REST_Response {
-		$general      = $req->get_param( 'general' );
-		$templates    = $req->get_param( 'templates' );
-		$tdm          = $req->get_param( 'tdm' );
+		$general   = $req->get_param( 'general' );
+		$templates = $req->get_param( 'templates' );
+		$tdm       = $req->get_param( 'tdm' );
 
 		if ( is_array( $general ) ) {
 			update_option( 'mds_rs_global_redirect', ! empty( $general['global_redirect'] ) ? '1' : '0', false );

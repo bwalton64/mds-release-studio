@@ -151,7 +151,7 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminUiLoader', false ) ) {
 					'apiBase'     => '/mds-system-manager/v1/ai',
 					'settingsUrl' => 'options-general.php?page=mds-system-manager&tab=ai',
 				);
-				$ai_encoded = wp_json_encode( $ai_route, JSON_INVALID_UTF8_SUBSTITUTE );
+				$ai_encoded  = wp_json_encode( $ai_route, JSON_INVALID_UTF8_SUBSTITUTE );
 				wp_add_inline_script(
 					self::SCRIPT_HANDLE,
 					'window.mdsAiRouteConfig = ' . ( is_string( $ai_encoded ) ? $ai_encoded : '{"enabled":false}' ) . ';',

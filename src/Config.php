@@ -23,12 +23,12 @@ final class Config {
 	/**
 	 * Primary site-level option keys.
 	 */
-	public const OPTION_SETTINGS                 = 'mds_rs_block_defaults';
-	public const OPTION_TEMPLATE_DEFAULTS        = 'mds_rs_template_defaults';
-	public const OPTION_CACHE_SETTINGS           = 'mds_rs_cache_settings';
-	public const OPTION_PROVIDERS                = 'mds_rs_providers';
-	public const OPTION_FA_SUPPORT               = 'mds_rs_fa_support';
-	public const OPTION_NETWORK_SYNC_JOB         = 'mds_rs_network_sync_job';
+	public const OPTION_SETTINGS          = 'mds_rs_block_defaults';
+	public const OPTION_TEMPLATE_DEFAULTS = 'mds_rs_template_defaults';
+	public const OPTION_CACHE_SETTINGS    = 'mds_rs_cache_settings';
+	public const OPTION_PROVIDERS         = 'mds_rs_providers';
+	public const OPTION_FA_SUPPORT        = 'mds_rs_fa_support';
+	public const OPTION_NETWORK_SYNC_JOB  = 'mds_rs_network_sync_job';
 
 	/**
 	 * Multisite network-level option keys.

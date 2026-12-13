@@ -37,8 +37,8 @@ final class ComponentRegistry {
 		if ( '' === $id ) {
 			return;
 		}
-		$definition['id']      = $id;
-		$definition['managed'] = ! empty( $definition['managed'] );
+		$definition['id']        = $id;
+		$definition['managed']   = ! empty( $definition['managed'] );
 		self::$components[ $id ] = array_merge( self::$components[ $id ] ?? array(), $definition );
 	}
 
@@ -59,8 +59,8 @@ final class ComponentRegistry {
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function all(): array {
-		$components = apply_filters( 'mds_design_studio_components', self::$components );
-		$components = is_array( $components ) ? $components : array();
+		$components     = apply_filters( 'mds_design_studio_components', self::$components );
+		$components     = is_array( $components ) ? $components : array();
 		$managed_blocks = array();
 		foreach ( $components as $component ) {
 			$block_name = (string) ( $component['block_name'] ?? '' );
@@ -75,33 +75,33 @@ final class ComponentRegistry {
 		if ( $registry && method_exists( $registry, 'get_all_registered' ) ) {
 			foreach ( $registry->get_all_registered() as $name => $block_type ) {
 				$name = (string) $name;
-				if ( ! preg_match( '/^mds(?:-|\/)/', $name ) || ! is_object( $block_type ) ) {
+				if ( ( ! preg_match( '/^mds(?:-|\/)/', $name ) ) || ! is_object( $block_type ) ) {
 					continue;
 				}
 				$slug = substr( (string) strrchr( $name, '/' ), 1 );
-				if ( isset( $managed_blocks[ $name ] ) || $slug && self::has_managed_block_slug( $components, $slug ) ) {
+				if ( isset( $managed_blocks[ $name ] ) || ( $slug && self::has_managed_block_slug( $components, $slug ) ) ) {
 					continue;
 				}
 				$id = sanitize_key( str_replace( '/', '-', $name ) );
 				if ( isset( $components[ $id ] ) ) {
 					continue;
 				}
-				$namespace = explode( '/', $name, 2 )[0];
-				$title     = isset( $block_type->title ) ? (string) $block_type->title : self::humanize( $name );
-				$excluded  = 'mds-docs' === $namespace;
+				$namespace         = explode( '/', $name, 2 )[0];
+				$title             = isset( $block_type->title ) ? (string) $block_type->title : self::humanize( $name );
+				$excluded          = 'mds-docs' === $namespace;
 				$components[ $id ] = array(
-					'id'          => $id,
-					'block_name'  => $name,
-					'label'       => $title,
-					'plugin'      => 'mds-rs' === $namespace ? 'Release Studio' : self::humanize( $namespace ),
-					'group'       => 'Companion Blocks',
-					'type'        => 'block',
-					'managed'     => false,
-					'discovered'  => true,
-					'excluded'    => $excluded,
-					'availability'=> $excluded ? 'excluded' : 'pending',
-					'description' => 'Discovered from an active MDS companion block.',
-					'fields'      => array(),
+					'id'           => $id,
+					'block_name'   => $name,
+					'label'        => $title,
+					'plugin'       => 'mds-rs' === $namespace ? 'Release Studio' : self::humanize( $namespace ),
+					'group'        => 'Companion Blocks',
+					'type'         => 'block',
+					'managed'      => false,
+					'discovered'   => true,
+					'excluded'     => $excluded,
+					'availability' => $excluded ? 'excluded' : 'pending',
+					'description'  => 'Discovered from an active MDS companion block.',
+					'fields'       => array(),
 				);
 			}
 		}
@@ -152,7 +152,7 @@ final class ComponentRegistry {
 	public static function public_list(): array {
 		$result = array();
 		foreach ( self::all() as $definition ) {
-			$public = $definition;
+			$public                 = $definition;
 			$public['availability'] = ! empty( $definition['managed'] )
 				? 'managed'
 				: (string) ( $definition['availability'] ?? 'pending' );

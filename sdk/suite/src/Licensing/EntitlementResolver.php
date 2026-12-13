@@ -748,14 +748,14 @@ if ( ! class_exists( __NAMESPACE__ . '\EntitlementResolver', false ) ) {
 		 * Read from `site_option` on Multisite or `option` on single-site.
 		 *
 		 * @param string $key     Option key.
-		 * @param mixed  $default Default value.
+		 * @param mixed  $fallback Default value.
 		 * @return mixed
 		 */
-		private static function read_network_or_site_option( string $key, mixed $default = false ): mixed {
+		private static function read_network_or_site_option( string $key, mixed $fallback = false ): mixed {
 			if ( function_exists( 'is_multisite' ) && is_multisite() && function_exists( 'get_site_option' ) ) {
-				return get_site_option( $key, $default );
+				return get_site_option( $key, $fallback );
 			}
-			return function_exists( 'get_option' ) ? get_option( $key, $default ) : $default;
+			return function_exists( 'get_option' ) ? get_option( $key, $fallback ) : $fallback;
 		}
 
 		/**

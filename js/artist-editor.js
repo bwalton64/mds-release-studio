@@ -1,5 +1,12 @@
-(function (wp) {
-	const { createElement: el, Fragment, useEffect, useMemo, useRef, useState } = wp.element;
+( function ( wp ) {
+	const {
+		createElement: el,
+		Fragment,
+		useEffect,
+		useMemo,
+		useRef,
+		useState,
+	} = wp.element;
 	const {
 		Button,
 		Card,
@@ -17,66 +24,83 @@
 	const SettingsDeck = window.MdsAdminUi && window.MdsAdminUi.SettingsDeck;
 	const EditorTabs = window.MdsAdminUi && window.MdsAdminUi.EditorTabs;
 	const FieldLabel = window.MdsAdminUi && window.MdsAdminUi.FieldLabel;
-	const fieldLabel = (label, tooltip) => FieldLabel ? el(FieldLabel, { label, tooltip }) : label;
-	const fieldLabelProps = (label, tooltip) => ({ label: fieldLabel(label, tooltip), 'aria-label': label });
-	const decodeEntities = (value) => wp.htmlEntities && typeof wp.htmlEntities.decodeEntities === 'function'
-		? wp.htmlEntities.decodeEntities(String(value || ''))
-		: String(value || '');
-	const speak = wp.a11y && typeof wp.a11y.speak === 'function' ? wp.a11y.speak : () => {};
+	const fieldLabel = ( label, tooltip ) =>
+		FieldLabel ? el( FieldLabel, { label, tooltip } ) : label;
+	const fieldLabelProps = ( label, tooltip ) => ( {
+		label: fieldLabel( label, tooltip ),
+		'aria-label': label,
+	} );
+	const decodeEntities = ( value ) =>
+		wp.htmlEntities && typeof wp.htmlEntities.decodeEntities === 'function'
+			? wp.htmlEntities.decodeEntities( String( value || '' ) )
+			: String( value || '' );
+	const speak =
+		wp.a11y && typeof wp.a11y.speak === 'function'
+			? wp.a11y.speak
+			: () => {};
 
 	const data = window.mdsArtistEditorData;
-	const mountTarget = document.getElementById('mds-artist-editor-root');
-	if (!data || !mountTarget) {
+	const mountTarget = document.getElementById( 'mds-artist-editor-root' );
+	if ( ! data || ! mountTarget ) {
 		return;
 	}
 
 	// Extensible top-bar "Artist Tools" registry for companion plugins.
 	const artistToolsList = [];
 	window.mdsRsArtistTools = {
-		register(item) {
-			if (!item || !item.id || typeof item.onSelect !== 'function') {
+		register( item ) {
+			if ( ! item || ! item.id || typeof item.onSelect !== 'function' ) {
 				return;
 			}
-			const existingIdx = artistToolsList.findIndex((t) => t.id === item.id);
-			if (existingIdx >= 0) {
-				artistToolsList[existingIdx] = item;
+			const existingIdx = artistToolsList.findIndex(
+				( t ) => t.id === item.id
+			);
+			if ( existingIdx >= 0 ) {
+				artistToolsList[ existingIdx ] = item;
 			} else {
-				artistToolsList.push(item);
+				artistToolsList.push( item );
 			}
-			window.dispatchEvent(new CustomEvent('mds-rs:artist-tools-changed'));
+			window.dispatchEvent(
+				new CustomEvent( 'mds-rs:artist-tools-changed' )
+			);
 		},
 		getAll() {
 			return artistToolsList.slice();
 		},
 	};
 
-	function escapeHtml(str) {
-		return String(str || '')
-			.replace(/&/g, '&amp;')
-			.replace(/</g, '&lt;')
-			.replace(/>/g, '&gt;')
-			.replace(/"/g, '&quot;');
+	function escapeHtml( str ) {
+		return String( str || '' )
+			.replace( /&/g, '&amp;' )
+			.replace( /</g, '&lt;' )
+			.replace( />/g, '&gt;' )
+			.replace( /"/g, '&quot;' );
 	}
 
-	function isValidExternalUrl(url, permalink) {
-		const trimmed = String(url || '').trim();
-		if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
+	function isValidExternalUrl( url, permalink ) {
+		const trimmed = String( url || '' ).trim();
+		if ( ! trimmed || ! /^https?:\/\//i.test( trimmed ) ) {
 			return false;
 		}
-		if (permalink) {
-			const normA = trimmed.replace(/\/+$/, '').toLowerCase();
-			const normB = String(permalink).replace(/\/+$/, '').toLowerCase();
-			if (normA === normB) {
+		if ( permalink ) {
+			const normA = trimmed.replace( /\/+$/, '' ).toLowerCase();
+			const normB = String( permalink )
+				.replace( /\/+$/, '' )
+				.toLowerCase();
+			if ( normA === normB ) {
 				return false;
 			}
 		}
 		return true;
 	}
 
-	function buildSrcdoc(res) {
-		const links = (res.css_urls || [])
-			.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}" />`)
-			.join('\n');
+	function buildSrcdoc( res ) {
+		const links = ( res.css_urls || [] )
+			.map(
+				( href ) =>
+					`<link rel="stylesheet" href="${ escapeHtml( href ) }" />`
+			)
+			.join( '\n' );
 		const scheme = data.themeScheme || {};
 		const bg = scheme.background || '#fff';
 		const fg = scheme.text || '#1e1e1e';
@@ -84,784 +108,1679 @@
 			'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" />' +
 			'<meta name="viewport" content="width=device-width, initial-scale=1" />' +
 			links +
-			`<style>body{margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,sans-serif;color:${escapeHtml(fg)};background:${escapeHtml(bg)};}h1.mds-preview-page-title{max-width:900px;margin:0 auto 20px;font-size:28px;line-height:1.25;}</style>` +
+			`<style>body{margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,sans-serif;color:${ escapeHtml(
+				fg
+			) };background:${ escapeHtml(
+				bg
+			) };}h1.mds-preview-page-title{max-width:900px;margin:0 auto 20px;font-size:28px;line-height:1.25;}</style>` +
 			'</head><body>' +
-			(res.title ? `<h1 class="mds-preview-page-title">${escapeHtml(res.title)}</h1>` : '') +
-			(res.html || '') +
+			( res.title
+				? `<h1 class="mds-preview-page-title">${ escapeHtml(
+						res.title
+				  ) }</h1>`
+				: '' ) +
+			( res.html || '' ) +
 			'</body></html>'
 		);
 	}
 
-	function EditorSettingsDeck({ screenId, sections, columns = 2 }) {
-		if (SettingsDeck) {
-			return el(SettingsDeck, {
+	function EditorSettingsDeck( { screenId, sections, columns = 2 } ) {
+		if ( SettingsDeck ) {
+			return el( SettingsDeck, {
 				screenId,
 				preferencePath: '/mds/v1/settings-layout',
 				columns,
 				sections,
-			});
+			} );
 		}
-		return el(Fragment, null,
-			sections.map((section) => el(Card, { key: section.id, className: 'mds-editor-card' },
-				el(CardBody, null,
-					section.title && el('h3', { className: 'mds-card-subheading' }, section.title),
-					section.render()
+		return el(
+			Fragment,
+			null,
+			sections.map( ( section ) =>
+				el(
+					Card,
+					{ key: section.id, className: 'mds-editor-card' },
+					el(
+						CardBody,
+						null,
+						section.title &&
+							el(
+								'h3',
+								{ className: 'mds-card-subheading' },
+								section.title
+							),
+						section.render()
+					)
 				)
-			))
+			)
 		);
 	}
 
 	function BioEditorSlot() {
-		const hostRef = useRef(null);
-		useEffect(() => {
-			const source = document.getElementById('mds-artist-content-editor-slot-source');
+		const hostRef = useRef( null );
+		useEffect( () => {
+			const source = document.getElementById(
+				'mds-artist-content-editor-slot-source'
+			);
 			const host = hostRef.current;
-			if (!source || !host) return;
-			while (source.firstChild) {
-				host.appendChild(source.firstChild);
+			if ( ! source || ! host ) {
+				return;
+			}
+			while ( source.firstChild ) {
+				host.appendChild( source.firstChild );
 			}
 			return () => {
-				while (host.firstChild) {
-					source.appendChild(host.firstChild);
+				while ( host.firstChild ) {
+					source.appendChild( host.firstChild );
 				}
 			};
-		}, []);
-		return el('div', { ref: hostRef, className: 'mds-content-editor-slot' });
+		}, [] );
+		return el( 'div', {
+			ref: hostRef,
+			className: 'mds-content-editor-slot',
+		} );
 	}
 
 	function ArtistWorkspace() {
-		const initialTab = window.location.hash === '#mds_artist_release_routing' ? 'routing' : (data.defaultTab || 'about');
-		const [activeTab, setActiveTab] = useState(initialTab);
+		const initialTab =
+			window.location.hash === '#mds_artist_release_routing'
+				? 'routing'
+				: data.defaultTab || 'about';
+		const [ activeTab, setActiveTab ] = useState( initialTab );
 
 		// Profile state
-		const [homepageUrl, setHomepageUrl] = useState(data.homepageUrl || '');
-		const [defaultStoreUrl, setDefaultStoreUrl] = useState(data.defaultStoreUrl || '');
-		const [bookingEmail, setBookingEmail] = useState(data.bookingEmail || '');
-		const [managementContact, setManagementContact] = useState(data.managementContact || '');
-		const [contactNotes, setContactNotes] = useState(data.contactNotes || '');
-		const [homepageRouting, setHomepageRouting] = useState(Boolean(data.homepageRouting));
+		const [ homepageUrl, setHomepageUrl ] = useState(
+			data.homepageUrl || ''
+		);
+		const [ defaultStoreUrl, setDefaultStoreUrl ] = useState(
+			data.defaultStoreUrl || ''
+		);
+		const [ bookingEmail, setBookingEmail ] = useState(
+			data.bookingEmail || ''
+		);
+		const [ managementContact, setManagementContact ] = useState(
+			data.managementContact || ''
+		);
+		const [ contactNotes, setContactNotes ] = useState(
+			data.contactNotes || ''
+		);
+		const [ homepageRouting, setHomepageRouting ] = useState(
+			Boolean( data.homepageRouting )
+		);
 
 		// Release Routing state
-		const [artistPolicy, setArtistPolicy] = useState(data.artistReleasesRoutingMode || 'fallback');
-		const [releases, setReleases] = useState(() =>
-			(Array.isArray(data.releases) ? data.releases : []).map((r) => ({ ...r, title: decodeEntities(r.title), dirty: false }))
+		const [ artistPolicy, setArtistPolicy ] = useState(
+			data.artistReleasesRoutingMode || 'fallback'
 		);
-		const [selectedIds, setSelectedIds] = useState({});
-		const [bulkMode, setBulkMode] = useState('');
-		const [searchQuery, setSearchQuery] = useState('');
-		const [routingSaving, setRoutingSaving] = useState(false);
-		const [routingNotice, setRoutingNotice] = useState(null);
+		const [ releases, setReleases ] = useState( () =>
+			( Array.isArray( data.releases ) ? data.releases : [] ).map(
+				( r ) => ( {
+					...r,
+					title: decodeEntities( r.title ),
+					dirty: false,
+				} )
+			)
+		);
+		const [ selectedIds, setSelectedIds ] = useState( {} );
+		const [ bulkMode, setBulkMode ] = useState( '' );
+		const [ searchQuery, setSearchQuery ] = useState( '' );
+		const [ routingSaving, setRoutingSaving ] = useState( false );
+		const [ routingNotice, setRoutingNotice ] = useState( null );
 
 		// Live Preview Modal state
-		const [previewOpen, setPreviewOpen] = useState(false);
-		const [previewLoading, setPreviewLoading] = useState(false);
-		const [previewError, setPreviewError] = useState('');
-		const [previewRes, setPreviewRes] = useState(null);
-		const [previewTick, setPreviewTick] = useState(0);
-		const [viewport, setViewport] = useState('desktop');
+		const [ previewOpen, setPreviewOpen ] = useState( false );
+		const [ previewLoading, setPreviewLoading ] = useState( false );
+		const [ previewError, setPreviewError ] = useState( '' );
+		const [ previewRes, setPreviewRes ] = useState( null );
+		const [ previewTick, setPreviewTick ] = useState( 0 );
+		const [ viewport, setViewport ] = useState( 'desktop' );
 
 		// Bridge for companion plugins (e.g. MDS Metadata) to update Artist profile fields.
-		useEffect(() => {
-			function handleApplyArtistMeta(event) {
+		useEffect( () => {
+			function handleApplyArtistMeta( event ) {
 				const detail = event && event.detail ? event.detail : null;
-				if (!detail || typeof detail !== 'object') {
+				if ( ! detail || typeof detail !== 'object' ) {
 					return;
 				}
-				if (typeof detail.artist_website === 'string' && detail.artist_website.trim()) {
-					setHomepageUrl(detail.artist_website.trim());
+				if (
+					typeof detail.artist_website === 'string' &&
+					detail.artist_website.trim()
+				) {
+					setHomepageUrl( detail.artist_website.trim() );
 				}
 			}
-			window.addEventListener('mds-rs:apply-artist-metadata', handleApplyArtistMeta);
-			return () => window.removeEventListener('mds-rs:apply-artist-metadata', handleApplyArtistMeta);
-		}, []);
+			window.addEventListener(
+				'mds-rs:apply-artist-metadata',
+				handleApplyArtistMeta
+			);
+			return () =>
+				window.removeEventListener(
+					'mds-rs:apply-artist-metadata',
+					handleApplyArtistMeta
+				);
+		}, [] );
 
 		// Inject "Live Artist Preview" button and extensible "Artist Tools ▾" dropdown next to "Add New Artist".
-		useEffect(() => {
-			const existing = document.getElementById('mds-header-live-preview-btn');
-			if (existing) {
+		useEffect( () => {
+			const existing = document.getElementById(
+				'mds-header-live-preview-btn'
+			);
+			if ( existing ) {
 				existing.remove();
 			}
-			const existingTools = document.getElementById('mds-header-artist-tools-wrap');
-			if (existingTools) {
+			const existingTools = document.getElementById(
+				'mds-header-artist-tools-wrap'
+			);
+			if ( existingTools ) {
 				existingTools.remove();
 			}
-			const addNewBtn = document.querySelector('.wrap .page-title-action');
-			if (!addNewBtn) {
+			const addNewBtn = document.querySelector(
+				'.wrap .page-title-action'
+			);
+			if ( ! addNewBtn ) {
 				return;
 			}
-			const btn = document.createElement('button');
+			const btn = document.createElement( 'button' );
 			btn.type = 'button';
 			btn.id = 'mds-header-live-preview-btn';
 			btn.className = 'page-title-action mds-header-preview-action';
-			btn.textContent = __('Live Artist Preview', 'mds-release-studio');
-			btn.addEventListener('click', (e) => {
+			btn.textContent = __( 'Live Artist Preview', 'mds-release-studio' );
+			btn.addEventListener( 'click', ( e ) => {
 				e.preventDefault();
-				setPreviewOpen(true);
-			});
-			addNewBtn.insertAdjacentElement('afterend', btn);
+				setPreviewOpen( true );
+			} );
+			addNewBtn.insertAdjacentElement( 'afterend', btn );
 
-			const toolsWrap = document.createElement('span');
+			const toolsWrap = document.createElement( 'span' );
 			toolsWrap.id = 'mds-header-artist-tools-wrap';
 			toolsWrap.className = 'mds-header-tools-wrap';
 			toolsWrap.hidden = true;
 
-			const toolsBtn = document.createElement('button');
+			const toolsBtn = document.createElement( 'button' );
 			toolsBtn.type = 'button';
 			toolsBtn.className = 'page-title-action mds-header-tools-btn';
-			toolsBtn.setAttribute('aria-haspopup', 'menu');
-			toolsBtn.setAttribute('aria-expanded', 'false');
-			toolsBtn.textContent = __('Artist Tools ▾', 'mds-release-studio');
+			toolsBtn.setAttribute( 'aria-haspopup', 'menu' );
+			toolsBtn.setAttribute( 'aria-expanded', 'false' );
+			toolsBtn.textContent = __( 'Artist Tools ▾', 'mds-release-studio' );
 
-			const menu = document.createElement('div');
+			const menu = document.createElement( 'div' );
 			menu.className = 'mds-header-tools-menu';
-			menu.setAttribute('role', 'menu');
+			menu.setAttribute( 'role', 'menu' );
 			menu.hidden = true;
 
-			toolsWrap.appendChild(toolsBtn);
-			toolsWrap.appendChild(menu);
-			btn.insertAdjacentElement('afterend', toolsWrap);
+			toolsWrap.appendChild( toolsBtn );
+			toolsWrap.appendChild( menu );
+			btn.insertAdjacentElement( 'afterend', toolsWrap );
 
 			function closeMenu() {
 				menu.hidden = true;
-				toolsBtn.setAttribute('aria-expanded', 'false');
+				toolsBtn.setAttribute( 'aria-expanded', 'false' );
 			}
 
 			function renderMenu() {
 				const items = window.mdsRsArtistTools.getAll();
 				toolsWrap.hidden = items.length === 0;
 				menu.innerHTML = '';
-				if (!items.length) {
+				if ( ! items.length ) {
 					closeMenu();
 					return;
 				}
 				const grouped = new Map();
-				items.forEach((item) => {
-					const cat = item.category || __('Tools', 'mds-release-studio');
-					if (!grouped.has(cat)) {
-						grouped.set(cat, []);
+				items.forEach( ( item ) => {
+					const cat =
+						item.category || __( 'Tools', 'mds-release-studio' );
+					if ( ! grouped.has( cat ) ) {
+						grouped.set( cat, [] );
 					}
-					grouped.get(cat).push(item);
-				});
-				grouped.forEach((catItems, catLabel) => {
-					const groupEl = document.createElement('div');
+					grouped.get( cat ).push( item );
+				} );
+				grouped.forEach( ( catItems, catLabel ) => {
+					const groupEl = document.createElement( 'div' );
 					groupEl.className = 'mds-header-tools-group';
-					groupEl.setAttribute('role', 'group');
+					groupEl.setAttribute( 'role', 'group' );
 
-					const heading = document.createElement('div');
+					const heading = document.createElement( 'div' );
 					heading.className = 'mds-header-tools-group__label';
 					heading.textContent = catLabel;
-					groupEl.appendChild(heading);
+					groupEl.appendChild( heading );
 
-					catItems.forEach((item) => {
-						const itemBtn = document.createElement('button');
+					catItems.forEach( ( item ) => {
+						const itemBtn = document.createElement( 'button' );
 						itemBtn.type = 'button';
 						itemBtn.className = 'mds-header-tools-item';
-						itemBtn.setAttribute('role', 'menuitem');
+						itemBtn.setAttribute( 'role', 'menuitem' );
 
-						const titleRow = document.createElement('span');
+						const titleRow = document.createElement( 'span' );
 						titleRow.className = 'mds-header-tools-item__title';
-						if (item.icon) {
-							const iconSpan = document.createElement('span');
-							iconSpan.className = `${item.icon} mds-header-tools-item__icon`;
-							iconSpan.setAttribute('aria-hidden', 'true');
-							titleRow.appendChild(iconSpan);
+						if ( item.icon ) {
+							const iconSpan = document.createElement( 'span' );
+							iconSpan.className = `${ item.icon } mds-header-tools-item__icon`;
+							iconSpan.setAttribute( 'aria-hidden', 'true' );
+							titleRow.appendChild( iconSpan );
 						}
-						const labelSpan = document.createElement('span');
+						const labelSpan = document.createElement( 'span' );
 						labelSpan.textContent = item.label || item.id;
-						titleRow.appendChild(labelSpan);
-						if (item.badge) {
-							const badgeSpan = document.createElement('span');
-							badgeSpan.className = 'mds-header-tools-item__badge';
+						titleRow.appendChild( labelSpan );
+						if ( item.badge ) {
+							const badgeSpan = document.createElement( 'span' );
+							badgeSpan.className =
+								'mds-header-tools-item__badge';
 							badgeSpan.textContent = item.badge;
-							titleRow.appendChild(badgeSpan);
+							titleRow.appendChild( badgeSpan );
 						}
-						itemBtn.appendChild(titleRow);
+						itemBtn.appendChild( titleRow );
 
-						if (item.description) {
-							const desc = document.createElement('span');
+						if ( item.description ) {
+							const desc = document.createElement( 'span' );
 							desc.className = 'mds-header-tools-item__desc';
 							desc.textContent = item.description;
-							itemBtn.appendChild(desc);
+							itemBtn.appendChild( desc );
 						}
 
-						itemBtn.addEventListener('click', (e) => {
+						itemBtn.addEventListener( 'click', ( e ) => {
 							e.preventDefault();
 							closeMenu();
 							item.onSelect();
-						});
-						groupEl.appendChild(itemBtn);
-					});
-					menu.appendChild(groupEl);
-				});
+						} );
+						groupEl.appendChild( itemBtn );
+					} );
+					menu.appendChild( groupEl );
+				} );
 			}
 
-			toolsBtn.addEventListener('click', (e) => {
+			toolsBtn.addEventListener( 'click', ( e ) => {
 				e.preventDefault();
 				e.stopPropagation();
 				const nextOpen = menu.hidden;
-				menu.hidden = !nextOpen;
-				toolsBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
-			});
+				menu.hidden = ! nextOpen;
+				toolsBtn.setAttribute(
+					'aria-expanded',
+					nextOpen ? 'true' : 'false'
+				);
+			} );
 
-			function onDocClick(e) {
-				if (!toolsWrap.contains(e.target)) {
+			function onDocClick( e ) {
+				if ( ! toolsWrap.contains( e.target ) ) {
 					closeMenu();
 				}
 			}
-			function onKeyDown(e) {
-				if (e.key === 'Escape' && !menu.hidden) {
+			function onKeyDown( e ) {
+				if ( e.key === 'Escape' && ! menu.hidden ) {
 					closeMenu();
 					toolsBtn.focus();
 				}
 			}
 
-			document.addEventListener('click', onDocClick);
-			document.addEventListener('keydown', onKeyDown);
-			window.addEventListener('mds-rs:artist-tools-changed', renderMenu);
+			document.addEventListener( 'click', onDocClick );
+			document.addEventListener( 'keydown', onKeyDown );
+			window.addEventListener(
+				'mds-rs:artist-tools-changed',
+				renderMenu
+			);
 			renderMenu();
 
 			return () => {
-				document.removeEventListener('click', onDocClick);
-				document.removeEventListener('keydown', onKeyDown);
-				window.removeEventListener('mds-rs:artist-tools-changed', renderMenu);
-				if (btn.parentNode) {
-					btn.parentNode.removeChild(btn);
+				document.removeEventListener( 'click', onDocClick );
+				document.removeEventListener( 'keydown', onKeyDown );
+				window.removeEventListener(
+					'mds-rs:artist-tools-changed',
+					renderMenu
+				);
+				if ( btn.parentNode ) {
+					btn.parentNode.removeChild( btn );
 				}
-				if (toolsWrap.parentNode) {
-					toolsWrap.parentNode.removeChild(toolsWrap);
+				if ( toolsWrap.parentNode ) {
+					toolsWrap.parentNode.removeChild( toolsWrap );
 				}
 			};
-		}, []);
+		}, [] );
 
 		// Fetch server-rendered Live Artist Preview when modal opens.
-		useEffect(() => {
-			if (!previewOpen) {
+		useEffect( () => {
+			if ( ! previewOpen ) {
 				return;
 			}
-			setPreviewLoading(true);
-			setPreviewError('');
-			setPreviewRes(null);
-			speak(__('Rendering live artist preview…', 'mds-release-studio'), 'polite');
+			setPreviewLoading( true );
+			setPreviewError( '' );
+			setPreviewRes( null );
+			speak(
+				__( 'Rendering live artist preview…', 'mds-release-studio' ),
+				'polite'
+			);
 
-			const titleEl = document.getElementById('title');
+			const titleEl = document.getElementById( 'title' );
 			const title = titleEl ? titleEl.value : '';
 			let content = '';
-			if (window.tinymce && window.tinymce.get('content') && !window.tinymce.get('content').isHidden()) {
-				content = window.tinymce.get('content').getContent();
+			if (
+				window.tinymce &&
+				window.tinymce.get( 'content' ) &&
+				! window.tinymce.get( 'content' ).isHidden()
+			) {
+				content = window.tinymce.get( 'content' ).getContent();
 			} else {
-				const textarea = document.getElementById('content');
+				const textarea = document.getElementById( 'content' );
 				content = textarea ? textarea.value : '';
 			}
 			let contactHtml = '';
-			if (window.tinymce && window.tinymce.get('artist_contact') && !window.tinymce.get('artist_contact').isHidden()) {
-				contactHtml = window.tinymce.get('artist_contact').getContent();
+			if (
+				window.tinymce &&
+				window.tinymce.get( 'artist_contact' ) &&
+				! window.tinymce.get( 'artist_contact' ).isHidden()
+			) {
+				contactHtml = window.tinymce
+					.get( 'artist_contact' )
+					.getContent();
 			} else {
-				const contactTextarea = document.getElementById('artist_contact');
+				const contactTextarea =
+					document.getElementById( 'artist_contact' );
 				contactHtml = contactTextarea ? contactTextarea.value : '';
 			}
-			const thumbEl = document.getElementById('_thumbnail_id');
-			const thumbnailId = thumbEl ? parseInt(thumbEl.value, 10) || 0 : 0;
-			const postIdEl = document.getElementById('post_ID');
-			const postId = postIdEl ? parseInt(postIdEl.value, 10) || data.postId : data.postId;
+			const thumbEl = document.getElementById( '_thumbnail_id' );
+			const thumbnailId = thumbEl
+				? parseInt( thumbEl.value, 10 ) || 0
+				: 0;
+			const postIdEl = document.getElementById( 'post_ID' );
+			const postId = postIdEl
+				? parseInt( postIdEl.value, 10 ) || data.postId
+				: data.postId;
 
-			window.fetch(`${data.restBase}artists/${postId}/preview`, {
-				method: 'POST',
-				credentials: 'same-origin',
-				headers: {
-					'Content-Type': 'application/json',
-					'X-WP-Nonce': data.nonce,
-				},
-				body: JSON.stringify({
-					title,
-					content,
-					thumbnail_id: thumbnailId,
-					artist_contact: contactHtml,
-					artist_homepage_url: homepageUrl,
-					artist_homepage_routing: homepageRouting,
-				}),
-			})
-				.then((r) => {
-					if (!r.ok) throw new Error('Preview request failed');
+			window
+				.fetch( `${ data.restBase }artists/${ postId }/preview`, {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: {
+						'Content-Type': 'application/json',
+						'X-WP-Nonce': data.nonce,
+					},
+					body: JSON.stringify( {
+						title,
+						content,
+						thumbnail_id: thumbnailId,
+						artist_contact: contactHtml,
+						artist_homepage_url: homepageUrl,
+						artist_homepage_routing: homepageRouting,
+					} ),
+				} )
+				.then( ( r ) => {
+					if ( ! r.ok ) {
+						throw new Error( 'Preview request failed' );
+					}
 					return r.json();
-				})
-				.then((res) => {
-					setPreviewRes(res);
-					setPreviewLoading(false);
-					speak(__('Live Artist Preview loaded.', 'mds-release-studio'), 'polite');
-				})
-				.catch(() => {
-					setPreviewError(__('Could not render preview. Please save draft once or try again.', 'mds-release-studio'));
-					setPreviewLoading(false);
-				});
-		}, [previewOpen, previewTick]);
+				} )
+				.then( ( res ) => {
+					setPreviewRes( res );
+					setPreviewLoading( false );
+					speak(
+						__(
+							'Live Artist Preview loaded.',
+							'mds-release-studio'
+						),
+						'polite'
+					);
+				} )
+				.catch( () => {
+					setPreviewError(
+						__(
+							'Could not render preview. Please save draft once or try again.',
+							'mds-release-studio'
+						)
+					);
+					setPreviewLoading( false );
+				} );
+		}, [ previewOpen, previewTick ] );
 
-		const filteredReleases = useMemo(() => {
+		const filteredReleases = useMemo( () => {
 			const q = searchQuery.trim().toLowerCase();
-			if (!q) return releases;
+			if ( ! q ) {
+				return releases;
+			}
 			return releases.filter(
-				(r) =>
-					String(r.title || '').toLowerCase().includes(q) ||
-					String(r.upc || '').toLowerCase().includes(q)
+				( r ) =>
+					String( r.title || '' )
+						.toLowerCase()
+						.includes( q ) ||
+					String( r.upc || '' )
+						.toLowerCase()
+						.includes( q )
 			);
-		}, [releases, searchQuery]);
+		}, [ releases, searchQuery ] );
 
 		const allVisibleSelected =
 			filteredReleases.length > 0 &&
-			filteredReleases.every((r) => Boolean(selectedIds[r.id]));
+			filteredReleases.every( ( r ) => Boolean( selectedIds[ r.id ] ) );
 
-		function toggleSelectAll(checked) {
+		function toggleSelectAll( checked ) {
 			const next = { ...selectedIds };
-			filteredReleases.forEach((r) => {
-				if (checked) next[r.id] = true;
-				else delete next[r.id];
-			});
-			setSelectedIds(next);
+			filteredReleases.forEach( ( r ) => {
+				if ( checked ) {
+					next[ r.id ] = true;
+				} else {
+					delete next[ r.id ];
+				}
+			} );
+			setSelectedIds( next );
 		}
 
-		function updateReleaseRow(id, patch) {
-			setReleases((prev) =>
-				prev.map((r) => (r.id === id ? { ...r, ...patch, dirty: true } : r))
+		function updateReleaseRow( id, patch ) {
+			setReleases( ( prev ) =>
+				prev.map( ( r ) =>
+					r.id === id ? { ...r, ...patch, dirty: true } : r
+				)
 			);
 		}
 
 		function applyBulkMode() {
-			if (!bulkMode) return;
-			const ids = Object.keys(selectedIds).filter((k) => selectedIds[k]).map(Number);
-			if (!ids.length) {
-				setRoutingNotice({ status: 'warning', message: __('Select at least one release to apply a bulk action.', 'mds-release-studio') });
+			if ( ! bulkMode ) {
 				return;
 			}
-			const idSet = new Set(ids);
-			setReleases((prev) =>
-				prev.map((r) => (idSet.has(r.id) ? { ...r, ownMode: bulkMode, dirty: true } : r))
+			const ids = Object.keys( selectedIds )
+				.filter( ( k ) => selectedIds[ k ] )
+				.map( Number );
+			if ( ! ids.length ) {
+				setRoutingNotice( {
+					status: 'warning',
+					message: __(
+						'Select at least one release to apply a bulk action.',
+						'mds-release-studio'
+					),
+				} );
+				return;
+			}
+			const idSet = new Set( ids );
+			setReleases( ( prev ) =>
+				prev.map( ( r ) =>
+					idSet.has( r.id )
+						? { ...r, ownMode: bulkMode, dirty: true }
+						: r
+				)
 			);
-			setRoutingNotice(null);
-			speak(__('Bulk routing mode applied. Click Save Routing Changes to persist.', 'mds-release-studio'), 'polite');
+			setRoutingNotice( null );
+			speak(
+				__(
+					'Bulk routing mode applied. Click Save Routing Changes to persist.',
+					'mds-release-studio'
+				),
+				'polite'
+			);
 		}
 
 		function resetAllToInherit() {
-			setReleases((prev) => prev.map((r) => ({ ...r, ownMode: 'inherit', customUrl: '', dirty: true })));
-			setRoutingNotice(null);
-			speak(__('All releases reset to Inherit Artist Default. Click Save Routing Changes to persist.', 'mds-release-studio'), 'polite');
+			setReleases( ( prev ) =>
+				prev.map( ( r ) => ( {
+					...r,
+					ownMode: 'inherit',
+					customUrl: '',
+					dirty: true,
+				} ) )
+			);
+			setRoutingNotice( null );
+			speak(
+				__(
+					'All releases reset to Inherit Artist Default. Click Save Routing Changes to persist.',
+					'mds-release-studio'
+				),
+				'polite'
+			);
 		}
 
 		function saveRoutingChanges() {
-			setRoutingSaving(true);
-			setRoutingNotice(null);
-			const postIdEl = document.getElementById('post_ID');
-			const postId = postIdEl ? parseInt(postIdEl.value, 10) || data.postId : data.postId;
+			setRoutingSaving( true );
+			setRoutingNotice( null );
+			const postIdEl = document.getElementById( 'post_ID' );
+			const postId = postIdEl
+				? parseInt( postIdEl.value, 10 ) || data.postId
+				: data.postId;
 
-			window.fetch(`${data.restBase}artists/${postId}/release-routing`, {
-				method: 'POST',
-				credentials: 'same-origin',
-				headers: {
-					'Content-Type': 'application/json',
-					'X-WP-Nonce': data.nonce,
-				},
-				body: JSON.stringify({
-					artist_releases_routing_mode: artistPolicy,
-					releases: releases.map((r) => ({
-						id: r.id,
-						mode: r.ownMode,
-						custom_url: r.customUrl,
-					})),
-				}),
-			})
-				.then((r) => r.json().then((body) => ({ ok: r.ok, body })))
-				.then(({ ok, body }) => {
-					setRoutingSaving(false);
-					if (!ok || !body.success) {
-						const errMsg = (body && body.message) || __('Could not save routing changes.', 'mds-release-studio');
-						setRoutingNotice({ status: 'error', message: errMsg });
-						speak(errMsg, 'assertive');
+			window
+				.fetch(
+					`${ data.restBase }artists/${ postId }/release-routing`,
+					{
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: {
+							'Content-Type': 'application/json',
+							'X-WP-Nonce': data.nonce,
+						},
+						body: JSON.stringify( {
+							artist_releases_routing_mode: artistPolicy,
+							releases: releases.map( ( r ) => ( {
+								id: r.id,
+								mode: r.ownMode,
+								custom_url: r.customUrl,
+							} ) ),
+						} ),
+					}
+				)
+				.then( ( r ) =>
+					r.json().then( ( body ) => ( { ok: r.ok, body } ) )
+				)
+				.then( ( { ok, body } ) => {
+					setRoutingSaving( false );
+					if ( ! ok || ! body.success ) {
+						const errMsg =
+							( body && body.message ) ||
+							__(
+								'Could not save routing changes.',
+								'mds-release-studio'
+							);
+						setRoutingNotice( {
+							status: 'error',
+							message: errMsg,
+						} );
+						speak( errMsg, 'assertive' );
 						return;
 					}
 					const previews = body.previews || {};
-					setReleases((prev) =>
-						prev.map((r) => ({
+					setReleases( ( prev ) =>
+						prev.map( ( r ) => ( {
 							...r,
 							dirty: false,
-							preview: previews[r.id] || r.preview,
-						}))
+							preview: previews[ r.id ] || r.preview,
+						} ) )
 					);
-					const msg = body.message || __('Routing saved and synced.', 'mds-release-studio');
-					setRoutingNotice({ status: 'success', message: msg });
-					speak(msg, 'polite');
-				})
-				.catch(() => {
-					setRoutingSaving(false);
-					const msg = __('Could not save routing changes.', 'mds-release-studio');
-					setRoutingNotice({ status: 'error', message: msg });
-					speak(msg, 'assertive');
-				});
+					const msg =
+						body.message ||
+						__( 'Routing saved and synced.', 'mds-release-studio' );
+					setRoutingNotice( { status: 'success', message: msg } );
+					speak( msg, 'polite' );
+				} )
+				.catch( () => {
+					setRoutingSaving( false );
+					const msg = __(
+						'Could not save routing changes.',
+						'mds-release-studio'
+					);
+					setRoutingNotice( { status: 'error', message: msg } );
+					speak( msg, 'assertive' );
+				} );
 		}
 
 		const bulkOptions = [
-			{ value: '', label: __('Bulk Actions…', 'mds-release-studio') },
-			...(data.releaseModes || [])
-				.filter((m) => m.value !== 'custom_url')
-				.map((m) => ({
+			{ value: '', label: __( 'Bulk Actions…', 'mds-release-studio' ) },
+			...( data.releaseModes || [] )
+				.filter( ( m ) => m.value !== 'custom_url' )
+				.map( ( m ) => ( {
 					value: m.value,
-					label: sprintf(__('Set selected to: %s', 'mds-release-studio'), m.label),
-				})),
+					label: sprintf(
+						__( 'Set selected to: %s', 'mds-release-studio' ),
+						m.label
+					),
+				} ) ),
 		];
 
-		const showInvalidRedirectWarning = homepageRouting && !isValidExternalUrl(homepageUrl, data.permalink);
+		const showInvalidRedirectWarning =
+			homepageRouting &&
+			! isValidExternalUrl( homepageUrl, data.permalink );
 
 		const tabs = [
-			{ name: 'about', title: __('About Me', 'mds-release-studio') },
+			{ name: 'about', title: __( 'About Me', 'mds-release-studio' ) },
 			{
 				name: 'routing',
 				title: sprintf(
 					/* translators: %d: Number of releases linked to this artist. */
-					__('Discography (%d)', 'mds-release-studio'),
+					__( 'Discography (%d)', 'mds-release-studio' ),
 					releases.length
 				),
 			},
 		];
 
-		return el(Fragment, null,
+		return el(
+			Fragment,
+			null,
 			// Always-mounted hidden POST inputs so standard WordPress Update/Publish persists every field cleanly.
-			el('div', { className: 'mds-hidden-post-inputs', 'aria-hidden': true, style: { display: 'none' } },
-				el('input', { type: 'hidden', name: 'artist_homepage_url', value: homepageUrl }),
-				el('input', { type: 'hidden', name: 'artist_default_store_url', value: defaultStoreUrl }),
-				el('input', { type: 'hidden', name: 'artist_booking_email', value: bookingEmail }),
-				el('input', { type: 'hidden', name: 'artist_management_contact', value: managementContact }),
-				el('input', { type: 'hidden', name: 'artist_contact', value: contactNotes }),
-				homepageRouting && el('input', { type: 'hidden', name: 'artist_homepage_routing', value: '1' }),
-				el('input', { type: 'hidden', name: 'artist_releases_routing_mode', value: artistPolicy })
+			el(
+				'div',
+				{
+					className: 'mds-hidden-post-inputs',
+					'aria-hidden': true,
+					style: { display: 'none' },
+				},
+				el( 'input', {
+					type: 'hidden',
+					name: 'artist_homepage_url',
+					value: homepageUrl,
+				} ),
+				el( 'input', {
+					type: 'hidden',
+					name: 'artist_default_store_url',
+					value: defaultStoreUrl,
+				} ),
+				el( 'input', {
+					type: 'hidden',
+					name: 'artist_booking_email',
+					value: bookingEmail,
+				} ),
+				el( 'input', {
+					type: 'hidden',
+					name: 'artist_management_contact',
+					value: managementContact,
+				} ),
+				el( 'input', {
+					type: 'hidden',
+					name: 'artist_contact',
+					value: contactNotes,
+				} ),
+				homepageRouting &&
+					el( 'input', {
+						type: 'hidden',
+						name: 'artist_homepage_routing',
+						value: '1',
+					} ),
+				el( 'input', {
+					type: 'hidden',
+					name: 'artist_releases_routing_mode',
+					value: artistPolicy,
+				} )
 			),
 
-			el(EditorTabs || TabPanel, {
-				className: 'mds-release-tabs',
-				core: EditorTabs ? 'release-studio' : undefined,
-				postType: EditorTabs ? 'artist' : undefined,
-				coreTabs: EditorTabs ? tabs : undefined,
-				renderContext: EditorTabs ? { postId: data.postId, activeTab, setActiveTab } : undefined,
-				activeClass: 'is-active',
-				initialTabName: initialTab,
-				onSelect: (tabName) => setActiveTab(tabName),
-				tabs: EditorTabs ? undefined : tabs,
-			}, (tab) => {
-				const currentTab = tab && tab.name ? tab.name : activeTab;
-				return el(Fragment, null,
-					el('div', { className: 'mds-release-tab-body', hidden: currentTab !== 'about' },
-						el(EditorSettingsDeck, {
-							screenId: 'artist-about',
-							columns: 2,
-							sections: [
-								{
-									id: 'artist-biography',
-									title: __('Biography', 'mds-release-studio'),
-									span: 'full',
-									render: () => el(BioEditorSlot),
-								},
-								{
-									id: 'official-website-store',
-									title: __('Official Website & Store', 'mds-release-studio'),
-									render: () => el(Fragment, null,
-										el('div', { className: 'mds-audio-bar' },
-									el('div', { style: { flex: '1 1 auto' } },
-										el(TextControl, {
-											...fieldLabelProps(__('Official Website URL', 'mds-release-studio'), __('The official website shown on this Artist profile.', 'mds-release-studio')),
-											type: 'url',
-											placeholder: 'https://...',
-											value: homepageUrl,
-											onChange: setHomepageUrl,
-											__next40pxDefaultSize: true,
-											__nextHasNoMarginBottom: true,
-										})
-									),
-									homepageUrl && /^https?:\/\//i.test(homepageUrl) && el('a', {
-										className: 'button button-secondary mds-test-url-btn',
-										href: homepageUrl,
-										target: '_blank',
-										rel: 'noopener noreferrer',
-										'aria-label': __('Open official website URL in a new tab', 'mds-release-studio'),
-									}, el('span', { className: 'dashicons dashicons-external', 'aria-hidden': true }))
-								),
-								el('div', { style: { marginTop: '12px' } },
-									el(ToggleControl, {
-										...fieldLabelProps(__('Send visitors straight to my official website', 'mds-release-studio'), __('Redirect visitors from this Artist page to the valid official website above.', 'mds-release-studio')),
-										checked: homepageRouting,
-										onChange: setHomepageRouting,
-										__nextHasNoMarginBottom: true,
-									})
-								),
-								el('div', { style: { marginTop: '16px' } },
-									el(TextControl, {
-										...fieldLabelProps(__('Default Store / Buy Now URL', 'mds-release-studio'), __('Fallback purchase link for this Artist’s releases that do not define their own Buy Now URL.', 'mds-release-studio')),
-										type: 'url',
-										placeholder: 'https://...',
-										value: defaultStoreUrl,
-										onChange: setDefaultStoreUrl,
-										__next40pxDefaultSize: true,
-										__nextHasNoMarginBottom: true,
-									})
-								),
-								showInvalidRedirectWarning && el('div', { style: { marginTop: '10px' } },
-									el(Notice, { status: 'warning', isDismissible: false },
-										__('Website redirect is enabled, but the URL above is missing or invalid. Visitors will see your built-in Artist Page until a valid external URL is entered.', 'mds-release-studio')
-									)
-									)
-									)
-								},
-								{
-									id: 'contact-booking',
-									title: __('Contact & Booking', 'mds-release-studio'),
-									render: () => el('div', { className: 'mds-editor-grid mds-editor-grid--2col' },
-									el(TextControl, {
-										...fieldLabelProps(__('Booking / Press Email', 'mds-release-studio'), __('Direct email for booking inquiries, press, or licensing.', 'mds-release-studio')),
-										type: 'email',
-										placeholder: 'booking@mydomain.com',
-										value: bookingEmail,
-										onChange: setBookingEmail,
-										__next40pxDefaultSize: true,
-										__nextHasNoMarginBottom: true,
-									}),
-									el(TextControl, {
-										...fieldLabelProps(__('Management / Label Contact', 'mds-release-studio'), __('Optional management company, agent, or record label name.', 'mds-release-studio')),
-										placeholder: __('e.g. Agency or Label Name', 'mds-release-studio'),
-										value: managementContact,
-										onChange: setManagementContact,
-										__next40pxDefaultSize: true,
-										__nextHasNoMarginBottom: true,
-									}),
-									el('div', { className: 'mds-editor-field mds-editor-field--full' },
-										el(TextareaControl, {
-											...fieldLabelProps(__('Additional Contact & Booking Notes', 'mds-release-studio'), __('Optional contact details, territory representation, or press instructions shown on the Artist page.', 'mds-release-studio')),
-											rows: 3,
-											value: contactNotes,
-											onChange: setContactNotes,
-											__nextHasNoMarginBottom: true,
-										})
-									)
-								)
-								}
-							],
-						})
-					),
-					el('div', { className: 'mds-release-tab-body', hidden: currentTab !== 'routing' },
-						el(EditorSettingsDeck, {
-							screenId: 'artist-discography-routing',
-							columns: 1,
-							sections: [
-								{
-									id: 'default-routing-policy',
-									title: __('Default Routing Policy', 'mds-release-studio'),
-									span: 'full',
-									render: () => el('div', { style: { maxWidth: '520px' } },
-									el(SelectControl, {
-										...fieldLabelProps(__('Default Routing Policy for All Releases', 'mds-release-studio'), __('Applies to each linked release set to Inherit Artist Default.', 'mds-release-studio')),
-										value: artistPolicy,
-										options: data.artistModes || [],
-										onChange: setArtistPolicy,
-										__next40pxDefaultSize: true,
-										__nextHasNoMarginBottom: true,
-									})
-								),
-								},
-								{
-									id: 'release-routing-table',
-									title: __('Bulk Routing Action', 'mds-release-studio'),
-									span: 'full',
-									render: () => releases.length === 0
-									? el('p', { className: 'description' },
-										__('No releases are currently linked to this Artist. Once releases are assigned to this Artist, you can manage their individual and bulk routing rules here.', 'mds-release-studio')
-									)
-									: el(Fragment, null,
-										el('div', { className: 'mds-routing-toolbar' },
-											el('div', { className: 'mds-routing-bulk-controls' },
-												el(SelectControl, {
-													...fieldLabelProps(__('Bulk routing action', 'mds-release-studio'), __('Choose the routing mode to apply to all selected releases.', 'mds-release-studio')),
-													value: bulkMode,
-													options: bulkOptions,
-													onChange: setBulkMode,
-													__next40pxDefaultSize: true,
-													__nextHasNoMarginBottom: true,
-												}),
-												el(Button, { variant: 'secondary', onClick: applyBulkMode }, __('Apply', 'mds-release-studio')),
-												el(Button, { variant: 'tertiary', onClick: resetAllToInherit }, __('Reset All to Inherit', 'mds-release-studio'))
-											),
-											el('div', { className: 'mds-routing-search-wrap' },
-												el(SearchControl, {
-													...fieldLabelProps(__('Filter releases', 'mds-release-studio'), __('Filter the table by release title or UPC/EAN.', 'mds-release-studio')),
-													placeholder: __('Filter releases by title or UPC…', 'mds-release-studio'),
-													value: searchQuery,
-													onChange: setSearchQuery,
-													__nextHasNoMarginBottom: true,
-												})
-											)
+			el(
+				EditorTabs || TabPanel,
+				{
+					className: 'mds-release-tabs',
+					core: EditorTabs ? 'release-studio' : undefined,
+					postType: EditorTabs ? 'artist' : undefined,
+					coreTabs: EditorTabs ? tabs : undefined,
+					renderContext: EditorTabs
+						? { postId: data.postId, activeTab, setActiveTab }
+						: undefined,
+					activeClass: 'is-active',
+					initialTabName: initialTab,
+					onSelect: ( tabName ) => setActiveTab( tabName ),
+					tabs: EditorTabs ? undefined : tabs,
+				},
+				( tab ) => {
+					const currentTab = tab && tab.name ? tab.name : activeTab;
+					return el(
+						Fragment,
+						null,
+						el(
+							'div',
+							{
+								className: 'mds-release-tab-body',
+								hidden: currentTab !== 'about',
+							},
+							el( EditorSettingsDeck, {
+								screenId: 'artist-about',
+								columns: 2,
+								sections: [
+									{
+										id: 'artist-biography',
+										title: __(
+											'Biography',
+											'mds-release-studio'
 										),
-										el('div', { className: 'mds-routing-table-wrap' },
-											el('table', { className: 'wp-list-table widefat fixed striped mds-routing-table' },
-												el('thead', null,
-													el('tr', null,
-														el('td', { className: 'manage-column column-cb check-column' },
-															el('input', {
-																type: 'checkbox',
-																checked: allVisibleSelected,
-																'aria-label': __('Select all visible releases', 'mds-release-studio'),
-																onChange: (e) => toggleSelectAll(e.target.checked),
-															})
-														),
-														el('th', { style: { width: '56px' } }, __('Cover', 'mds-release-studio')),
-														el('th', null, __('Release', 'mds-release-studio')),
-														el('th', { style: { width: '140px' } }, __('UPC / EAN', 'mds-release-studio')),
-														el('th', { style: { width: '220px' } }, __('Routing Mode', 'mds-release-studio')),
-														el('th', null, __('Custom URL / Resolved Destination', 'mds-release-studio'))
-													)
-												),
-												el('tbody', null,
-													filteredReleases.map((row) => {
-														const isCustom = row.ownMode === 'custom_url';
-														return el('tr', {
-															key: row.id,
-															className: `mds-routing-row${row.dirty ? ' is-dirty' : ''}`,
+										span: 'full',
+										render: () => el( BioEditorSlot ),
+									},
+									{
+										id: 'official-website-store',
+										title: __(
+											'Official Website & Store',
+											'mds-release-studio'
+										),
+										render: () =>
+											el(
+												Fragment,
+												null,
+												el(
+													'div',
+													{
+														className:
+															'mds-audio-bar',
+													},
+													el(
+														'div',
+														{
+															style: {
+																flex: '1 1 auto',
+															},
 														},
-															el('th', { scope: 'row', className: 'check-column' },
-																el('input', {
-																	type: 'checkbox',
-																	checked: Boolean(selectedIds[row.id]),
-																	'aria-label': sprintf(__('Select %s', 'mds-release-studio'), row.title),
-																	onChange: (e) => {
-																		const next = { ...selectedIds };
-																		if (e.target.checked) next[row.id] = true;
-																		else delete next[row.id];
-																		setSelectedIds(next);
-																	},
-																})
-															),
-															el('td', null,
-																row.thumbUrl
-																	? el('img', { src: row.thumbUrl, alt: '', width: 40, height: 40, style: { borderRadius: '3px', objectFit: 'cover' } })
-																	: el('span', { className: 'mds-brand-icon mds-routing-thumb-placeholder', 'aria-hidden': true })
-															),
-															el('td', null,
-																el('strong', null,
-																	el('a', { href: row.editUrl }, row.title)
+														el( TextControl, {
+															...fieldLabelProps(
+																__(
+																	'Official Website URL',
+																	'mds-release-studio'
+																),
+																__(
+																	'The official website shown on this Artist profile.',
+																	'mds-release-studio'
 																)
 															),
-															el('td', null, el('code', null, row.upc || '—')),
-															el('td', null,
-																el(SelectControl, {
-																	...fieldLabelProps(sprintf(__('Routing mode for %s', 'mds-release-studio'), row.title), __('Set how visitors are routed from this release.', 'mds-release-studio')),
-																	value: row.ownMode,
-																	options: data.releaseModes || [],
-																	onChange: (val) => updateReleaseRow(row.id, { ownMode: val }),
-																	__next40pxDefaultSize: true,
-																	__nextHasNoMarginBottom: true,
-																})
+															type: 'url',
+															placeholder:
+																'https://...',
+															value: homepageUrl,
+															onChange:
+																setHomepageUrl,
+															__next40pxDefaultSize: true,
+															__nextHasNoMarginBottom: true,
+														} )
+													),
+													homepageUrl &&
+														/^https?:\/\//i.test(
+															homepageUrl
+														) &&
+														el(
+															'a',
+															{
+																className:
+																	'button button-secondary mds-test-url-btn',
+																href: homepageUrl,
+																target: '_blank',
+																rel: 'noopener noreferrer',
+																'aria-label':
+																	__(
+																		'Open official website URL in a new tab',
+																		'mds-release-studio'
+																	),
+															},
+															el( 'span', {
+																className:
+																	'dashicons dashicons-external',
+																'aria-hidden': true,
+															} )
+														)
+												),
+												el(
+													'div',
+													{
+														style: {
+															marginTop: '12px',
+														},
+													},
+													el( ToggleControl, {
+														...fieldLabelProps(
+															__(
+																'Send visitors straight to my official website',
+																'mds-release-studio'
 															),
-															el('td', null,
-																isCustom
-																	? el(TextControl, {
-																		...fieldLabelProps(sprintf(__('Custom redirect URL for %s', 'mds-release-studio'), row.title), __('The exact destination used for this release’s custom redirect.', 'mds-release-studio')),
-																		type: 'url',
-																		placeholder: 'https://...',
-																		value: row.customUrl || '',
-																		onChange: (val) => updateReleaseRow(row.id, { customUrl: val }),
+															__(
+																'Redirect visitors from this Artist page to the valid official website above.',
+																'mds-release-studio'
+															)
+														),
+														checked:
+															homepageRouting,
+														onChange:
+															setHomepageRouting,
+														__nextHasNoMarginBottom: true,
+													} )
+												),
+												el(
+													'div',
+													{
+														style: {
+															marginTop: '16px',
+														},
+													},
+													el( TextControl, {
+														...fieldLabelProps(
+															__(
+																'Default Store / Buy Now URL',
+																'mds-release-studio'
+															),
+															__(
+																'Fallback purchase link for this Artist’s releases that do not define their own Buy Now URL.',
+																'mds-release-studio'
+															)
+														),
+														type: 'url',
+														placeholder:
+															'https://...',
+														value: defaultStoreUrl,
+														onChange:
+															setDefaultStoreUrl,
+														__next40pxDefaultSize: true,
+														__nextHasNoMarginBottom: true,
+													} )
+												),
+												showInvalidRedirectWarning &&
+													el(
+														'div',
+														{
+															style: {
+																marginTop:
+																	'10px',
+															},
+														},
+														el(
+															Notice,
+															{
+																status: 'warning',
+																isDismissible: false,
+															},
+															__(
+																'Website redirect is enabled, but the URL above is missing or invalid. Visitors will see your built-in Artist Page until a valid external URL is entered.',
+																'mds-release-studio'
+															)
+														)
+													)
+											),
+									},
+									{
+										id: 'contact-booking',
+										title: __(
+											'Contact & Booking',
+											'mds-release-studio'
+										),
+										render: () =>
+											el(
+												'div',
+												{
+													className:
+														'mds-editor-grid mds-editor-grid--2col',
+												},
+												el( TextControl, {
+													...fieldLabelProps(
+														__(
+															'Booking / Press Email',
+															'mds-release-studio'
+														),
+														__(
+															'Direct email for booking inquiries, press, or licensing.',
+															'mds-release-studio'
+														)
+													),
+													type: 'email',
+													placeholder:
+														'booking@mydomain.com',
+													value: bookingEmail,
+													onChange: setBookingEmail,
+													__next40pxDefaultSize: true,
+													__nextHasNoMarginBottom: true,
+												} ),
+												el( TextControl, {
+													...fieldLabelProps(
+														__(
+															'Management / Label Contact',
+															'mds-release-studio'
+														),
+														__(
+															'Optional management company, agent, or record label name.',
+															'mds-release-studio'
+														)
+													),
+													placeholder: __(
+														'e.g. Agency or Label Name',
+														'mds-release-studio'
+													),
+													value: managementContact,
+													onChange:
+														setManagementContact,
+													__next40pxDefaultSize: true,
+													__nextHasNoMarginBottom: true,
+												} ),
+												el(
+													'div',
+													{
+														className:
+															'mds-editor-field mds-editor-field--full',
+													},
+													el( TextareaControl, {
+														...fieldLabelProps(
+															__(
+																'Additional Contact & Booking Notes',
+																'mds-release-studio'
+															),
+															__(
+																'Optional contact details, territory representation, or press instructions shown on the Artist page.',
+																'mds-release-studio'
+															)
+														),
+														rows: 3,
+														value: contactNotes,
+														onChange:
+															setContactNotes,
+														__nextHasNoMarginBottom: true,
+													} )
+												)
+											),
+									},
+								],
+							} )
+						),
+						el(
+							'div',
+							{
+								className: 'mds-release-tab-body',
+								hidden: currentTab !== 'routing',
+							},
+							el( EditorSettingsDeck, {
+								screenId: 'artist-discography-routing',
+								columns: 1,
+								sections: [
+									{
+										id: 'default-routing-policy',
+										title: __(
+											'Default Routing Policy',
+											'mds-release-studio'
+										),
+										span: 'full',
+										render: () =>
+											el(
+												'div',
+												{
+													style: {
+														maxWidth: '520px',
+													},
+												},
+												el( SelectControl, {
+													...fieldLabelProps(
+														__(
+															'Default Routing Policy for All Releases',
+															'mds-release-studio'
+														),
+														__(
+															'Applies to each linked release set to Inherit Artist Default.',
+															'mds-release-studio'
+														)
+													),
+													value: artistPolicy,
+													options:
+														data.artistModes || [],
+													onChange: setArtistPolicy,
+													__next40pxDefaultSize: true,
+													__nextHasNoMarginBottom: true,
+												} )
+											),
+									},
+									{
+										id: 'release-routing-table',
+										title: __(
+											'Bulk Routing Action',
+											'mds-release-studio'
+										),
+										span: 'full',
+										render: () =>
+											releases.length === 0
+												? el(
+														'p',
+														{
+															className:
+																'description',
+														},
+														__(
+															'No releases are currently linked to this Artist. Once releases are assigned to this Artist, you can manage their individual and bulk routing rules here.',
+															'mds-release-studio'
+														)
+												  )
+												: el(
+														Fragment,
+														null,
+														el(
+															'div',
+															{
+																className:
+																	'mds-routing-toolbar',
+															},
+															el(
+																'div',
+																{
+																	className:
+																		'mds-routing-bulk-controls',
+																},
+																el(
+																	SelectControl,
+																	{
+																		...fieldLabelProps(
+																			__(
+																				'Bulk routing action',
+																				'mds-release-studio'
+																			),
+																			__(
+																				'Choose the routing mode to apply to all selected releases.',
+																				'mds-release-studio'
+																			)
+																		),
+																		value: bulkMode,
+																		options:
+																			bulkOptions,
+																		onChange:
+																			setBulkMode,
 																		__next40pxDefaultSize: true,
 																		__nextHasNoMarginBottom: true,
-																	})
-																	: el('span', {
-																		className: `mds-routing-preview${row.preview && row.preview.is_warning ? ' is-warning' : ''}`,
-																	}, (row.preview && row.preview.label) || '')
+																	}
+																),
+																el(
+																	Button,
+																	{
+																		variant:
+																			'secondary',
+																		onClick:
+																			applyBulkMode,
+																	},
+																	__(
+																		'Apply',
+																		'mds-release-studio'
+																	)
+																),
+																el(
+																	Button,
+																	{
+																		variant:
+																			'tertiary',
+																		onClick:
+																			resetAllToInherit,
+																	},
+																	__(
+																		'Reset All to Inherit',
+																		'mds-release-studio'
+																	)
+																)
+															),
+															el(
+																'div',
+																{
+																	className:
+																		'mds-routing-search-wrap',
+																},
+																el(
+																	SearchControl,
+																	{
+																		...fieldLabelProps(
+																			__(
+																				'Filter releases',
+																				'mds-release-studio'
+																			),
+																			__(
+																				'Filter the table by release title or UPC/EAN.',
+																				'mds-release-studio'
+																			)
+																		),
+																		placeholder:
+																			__(
+																				'Filter releases by title or UPC…',
+																				'mds-release-studio'
+																			),
+																		value: searchQuery,
+																		onChange:
+																			setSearchQuery,
+																		__nextHasNoMarginBottom: true,
+																	}
+																)
 															)
-														);
-													})
-												)
-											)
-										),
-										routingNotice && el('div', { style: { marginTop: '12px' } },
-											el(Notice, {
-												status: routingNotice.status,
-												isDismissible: true,
-												onRemove: () => setRoutingNotice(null),
-											}, routingNotice.message)
-										),
-										el('div', { className: 'mds-routing-footer' },
-											el(Button, {
-												variant: 'primary',
-												isBusy: routingSaving,
-												disabled: routingSaving,
-												onClick: saveRoutingChanges,
-											}, routingSaving ? __('Saving & syncing…', 'mds-release-studio') : __('Save Routing Changes', 'mds-release-studio'))
-										)
-									)
-								},
-							],
-						})
-					)
-				);
-			}),
+														),
+														el(
+															'div',
+															{
+																className:
+																	'mds-routing-table-wrap',
+															},
+															el(
+																'table',
+																{
+																	className:
+																		'wp-list-table widefat fixed striped mds-routing-table',
+																},
+																el(
+																	'thead',
+																	null,
+																	el(
+																		'tr',
+																		null,
+																		el(
+																			'td',
+																			{
+																				className:
+																					'manage-column column-cb check-column',
+																			},
+																			el(
+																				'input',
+																				{
+																					type: 'checkbox',
+																					checked:
+																						allVisibleSelected,
+																					'aria-label':
+																						__(
+																							'Select all visible releases',
+																							'mds-release-studio'
+																						),
+																					onChange:
+																						(
+																							e
+																						) =>
+																							toggleSelectAll(
+																								e
+																									.target
+																									.checked
+																							),
+																				}
+																			)
+																		),
+																		el(
+																			'th',
+																			{
+																				style: {
+																					width: '56px',
+																				},
+																			},
+																			__(
+																				'Cover',
+																				'mds-release-studio'
+																			)
+																		),
+																		el(
+																			'th',
+																			null,
+																			__(
+																				'Release',
+																				'mds-release-studio'
+																			)
+																		),
+																		el(
+																			'th',
+																			{
+																				style: {
+																					width: '140px',
+																				},
+																			},
+																			__(
+																				'UPC / EAN',
+																				'mds-release-studio'
+																			)
+																		),
+																		el(
+																			'th',
+																			{
+																				style: {
+																					width: '220px',
+																				},
+																			},
+																			__(
+																				'Routing Mode',
+																				'mds-release-studio'
+																			)
+																		),
+																		el(
+																			'th',
+																			null,
+																			__(
+																				'Custom URL / Resolved Destination',
+																				'mds-release-studio'
+																			)
+																		)
+																	)
+																),
+																el(
+																	'tbody',
+																	null,
+																	filteredReleases.map(
+																		(
+																			row
+																		) => {
+																			const isCustom =
+																				row.ownMode ===
+																				'custom_url';
+																			return el(
+																				'tr',
+																				{
+																					key: row.id,
+																					className: `mds-routing-row${
+																						row.dirty
+																							? ' is-dirty'
+																							: ''
+																					}`,
+																				},
+																				el(
+																					'th',
+																					{
+																						scope: 'row',
+																						className:
+																							'check-column',
+																					},
+																					el(
+																						'input',
+																						{
+																							type: 'checkbox',
+																							checked:
+																								Boolean(
+																									selectedIds[
+																										row
+																											.id
+																									]
+																								),
+																							'aria-label':
+																								sprintf(
+																									__(
+																										'Select %s',
+																										'mds-release-studio'
+																									),
+																									row.title
+																								),
+																							onChange:
+																								(
+																									e
+																								) => {
+																									const next =
+																										{
+																											...selectedIds,
+																										};
+																									if (
+																										e
+																											.target
+																											.checked
+																									) {
+																										next[
+																											row.id
+																										] = true;
+																									} else {
+																										delete next[
+																											row
+																												.id
+																										];
+																									}
+																									setSelectedIds(
+																										next
+																									);
+																								},
+																						}
+																					)
+																				),
+																				el(
+																					'td',
+																					null,
+																					row.thumbUrl
+																						? el(
+																								'img',
+																								{
+																									src: row.thumbUrl,
+																									alt: '',
+																									width: 40,
+																									height: 40,
+																									style: {
+																										borderRadius:
+																											'3px',
+																										objectFit:
+																											'cover',
+																									},
+																								}
+																						  )
+																						: el(
+																								'span',
+																								{
+																									className:
+																										'mds-brand-icon mds-routing-thumb-placeholder',
+																									'aria-hidden': true,
+																								}
+																						  )
+																				),
+																				el(
+																					'td',
+																					null,
+																					el(
+																						'strong',
+																						null,
+																						el(
+																							'a',
+																							{
+																								href: row.editUrl,
+																							},
+																							row.title
+																						)
+																					)
+																				),
+																				el(
+																					'td',
+																					null,
+																					el(
+																						'code',
+																						null,
+																						row.upc ||
+																							'—'
+																					)
+																				),
+																				el(
+																					'td',
+																					null,
+																					el(
+																						SelectControl,
+																						{
+																							...fieldLabelProps(
+																								sprintf(
+																									__(
+																										'Routing mode for %s',
+																										'mds-release-studio'
+																									),
+																									row.title
+																								),
+																								__(
+																									'Set how visitors are routed from this release.',
+																									'mds-release-studio'
+																								)
+																							),
+																							value: row.ownMode,
+																							options:
+																								data.releaseModes ||
+																								[],
+																							onChange:
+																								(
+																									val
+																								) =>
+																									updateReleaseRow(
+																										row.id,
+																										{
+																											ownMode:
+																												val,
+																										}
+																									),
+																							__next40pxDefaultSize: true,
+																							__nextHasNoMarginBottom: true,
+																						}
+																					)
+																				),
+																				el(
+																					'td',
+																					null,
+																					isCustom
+																						? el(
+																								TextControl,
+																								{
+																									...fieldLabelProps(
+																										sprintf(
+																											__(
+																												'Custom redirect URL for %s',
+																												'mds-release-studio'
+																											),
+																											row.title
+																										),
+																										__(
+																											'The exact destination used for this release’s custom redirect.',
+																											'mds-release-studio'
+																										)
+																									),
+																									type: 'url',
+																									placeholder:
+																										'https://...',
+																									value:
+																										row.customUrl ||
+																										'',
+																									onChange:
+																										(
+																											val
+																										) =>
+																											updateReleaseRow(
+																												row.id,
+																												{
+																													customUrl:
+																														val,
+																												}
+																											),
+																									__next40pxDefaultSize: true,
+																									__nextHasNoMarginBottom: true,
+																								}
+																						  )
+																						: el(
+																								'span',
+																								{
+																									className: `mds-routing-preview${
+																										row.preview &&
+																										row
+																											.preview
+																											.is_warning
+																											? ' is-warning'
+																											: ''
+																									}`,
+																								},
+																								( row.preview &&
+																									row
+																										.preview
+																										.label ) ||
+																									''
+																						  )
+																				)
+																			);
+																		}
+																	)
+																)
+															)
+														),
+														routingNotice &&
+															el(
+																'div',
+																{
+																	style: {
+																		marginTop:
+																			'12px',
+																	},
+																},
+																el(
+																	Notice,
+																	{
+																		status: routingNotice.status,
+																		isDismissible: true,
+																		onRemove:
+																			() =>
+																				setRoutingNotice(
+																					null
+																				),
+																	},
+																	routingNotice.message
+																)
+															),
+														el(
+															'div',
+															{
+																className:
+																	'mds-routing-footer',
+															},
+															el(
+																Button,
+																{
+																	variant:
+																		'primary',
+																	isBusy: routingSaving,
+																	disabled:
+																		routingSaving,
+																	onClick:
+																		saveRoutingChanges,
+																},
+																routingSaving
+																	? __(
+																			'Saving & syncing…',
+																			'mds-release-studio'
+																	  )
+																	: __(
+																			'Save Routing Changes',
+																			'mds-release-studio'
+																	  )
+															)
+														)
+												  ),
+									},
+								],
+							} )
+						)
+					);
+				}
+			),
 
 			// Native @wordpress/components Live Artist Preview Modal (Overhauled with device icons & utility toolbar)
-			previewOpen && el(Modal, {
-				title: __('Live Artist Preview', 'mds-release-studio'),
-				className: 'mds-wp-preview-modal',
-				onRequestClose: () => {
-					setPreviewOpen(false);
-					speak(__('Live Artist Preview closed.', 'mds-release-studio'), 'polite');
-				},
-			},
-				el('div', { className: 'mds-preview-modal-bar' },
-					el('div', { className: 'mds-preview-dialog__viewports', role: 'group', 'aria-label': __('Preview device resolution', 'mds-release-studio') },
-						[
-							{ id: 'desktop', icon: 'dashicons-desktop', label: __('Desktop', 'mds-release-studio'), size: '100%' },
-							{ id: 'tablet', icon: 'dashicons-tablet', label: __('Tablet', 'mds-release-studio'), size: '768px' },
-							{ id: 'mobile', icon: 'dashicons-smartphone', label: __('Mobile', 'mds-release-studio'), size: '390px' },
-						].map((vp) => el(Button, {
-							key: vp.id,
-							variant: viewport === vp.id ? 'primary' : 'secondary',
-							className: 'mds-preview-vp-btn',
-							'aria-pressed': viewport === vp.id,
-							'aria-label': sprintf('%s (%s)', vp.label, vp.size),
-							onClick: () => {
-								setViewport(vp.id);
-								speak(sprintf(__('Preview viewport switched to %s.', 'mds-release-studio'), vp.label), 'polite');
-							},
+			previewOpen &&
+				el(
+					Modal,
+					{
+						title: __(
+							'Live Artist Preview',
+							'mds-release-studio'
+						),
+						className: 'mds-wp-preview-modal',
+						onRequestClose: () => {
+							setPreviewOpen( false );
+							speak(
+								__(
+									'Live Artist Preview closed.',
+									'mds-release-studio'
+								),
+								'polite'
+							);
 						},
-							el('span', { className: 'dashicons ' + vp.icon, 'aria-hidden': true }),
-							el('span', { className: 'mds-preview-vp-btn__label' }, vp.label),
-							el('span', { className: 'mds-preview-vp-btn__size' }, vp.size)
-						))
+					},
+					el(
+						'div',
+						{ className: 'mds-preview-modal-bar' },
+						el(
+							'div',
+							{
+								className: 'mds-preview-dialog__viewports',
+								role: 'group',
+								'aria-label': __(
+									'Preview device resolution',
+									'mds-release-studio'
+								),
+							},
+							[
+								{
+									id: 'desktop',
+									icon: 'dashicons-desktop',
+									label: __(
+										'Desktop',
+										'mds-release-studio'
+									),
+									size: '100%',
+								},
+								{
+									id: 'tablet',
+									icon: 'dashicons-tablet',
+									label: __( 'Tablet', 'mds-release-studio' ),
+									size: '768px',
+								},
+								{
+									id: 'mobile',
+									icon: 'dashicons-smartphone',
+									label: __( 'Mobile', 'mds-release-studio' ),
+									size: '390px',
+								},
+							].map( ( vp ) =>
+								el(
+									Button,
+									{
+										key: vp.id,
+										variant:
+											viewport === vp.id
+												? 'primary'
+												: 'secondary',
+										className: 'mds-preview-vp-btn',
+										'aria-pressed': viewport === vp.id,
+										'aria-label': sprintf(
+											'%s (%s)',
+											vp.label,
+											vp.size
+										),
+										onClick: () => {
+											setViewport( vp.id );
+											speak(
+												sprintf(
+													__(
+														'Preview viewport switched to %s.',
+														'mds-release-studio'
+													),
+													vp.label
+												),
+												'polite'
+											);
+										},
+									},
+									el( 'span', {
+										className: 'dashicons ' + vp.icon,
+										'aria-hidden': true,
+									} ),
+									el(
+										'span',
+										{
+											className:
+												'mds-preview-vp-btn__label',
+										},
+										vp.label
+									),
+									el(
+										'span',
+										{
+											className:
+												'mds-preview-vp-btn__size',
+										},
+										vp.size
+									)
+								)
+							)
+						),
+						el(
+							'div',
+							{ className: 'mds-preview-modal-actions' },
+							el(
+								Button,
+								{
+									variant: 'secondary',
+									isBusy: previewLoading,
+									disabled: previewLoading,
+									onClick: () =>
+										setPreviewTick( ( t ) => t + 1 ),
+								},
+								previewLoading
+									? __( 'Refreshing…', 'mds-release-studio' )
+									: __( '↻ Refresh', 'mds-release-studio' )
+							),
+							data.permalink &&
+								el(
+									'a',
+									{
+										href: data.permalink,
+										target: '_blank',
+										rel: 'noopener noreferrer',
+										className: 'button button-secondary',
+									},
+									__(
+										'Open Live Page ↗',
+										'mds-release-studio'
+									)
+								)
+						)
 					),
-					el('div', { className: 'mds-preview-modal-actions' },
-						el(Button, {
-							variant: 'secondary',
-							isBusy: previewLoading,
-							disabled: previewLoading,
-							onClick: () => setPreviewTick((t) => t + 1),
-						}, previewLoading ? __('Refreshing…', 'mds-release-studio') : __('↻ Refresh', 'mds-release-studio')),
-						data.permalink && el('a', {
-							href: data.permalink,
-							target: '_blank',
-							rel: 'noopener noreferrer',
-							className: 'button button-secondary',
-						}, __('Open Live Page ↗', 'mds-release-studio'))
+					previewRes &&
+						previewRes.routing_notice &&
+						el(
+							Notice,
+							{ status: 'warning', isDismissible: false },
+							previewRes.routing_notice
+						),
+					previewError &&
+						el(
+							Notice,
+							{ status: 'error', isDismissible: false },
+							previewError
+						),
+					el(
+						'div',
+						{ className: 'mds-preview-dialog__stage' },
+						previewLoading &&
+							el(
+								'div',
+								{ className: 'mds-preview-dialog__loading' },
+								__(
+									'Rendering live preview…',
+									'mds-release-studio'
+								)
+							),
+						! previewLoading &&
+							previewRes &&
+							el( 'iframe', {
+								className: 'mds-preview-dialog__frame',
+								'data-viewport': viewport,
+								title: __(
+									'Live Artist Preview',
+									'mds-release-studio'
+								),
+								sandbox: '',
+								srcDoc: buildSrcdoc( previewRes ),
+							} )
 					)
-				),
-				previewRes && previewRes.routing_notice && el(Notice, { status: 'warning', isDismissible: false }, previewRes.routing_notice),
-				previewError && el(Notice, { status: 'error', isDismissible: false }, previewError),
-				el('div', { className: 'mds-preview-dialog__stage' },
-					previewLoading && el('div', { className: 'mds-preview-dialog__loading' }, __('Rendering live preview…', 'mds-release-studio')),
-					!previewLoading && previewRes && el('iframe', {
-						className: 'mds-preview-dialog__frame',
-						'data-viewport': viewport,
-						title: __('Live Artist Preview', 'mds-release-studio'),
-						sandbox: '',
-						srcDoc: buildSrcdoc(previewRes),
-					})
 				)
-			)
 		);
 	}
 
-	const app = el(ArtistWorkspace);
-	if (wp.element.createRoot) {
-		wp.element.createRoot(mountTarget).render(app);
+	const app = el( ArtistWorkspace );
+	if ( wp.element.createRoot ) {
+		wp.element.createRoot( mountTarget ).render( app );
 	} else {
-		wp.element.render(app, mountTarget);
+		wp.element.render( app, mountTarget );
 	}
-})(window.wp);
+} )( window.wp );

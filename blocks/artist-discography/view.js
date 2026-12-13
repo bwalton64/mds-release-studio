@@ -11,7 +11,10 @@
 				panel.hidden = panel.dataset.mdsDiscographyView !== view;
 			} );
 			buttons.forEach( ( button ) => {
-				button.setAttribute( 'aria-pressed', button.dataset.view === view ? 'true' : 'false' );
+				button.setAttribute(
+					'aria-pressed',
+					button.dataset.view === view ? 'true' : 'false'
+				);
 			} );
 			if ( persist ) {
 				try {
@@ -23,7 +26,9 @@
 		};
 
 		buttons.forEach( ( button ) => {
-			button.addEventListener( 'click', () => setView( button.dataset.view, true ) );
+			button.addEventListener( 'click', () =>
+				setView( button.dataset.view, true )
+			);
 		} );
 
 		let stored = '';
@@ -32,6 +37,11 @@
 		} catch ( error ) {
 			stored = '';
 		}
-		setView( [ 'cards', 'list' ].includes( stored ) ? stored : root.dataset.defaultView, false );
+		setView(
+			[ 'cards', 'list' ].includes( stored )
+				? stored
+				: root.dataset.defaultView,
+			false
+		);
 	} );
 } )();
