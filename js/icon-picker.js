@@ -647,6 +647,7 @@
 			speak(
 				nextCls
 					? sprintf(
+							/* translators: %s: Dynamic value. */
 							__( 'Selected icon: %s', 'mds-release-studio' ),
 							labelText || nextCls
 					  )
@@ -729,6 +730,7 @@
 					{
 						title: label
 							? sprintf(
+									/* translators: %s: Dynamic value. */
 									__(
 										'Choose Icon — %s',
 										'mds-release-studio'
@@ -864,12 +866,12 @@
 
 	/**
 	 * Auto-mounts IconPickerControl onto PHP taxonomy Add/Edit term fields marked with `[data-mds-icon-picker]`.
-	 * @param root0
-	 * @param root0.inputName
-	 * @param root0.inputId
-	 * @param root0.initialValue
-	 * @param root0.defaultCategory
-	 * @param root0.help
+	 * @param {Object} root0                 Component properties.
+	 * @param {string} root0.inputName       Field name.
+	 * @param {string} root0.inputId         Field ID.
+	 * @param {string} root0.initialValue    Initial icon class.
+	 * @param {string} root0.defaultCategory Initial category.
+	 * @param {string} root0.help            Help text.
 	 */
 	function TaxonomyIconField( {
 		inputName,

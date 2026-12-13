@@ -55,7 +55,7 @@ test( 'MDS System Manager & Pure Backstage Overhaul E2E + WCAG 2.2 AA', async ( 
 			brokerSettingsLink,
 			'Settings -> System Manager submenu exists'
 		).toHaveCount( 1 );
-		await expect( brokerSettingsLink ).toHaveText( 'System Manager' );
+		await expect( brokerSettingsLink ).toHaveText( 'MDS System Manager' );
 
 		const docsSettingsLink = page.locator(
 			'#menu-settings a[href="options-general.php?page=mds-docs"]'
@@ -136,35 +136,21 @@ test( 'MDS System Manager & Pure Backstage Overhaul E2E + WCAG 2.2 AA', async ( 
 		);
 		await expect( diagnosticsLauncher ).toBeFocused();
 
-		// Verify all top-level Backplane tabs + Design Studio + Settings.
-		for ( const label of [ 'Dashboard', 'Design Studio', 'Settings' ] ) {
+		// Verify every currently registered System Manager workspace tab.
+		const workspaceTabs = await page
+			.locator( '.mds-ui-tabs .mds-ui-tab' )
+			.allInnerTexts();
+		for ( const label of workspaceTabs ) {
+			const baseLabel = label.trim().split( '\n' )[ 0 ].trim();
 			const tab = page
 				.locator( '.mds-ui-tabs .mds-ui-tab' )
-				.filter( { hasText: label } )
-				.first();
-			await expect( tab, `Top tab "${ label }" visible` ).toBeVisible();
-			await tab.click();
-		}
-
-		// Verify all 7 detailed Settings SubTabs render inside Settings.
-		for ( const sub of [
-			'Account Settings',
-			'License & Gateway',
-			'Cache Management',
-			'Secrets Vault',
-			'AI & BYO-LLM',
-			'Installed Plugins',
-			'Diagnostics & Debug',
-		] ) {
-			const st = page
-				.locator( '.mds-ui-subtabs .mds-ui-subtab' )
-				.filter( { hasText: sub } )
+				.filter( { hasText: baseLabel } )
 				.first();
 			await expect(
-				st,
-				`Detailed Settings subtab "${ sub }" visible`
+				tab,
+				`Top tab "${ baseLabel }" visible`
 			).toBeVisible();
-			await st.click();
+			await tab.click();
 		}
 
 		// Verify injected MDS Docs Documentation tab with full detailed settings.

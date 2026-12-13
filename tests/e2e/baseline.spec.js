@@ -70,16 +70,17 @@ async function setCustomColor( page, label, hex ) {
 		} )
 		.first();
 	await button.click();
-	const picker = page
-		.getByLabel( label, { exact: true } )
-		.filter( { has: page.getByLabel( 'Hex color' ) } );
-	await expect( picker.getByLabel( 'Alpha', { exact: true } ) ).toBeVisible();
-	await picker.getByLabel( 'Hex color' ).fill( hex );
+	const hexInput = page.getByLabel( 'Hex color', { exact: true } ).last();
+	await expect( hexInput ).toBeVisible();
+	await expect(
+		page.getByLabel( 'Alpha', { exact: true } ).last()
+	).toBeVisible();
+	await hexInput.fill( hex );
 	await expect( button ).toContainText( `#${ hex.toLowerCase() }` );
 	await button.click();
 }
 
-test( 'provider controls preserve conflicts and saved release links across rendering paths', async ( {
+test( 'Design Studio provider controls preserve saved block overrides and release links', async ( {
 	page,
 	fixture,
 } ) => {
@@ -110,78 +111,75 @@ test( 'provider controls preserve conflicts and saved release links across rende
 		'eval',
 		`echo 'MDS_RS_TEST_JSON:' . wp_json_encode(get_post_meta(${ fixture.state.release }, 'streaming_links', true));`,
 	] );
-	const readSettings = () =>
-		readWpJson( [
-			'eval',
-			"echo 'MDS_RS_TEST_JSON:' . wp_json_encode(array('providers' => get_option('mds_rs_providers'), 'defaults' => get_option('mds_rs_block_defaults')));",
-		] );
-	const save = async () => {
+	const publish = async () => {
 		const [ response ] = await Promise.all( [
 			page.waitForResponse(
 				( res ) =>
 					res.request().method() === 'POST' &&
-					res.url().includes( '/mds/v1/settings' )
+					res
+						.url()
+						.includes(
+							'/mds-system-manager/v1/design-studio/providers'
+						)
 			),
 			page
-				.locator( '#tab-block-defaults' )
-				.getByRole( 'button', { name: 'Save Settings' } )
+				.getByRole( 'button', { name: 'Publish Design', exact: true } )
 				.click(),
 		] );
 		expect( response.status() ).toBe( 200 );
-		expect( await response.json() ).toMatchObject( { success: true } );
+		await expect(
+			page.getByText( 'Design Studio changes published.' )
+		).toBeVisible();
 	};
 
 	await login( page, fixture );
-	await page.goto(
-		'/wp-admin/edit.php?post_type=release&page=mds-release-settings#tab-block-defaults'
-	);
-	const tab = page.locator( '#tab-block-defaults' );
-	await tab
-		.getByRole( 'tab', { name: 'Release Links', exact: true } )
-		.click();
-	const spotifyCard = tab
-		.locator( '.mds-repeater-card', { hasText: 'Spotify' } )
+	await page.goto( '/wp-admin/themes.php?page=mds-design-studio' );
+	const component = page.locator( '.mds-ds-component-picker select' );
+	await expect( component ).toBeEnabled( { timeout: 30_000 } );
+	await component.selectOption( 'mds-rs-release-links' );
+	await expect( component ).toBeEnabled( { timeout: 30_000 } );
+	const spotifyCard = page
+		.locator( '.mds-ui-accordion-card' )
+		.filter( { hasText: 'Spotify' } )
 		.first();
-	await spotifyCard.getByRole( 'button', { name: /Customize/i } ).click();
-	await expect(
-		spotifyCard.getByText( /saved block icon override is "fas fa-star"/ )
-	).toBeVisible();
-	await setCustomColor( page, 'Background color for Spotify', '000000' );
-	await save();
+	await spotifyCard
+		.getByRole( 'button', { name: /Spotify/ } )
+		.first()
+		.click();
+	await spotifyCard
+		.getByLabel( /Font Awesome classes/ )
+		.fill( 'fas fa-star' );
+	await setCustomColor( page, 'Spotify button background', '000000' );
+	await publish();
 
-	let settings = readSettings();
-	expect( settings.providers[ 0 ] ).toEqual( {
-		name: 'Spotify',
-		icon: 'fab fa-spotify',
-		color: '#000000',
-	} );
-	expect( settings.providers[ 1 ] ).toEqual( {
-		name: 'Apple Music',
-		icon: '',
-		color: '#FA243C',
-	} );
-	expect( settings.defaults[ 'release-links' ].items ).toEqual( [
-		{
-			name: 'Spotify',
-			enabled: true,
-			icon: 'fas fa-star',
-			title: 'Listen here',
-		},
-		{ name: 'Retired', enabled: false, icon: 'fas fa-music' },
-		{ name: '__buy_now', enabled: true },
+	const providers = readWpJson( [
+		'eval',
+		"echo 'MDS_RS_TEST_JSON:' . wp_json_encode(get_option('mds_rs_providers'));",
 	] );
+	expect( providers ).toEqual(
+		expect.arrayContaining( [
+			expect.objectContaining( {
+				name: 'Spotify',
+				icon: 'fas fa-star',
+				color: '#000000',
+			} ),
+		] )
+	);
 
 	await page.goto( fixture.releaseUrl );
-	const spotify = page.locator(
-		'.mds-release-links__link[title="Listen here"]'
-	);
-	await expect( spotify.locator( 'i' ) ).toHaveClass( 'fas fa-star' );
+	const spotify = page.getByRole( 'link', {
+		name: 'Listen here',
+		exact: true,
+	} );
+	await expect(
+		spotify.locator( '.fa-star, .fas.fa-star, .svg-inline--fa.fa-star' )
+	).toHaveCount( 1 );
 	await expect( spotify ).toHaveAttribute(
 		'style',
 		/--mds-links-provider-background:\s*#000000/i
 	);
 	await expect(
-		page.locator( '.mds-release-links__link[title="Buy Now"]' )
+		page.getByRole( 'link', { name: 'Buy Now', exact: true } ).first()
 	).toBeVisible();
 
 	const savedBlock = {
@@ -201,61 +199,16 @@ test( 'provider controls preserve conflicts and saved release links across rende
 	);
 	await page.goto( fixture.hostUrl );
 	await expect(
-		page.locator( '.mds-release-links__link[title="Saved block icon"] i' )
-	).toHaveClass( 'far fa-heart' );
-
-	await page.goto(
-		'/wp-admin/edit.php?post_type=release&page=mds-release-settings#tab-block-defaults'
-	);
-	await tab
-		.getByRole( 'tab', { name: 'Release Links', exact: true } )
-		.click();
-	await tab
-		.locator( '.mds-repeater-card', { hasText: 'Spotify' } )
-		.first()
-		.getByRole( 'button', { name: /Customize/i } )
-		.click();
-	await tab
-		.getByRole( 'button', {
-			name: 'Use block icon for all outputs',
-			exact: true,
-		} )
-		.click();
-	await setCustomColor( page, 'Background color for Spotify', '17304A80' );
-	await tab.getByLabel( 'Provider Name', { exact: true } ).fill( 'Retired' );
-	await tab
-		.getByRole( 'button', { name: 'Add Provider', exact: true } )
-		.click();
-	await save();
-
-	settings = readSettings();
-	expect( settings.providers ).toEqual(
-		expect.arrayContaining( [
-			{ name: 'Spotify', icon: 'fas fa-star', color: '#17304a80' },
-			expect.objectContaining( { name: 'Retired' } ),
-		] )
-	);
+		page
+			.locator( '.mds-release-links__link[title="Saved block icon"]' )
+			.locator( '.fa-heart, .far.fa-heart, .svg-inline--fa.fa-heart' )
+	).toHaveCount( 1 );
 	expect(
 		readWpJson( [
 			'eval',
 			`echo 'MDS_RS_TEST_JSON:' . wp_json_encode(get_post_meta(${ fixture.state.release }, 'streaming_links', true));`,
 		] )
 	).toBe( storedLinks );
-
-	const beforeScriptFailure = readSettings();
-	await page.route( '**/js/settings-defaults.js*', ( route ) =>
-		route.abort()
-	);
-	await page.goto(
-		'/wp-admin/edit.php?post_type=release&page=mds-release-settings#tab-block-defaults'
-	);
-	await expect(
-		page.locator(
-			'#mds-provider-fields input[name="mds_rs_providers[name][]"]'
-		)
-	).toHaveCount( 3 );
-	await save();
-	expect( readSettings() ).toEqual( beforeScriptFailure );
 } );
 
 test( 'network extension tab names are not treated as site tab aliases', async ( {
@@ -286,7 +239,7 @@ test( 'network extension tab names are not treated as site tab aliases', async (
 	await expect( page.locator( '#tab-integrations' ) ).toHaveClass( /active/ );
 } );
 
-test( 'fallback blocks reflect site-wide settings saved in the admin', async ( {
+test( 'fallback blocks reflect site-wide Design Studio settings', async ( {
 	page,
 	fixture,
 } ) => {
@@ -298,100 +251,48 @@ test( 'fallback blocks reflect site-wide settings saved in the admin', async ( {
 			: route.abort()
 	);
 	await login( page, fixture );
-	await page.goto(
-		'/wp-admin/edit.php?post_type=release&page=mds-release-settings'
-	);
-	expect(
-		(
-			await page.locator( '#mds-settings-tabs > a' ).allTextContents()
-		).slice( 0, 3 )
-	).toEqual( [ 'General Settings', 'Default Templates', 'Block Defaults' ] );
+	await page.goto( '/wp-admin/themes.php?page=mds-design-studio' );
+	const component = page.locator( '.mds-ds-component-picker select' );
+	await expect( component ).toBeEnabled( { timeout: 30_000 } );
+	await component.selectOption( 'mds-rs-release-meta' );
+	await expect( component ).toBeEnabled( { timeout: 30_000 } );
+	await setCustomColor( page, 'Container background', '17304A80' );
 
-	const extensionOrder = readWpJson( [
-		'eval',
-		`
-		add_filter('mds_rs_site_settings_tabs', function($tabs) {
-			$tab = array('label' => 'Extension', 'render' => function() {});
-			return array('aa-extension' => $tab, 'general-settings' => $tab, 'block-defaults' => $tab) + $tabs;
-		});
-		ob_start();
-		\\MDS\\ReleaseStudio\\Admin\\AdminInterface::settings_page();
-		$html = ob_get_clean();
-		preg_match_all('/href="#tab-([^"]+)"/', $html, $matches);
-		echo 'MDS_RS_TEST_JSON:' . wp_json_encode($matches[1]);
-	`,
-	] );
-	expect( extensionOrder.slice( 0, 5 ) ).toEqual( [
-		'general-settings',
-		'cache-management',
-		'default-templates',
-		'block-defaults',
-		'aa-extension',
-	] );
+	await component.selectOption( 'mds-rs-release-links' );
+	await expect( component ).toBeEnabled( { timeout: 30_000 } );
+	await page
+		.getByLabel( 'Open provider links in a new tab', { exact: true } )
+		.uncheck();
+	await setCustomColor( page, 'Container background', '25403880' );
+
+	await component.selectOption( 'mds-rs-artist-discography' );
+	await expect( component ).toBeEnabled( { timeout: 30_000 } );
+	await setCustomColor( page, 'Card background', 'DCE6F080' );
+	await setCustomColor( page, 'Table background', 'E9D8C280' );
 
 	await page
-		.getByRole( 'link', { name: 'Block Defaults', exact: true } )
-		.click();
-	const tab = page.locator( '#tab-block-defaults' );
-	await expect( tab.locator( '.mds-theme-preset-bar' ) ).toBeVisible();
-	const showPreviewBtn = tab.getByRole( 'button', {
-		name: 'Show Live Preview',
-		exact: true,
-	} );
-	if ( await showPreviewBtn.isVisible() ) {
-		await showPreviewBtn.click();
-	}
-	await expect(
-		tab.locator( '#mds-bd-live-preview-release-meta' )
-	).toBeVisible();
-
-	// Release Meta background
-	await tab
-		.getByRole( 'button', { name: 'Container & Layout', exact: true } )
-		.click();
-	await setCustomColor( page, 'Container Background Color', '17304A80' );
-
-	// Release Links background + Open in same tab
-	await tab
-		.getByRole( 'tab', { name: 'Release Links', exact: true } )
+		.getByRole( 'button', { name: 'Publish Design', exact: true } )
 		.click();
 	await expect(
-		tab.locator( '#mds-bd-live-preview-release-links' )
+		page.getByText( 'Design Studio changes published.' )
 	).toBeVisible();
-	await tab
-		.getByRole( 'button', { name: 'Behavior & Display', exact: true } )
-		.click();
-	await tab
-		.getByLabel( 'Open Links in a New Tab', { exact: true } )
-		.uncheck();
-	await tab
-		.getByRole( 'button', { name: 'Container & Layout', exact: true } )
-		.click();
-	await setCustomColor( page, 'Container Background Color', '25403880' );
-
-	// Artist Discography outer + table background
-	await tab
-		.getByRole( 'tab', { name: 'Artist Discography', exact: true } )
-		.click();
-	await expect(
-		tab.locator( '#mds-bd-live-preview-artist-discography' )
-	).toBeVisible();
-	await setCustomColor( page, 'Background Color', 'DCE6F080' );
-	await tab
-		.getByRole( 'button', { name: 'Table Frame & Base Text', exact: true } )
-		.click();
-	await setCustomColor( page, 'Table Background Color', 'E9D8C280' );
-
-	const [ response ] = await Promise.all( [
-		page.waitForResponse(
-			( res ) =>
-				res.request().method() === 'POST' &&
-				res.url().includes( '/mds/v1/settings' )
-		),
-		tab.getByRole( 'button', { name: 'Save Settings' } ).click(),
-	] );
-	expect( response.status() ).toBe( 200 );
-	expect( await response.json() ).toMatchObject( { success: true } );
+	await expect
+		.poll( () => {
+			const policy = readWpJson( [
+				'eval',
+				"echo 'MDS_RS_TEST_JSON:' . wp_json_encode(get_option('mds_sm_presentation_policy'));",
+			] );
+			return policy.components;
+		} )
+		.toMatchObject( {
+			'release-links': {
+				linkStyles: { background: '#25403880' },
+			},
+			'artist-discography': {
+				style: { color: { background: '#dce6f080' } },
+				tableStyles: { 'table-background': '#e9d8c280' },
+			},
+		} );
 
 	await page.goto( fixture.releaseUrl );
 	const release = page.locator( '.mds-release-fallback' );
@@ -453,7 +354,7 @@ test( 'block editor custom color pickers save transparent per-block styles', asy
 			label: 'Container Background Color',
 			key: 'linkStyles',
 			field: 'background',
-			selector: '.wp-block-mds-rs-release-links .mds-release-links',
+			selector: '.wp-block-mds-rs-release-links.mds-release-links',
 		},
 		{
 			name: 'mds-rs/artist-discography',
@@ -488,11 +389,23 @@ test( 'block editor custom color pickers save transparent per-block styles', asy
 						.clientId
 				)
 		);
-		await page.getByRole( 'tab', { name: 'Styles', exact: true } ).click();
+		await page
+			.getByRole( 'tab', { name: 'Settings', exact: true } )
+			.click();
 		await page
 			.getByRole( 'button', { name: item.panel, exact: true } )
 			.click();
 		await setCustomColor( page, item.label, '12345680' );
+		await expect
+			.poll( () =>
+				page.evaluate(
+					( styleKey ) =>
+						wp.data.select( 'core/block-editor' ).getBlocks()[ 0 ]
+							?.attributes?.[ styleKey ],
+					item.key
+				)
+			)
+			.toMatchObject( { [ item.field ]: '#12345680' } );
 		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
 		await expect
 			.poll( () =>
@@ -573,51 +486,39 @@ test( 'baseline: frontend fallbacks, Gutenberg metadata, and settings save', asy
 		).toBe( excerpt );
 	} );
 
-	await test.step( 'Settings form saves through REST and persists defaults + provider', async () => {
-		await page.goto(
-			'/wp-admin/edit.php?post_type=release&page=mds-release-settings#tab-block-defaults'
-		);
-		const tab = page.locator( '#tab-block-defaults' );
-		await tab
-			.getByRole( 'tab', { name: 'Artist Discography', exact: true } )
+	await test.step( 'Design Studio persists component defaults and provider identity', async () => {
+		await page.goto( '/wp-admin/themes.php?page=mds-design-studio' );
+		const component = page.locator( '.mds-ds-component-picker select' );
+		await expect( component ).toBeEnabled( { timeout: 30_000 } );
+		await component.selectOption( 'mds-rs-artist-discography' );
+		await expect( component ).toBeEnabled( { timeout: 30_000 } );
+		await page.getByLabel( 'Stripe table rows', { exact: true } ).check();
+		await component.selectOption( 'mds-rs-release-links' );
+		await expect( component ).toBeEnabled( { timeout: 30_000 } );
+		await page
+			.getByLabel( 'Open provider links in a new tab', { exact: true } )
+			.uncheck();
+		await page
+			.getByRole( 'button', { name: 'Add provider', exact: true } )
 			.click();
-		await tab
-			.getByRole( 'button', {
-				name: 'Table Rows & Zebra Striping',
+		const newProvider = page
+			.locator( '.mds-ui-accordion-card' )
+			.filter( { hasText: 'New Provider' } )
+			.last();
+		await newProvider
+			.getByRole( 'button', { name: /New Provider/ } )
+			.click();
+		await newProvider
+			.getByLabel( 'Provider name (fixed after creation)', {
 				exact: true,
 			} )
-			.click();
-		await tab
-			.getByLabel( 'Enable Zebra Striping', { exact: true } )
-			.check();
-
-		await tab
-			.getByRole( 'tab', { name: 'Release Links', exact: true } )
-			.click();
-		await tab
-			.getByRole( 'button', { name: 'Behavior & Display', exact: true } )
-			.click();
-		await tab
-			.getByLabel( 'Open Links in a New Tab', { exact: true } )
-			.uncheck();
-		await tab
-			.getByLabel( 'Provider Name', { exact: true } )
 			.fill( fixture.label );
-		await tab
-			.getByRole( 'button', { name: 'Add Provider', exact: true } )
+		await page
+			.getByRole( 'button', { name: 'Publish Design', exact: true } )
 			.click();
-
-		const [ response ] = await Promise.all( [
-			page.waitForResponse(
-				( res ) =>
-					res.request().method() === 'POST' &&
-					res.url().includes( '/mds/v1/settings' ),
-				{ timeout: 15_000 }
-			),
-			tab.getByRole( 'button', { name: 'Save Settings' } ).click(),
-		] );
-		expect( response.status() ).toBe( 200 );
-		expect( await response.json() ).toMatchObject( { success: true } );
+		await expect(
+			page.getByText( 'Design Studio changes published.' )
+		).toBeVisible();
 		const providers = readWpJson( [
 			'eval',
 			"echo 'MDS_RS_TEST_JSON:' . wp_json_encode(get_option('mds_rs_providers'));",
@@ -627,15 +528,18 @@ test( 'baseline: frontend fallbacks, Gutenberg metadata, and settings save', asy
 				expect.objectContaining( { name: fixture.label } ),
 			] )
 		);
-		expect(
-			readWpJson( [
-				'eval',
-				"echo 'MDS_RS_TEST_JSON:' . wp_json_encode(get_option('mds_rs_block_defaults'));",
-			] )
-		).toMatchObject( {
-			'release-links': { newTab: false },
-			'artist-discography': { tableStyles: { striped: true } },
+		const presentationPolicy = readWpJson( [
+			'eval',
+			"echo 'MDS_RS_TEST_JSON:' . wp_json_encode(get_option('mds_sm_presentation_policy'));",
+		] );
+		expect( presentationPolicy ).toMatchObject( {
+			components: {
+				'artist-discography': { tableStyles: { striped: true } },
+			},
 		} );
+		expect(
+			presentationPolicy.components?.[ 'release-links' ]?.newTab ?? false
+		).toBe( false );
 	} );
 
 	await test.step( 'Existing blocks inherit defaults while explicit overrides win', async () => {
@@ -655,40 +559,25 @@ test( 'baseline: frontend fallbacks, Gutenberg metadata, and settings save', asy
 		await expect( links ).toHaveCount( 2 );
 		await expect( links.nth( 0 ) ).not.toHaveAttribute( 'target' );
 		await expect( links.nth( 1 ) ).toHaveAttribute( 'target', '_blank' );
-		runWpCli( [
-			'eval',
-			"update_option('mds_rs_block_defaults', array());",
-		] );
+		runWpCli( [ 'eval', "delete_option('mds_sm_presentation_policy');" ] );
 	} );
 
-	await test.step( 'CSV, network settings, and Artist admin views remain usable', async () => {
+	await test.step( 'CSV transfer and Artist admin views remain usable', async () => {
 		await page.goto(
-			'/wp-admin/edit.php?post_type=release&page=mds-release-csv'
+			'/wp-admin/admin.php?page=mds-release-settings&subtab=system-manager-transfer'
 		);
 		await expect(
-			page.getByRole( 'button', { name: 'Export to CSV' } )
+			page.getByRole( 'button', { name: 'Export Catalog (CSV)' } )
 		).toBeVisible();
 		await expect(
-			page.getByLabel( 'CSV File (or JSON / XML)' )
+			page.getByRole( 'textbox', { name: 'Import Releases JSON Array' } )
 		).toBeVisible();
-
-		runWpCli( [ 'super-admin', 'add', fixture.username ] );
-		await page.goto(
-			'/wp-admin/network/settings.php?page=mds-release-network-settings'
-		);
-		await expect(
-			page.getByRole( 'heading', { name: 'Network Architecture' } )
-		).toBeVisible();
-		await expect(
-			page.getByRole( 'button', { name: 'Save Network Settings' } )
-		).toBeVisible();
-		runWpCli( [ 'super-admin', 'remove', fixture.username ] );
 
 		await page.goto(
 			`/wp-admin/post.php?post=${ fixture.state.artist }&action=edit`
 		);
 		await expect(
-			page.getByLabel( /Homepage URL/i ).first()
+			page.getByLabel( 'Official Website URL', { exact: true } )
 		).toBeVisible();
 	} );
 } );

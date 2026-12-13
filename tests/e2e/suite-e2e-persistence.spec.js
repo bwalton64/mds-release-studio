@@ -14,7 +14,7 @@ const TIERS = [
 ];
 
 test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persistence Suite', () => {
-	test.setTimeout( 600000 );
+	test.setTimeout( 180000 );
 	let seed;
 
 	test.beforeAll( () => {
@@ -30,6 +30,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 	} ) => {
 		const ctx = await browser.newContext( { ignoreHTTPSErrors: true } );
 		const page = await ctx.newPage();
+		page.setDefaultTimeout( 30000 );
 		const obs = attachPageObservers( page );
 
 		await loginWordPress(
@@ -53,17 +54,18 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 			.first()
 			.waitFor( { state: 'visible' } );
 		await page
-			.locator( '.mds-ui-ai-card textarea' )
+			.locator( '.mds-ui-ai-diagnostic textarea' )
 			.first()
 			.fill( 'WooCommerce webhook returned 401 signature mismatch' );
 		await page
 			.getByRole( 'button', { name: /Diagnose with AI/i } )
 			.first()
 			.click();
-		await expect( page.locator( '.mds-ui-ai-card' ).first() ).toContainText(
-			/Step|Check|Webhook|Signature/i,
-			{ timeout: 20000 }
-		);
+		await expect(
+			page.locator( '.mds-ui-ai-diagnostic-result' ).first()
+		).toContainText( /Step|Check|Webhook|Signature/i, {
+			timeout: 20000,
+		} );
 
 		// 2. Settings -> Environment -> Storefront Base URL write -> save -> hard reload -> verify -> restore
 		await page
@@ -87,11 +89,9 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 		const testStoreUrl = 'https://mydomain.com/e2e-store-check';
 		await storeUrlInput.fill( testStoreUrl );
 		await page.getByRole( 'button', { name: /Save Settings/i } ).click();
-		await expect(
-			page
-				.locator( '.mds-cg-save-ok, .mds-ui-save-ok, [role="status"]' )
-				.first()
-		).toBeVisible( { timeout: 15000 } );
+		await expect( page.locator( '.mds-cg-save-ok' ) ).toBeVisible( {
+			timeout: 15000,
+		} );
 
 		await page.reload( { waitUntil: 'domcontentloaded' } );
 		await page
@@ -115,16 +115,14 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 		// Restore original storefront URL
 		await reloadedStoreInput.fill( origStoreUrl );
 		await page.getByRole( 'button', { name: /Save Settings/i } ).click();
-		await expect(
-			page
-				.locator( '.mds-cg-save-ok, .mds-ui-save-ok, [role="status"]' )
-				.first()
-		).toBeVisible( { timeout: 10000 } );
+		await expect( page.locator( '.mds-cg-save-ok' ) ).toBeVisible( {
+			timeout: 10000,
+		} );
 
 		// 3. Tiers tab: Verify e2e_pro_custom cloned tier & all 5 features.json plugins
 		await page
 			.locator( '.mds-cg-spa-tab, .mds-ui-tab' )
-			.filter( { hasText: 'Tiers' } )
+			.filter( { hasText: 'Tier Manager' } )
 			.first()
 			.click();
 		await expect( page.locator( '#wpbody-content' ) ).toContainText(
@@ -148,6 +146,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 
 			const ctx = await browser.newContext( { ignoreHTTPSErrors: true } );
 			const page = await ctx.newPage();
+			page.setDefaultTimeout( 30000 );
 			const obs = attachPageObservers( page, {
 				allow403: ! tierSpec.agency,
 			} );
@@ -237,7 +236,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 			const headers = { 'X-WP-Nonce': nonce };
 
 			await page.goto(
-				'http://bgw-dev.local/wp-admin/admin.php?page=mds-backstage',
+				'http://bgw-dev.local/wp-admin/options-general.php?page=mds-system-manager',
 				{ waitUntil: 'domcontentloaded' }
 			);
 			await page
@@ -245,51 +244,45 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 				.first()
 				.waitFor( { state: 'visible' } );
 
-			// Verify Secrets Vault create -> reload -> delete (available across tiers as Hub utility)
-			await page
-				.locator( '.mds-ui-tabs .mds-ui-tab' )
-				.filter( { hasText: 'Settings' } )
-				.first()
-				.click();
-			await page
-				.locator( '.mds-ui-subtabs .mds-ui-subtab' )
-				.filter( { hasText: 'Secrets Vault' } )
-				.first()
-				.click();
-			await page
-				.getByRole( 'textbox', { name: 'Secret Service Name' } )
-				.fill( `e2e_${ tierSpec.slug }` );
-			await page
-				.getByRole( 'textbox', { name: 'Secret Field Key' } )
-				.fill( 'api_token' );
-			await page
-				.getByLabel( 'Secret Value' )
-				.fill( 'secret-value-12345' );
-			await page
-				.getByRole( 'button', { name: /\+ Store Secret/i } )
-				.click();
-			await expect( page.locator( '#wpbody-content' ) ).toContainText(
-				`e2e_${ tierSpec.slug }`
+			// Gateway-slave mode intentionally hides the Hub credential UI, so verify
+			// the same write/read/delete contract through its authenticated REST owner.
+			const secretService = 'acrcloud';
+			const secretField = 'bearer_token';
+			const secretWrite = await page.request.post(
+				'http://bgw-dev.local/wp-json/mds-system-manager/v1/secrets',
+				{
+					headers,
+					data: {
+						items: [
+							{
+								service: secretService,
+								field: secretField,
+								value: 'secret-value-12345',
+							},
+						],
+					},
+				}
 			);
-			await page.reload( { waitUntil: 'domcontentloaded' } );
-			await page
-				.locator( '.mds-ui-tabs .mds-ui-tab' )
-				.filter( { hasText: 'Settings' } )
-				.first()
-				.click();
-			await page
-				.locator( '.mds-ui-subtabs .mds-ui-subtab' )
-				.filter( { hasText: 'Secrets Vault' } )
-				.first()
-				.click();
-			await expect( page.locator( '#wpbody-content' ) ).toContainText(
-				`e2e_${ tierSpec.slug }`
+			expect( secretWrite.status() ).toBe( 200 );
+			const secretRead = await page.request.get(
+				'http://bgw-dev.local/wp-json/mds-system-manager/v1/secrets',
+				{ headers }
 			);
-			// Cleanup secret row
-			const secRow = page
-				.locator( 'tr', { hasText: `e2e_${ tierSpec.slug }` } )
-				.first();
-			await secRow.getByRole( 'button', { name: 'Delete' } ).click();
+			expect( secretRead.status() ).toBe( 200 );
+			const secretSchema = ( await secretRead.json() ).schemas.find(
+				( schema ) => schema.namespace === secretService
+			);
+			expect(
+				secretSchema.fields.find(
+					( field ) => field.key === secretField
+				).status.configured
+			).toBe( true );
+			const secretDelete = await page.request.delete(
+				'http://bgw-dev.local/wp-json/mds-system-manager/v1/secrets?id=' +
+					encodeURIComponent( `${ secretService }:${ secretField }` ),
+				{ headers }
+			);
+			expect( secretDelete.status() ).toBe( 200 );
 
 			// Verify Server-Side REST Entitlement Gates (NO stale leaks!)
 			const docRes = await page.request.post(
@@ -324,7 +317,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 			).toBe( tierSpec.label ? 200 : 403 );
 
 			const brandRes = await page.request.post(
-				'http://bgw-dev.local/wp-json/mds-backstage/v1/branding',
+				'http://bgw-dev.local/wp-json/mds-system-manager/v1/branding',
 				{
 					headers,
 					data: {
@@ -361,7 +354,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 					`White-Label CSS tokens & mdsAdminBrand @ ${ tierSpec.slug }`
 				).toBe( true );
 				await page.request.post(
-					'http://bgw-dev.local/wp-json/mds-backstage/v1/branding',
+					'http://bgw-dev.local/wp-json/mds-system-manager/v1/branding',
 					{
 						headers,
 						data: {
@@ -375,7 +368,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 
 			// Agency-only BYO-LLM Provider entitlement check (server-side guard across all tiers)
 			const aiRes = await page.request.post(
-				'http://bgw-dev.local/wp-json/mds-backstage/v1/ai/settings',
+				'http://bgw-dev.local/wp-json/mds-system-manager/v1/ai/settings',
 				{
 					headers,
 					data: { provider: 'wp_connectors' },
@@ -388,7 +381,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 				const aiJson = await aiRes.json();
 				expect( aiJson.provider ).toBe( 'wp_connectors' );
 				await page.request.post(
-					'http://bgw-dev.local/wp-json/mds-backstage/v1/ai/settings',
+					'http://bgw-dev.local/wp-json/mds-system-manager/v1/ai/settings',
 					{
 						headers,
 						data: { provider: 'gateway' },
@@ -411,21 +404,27 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 			} );
 
 			// C1. Catalog Studio: check Syndication AI Sync Pitch button tier gate
-			await page
-				.locator( 'button.page-title-action' )
-				.filter( { hasText: 'Catalog Studio' } )
-				.first()
-				.click();
+			await page.locator( '.mds-ui-toolkit-trigger' ).first().click();
 			const crFrame = page.locator( '.mds-ui-app-modal-frame' ).first();
 			await crFrame.waitFor( { state: 'visible' } );
+			await crFrame
+				.locator( '.mds-ui-app-modal-nav-btn' )
+				.filter( { hasText: 'Evidence & Decisions' } )
+				.first()
+				.click();
 			await crFrame
 				.locator( '.mds-ui-app-modal-nav-btn' )
 				.filter( { hasText: 'Syndication' } )
 				.first()
 				.click();
+			await crFrame
+				.locator( 'button' )
+				.filter( { hasText: 'AI Tempo (BPM)' } )
+				.first()
+				.click();
 			const draftBtn = crFrame
 				.getByRole( 'button', {
-					name: /Detect Tempo, Key & Suggest Pitch/i,
+					name: 'Detect Tempo, Key & Suggest Pitch (AI)',
 				} )
 				.first();
 			if ( tierSpec.pro ) {
@@ -437,11 +436,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 			await expect( crFrame ).toBeHidden();
 
 			// C2. Promotion Studio: write Private EPK Passcode -> save -> reload -> verify -> restore
-			await page
-				.locator( 'button.page-title-action' )
-				.filter( { hasText: 'Promotion Studio' } )
-				.first()
-				.click();
+			await page.locator( '.mds-ui-toolkit-trigger' ).first().click();
 			const prFrame = page.locator( '.mds-ui-app-modal-frame' ).first();
 			await prFrame.waitFor( { state: 'visible' } );
 			if ( tierSpec.pro ) {
@@ -470,8 +465,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 					await page.keyboard.press( 'Escape' );
 					await page.reload( { waitUntil: 'domcontentloaded' } );
 					await page
-						.locator( 'button.page-title-action' )
-						.filter( { hasText: 'Promotion Studio' } )
+						.locator( '.mds-ui-toolkit-trigger' )
 						.first()
 						.click();
 					await prFrame.waitFor( { state: 'visible' } );
@@ -504,11 +498,7 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 			await expect( prFrame ).toBeHidden();
 
 			// C3. Commerce Studio: verify AI Physical Copy button tier gate
-			await page
-				.locator( 'button.page-title-action' )
-				.filter( { hasText: 'Commerce Studio' } )
-				.first()
-				.click();
+			await page.locator( '.mds-ui-toolkit-trigger' ).first().click();
 			const cmFrame = page.locator( '.mds-ui-app-modal-frame' ).first();
 			await cmFrame.waitFor( { state: 'visible' } );
 			await cmFrame
@@ -516,10 +506,27 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 				.filter( { hasText: /OnDemand Products|POD Prep Pack/i } )
 				.first()
 				.click();
+			await expect(
+				cmFrame.getByRole( 'heading', { name: 'OnDemand Products' } )
+			).toBeVisible( { timeout: 20000 } );
+			const podAccordion = cmFrame
+				.locator( 'button' )
+				.filter( { hasText: 'AI Physical Storefront Copy' } )
+				.first();
+			if ( await podAccordion.count() ) {
+				await podAccordion.click();
+				await page.waitForTimeout( 200 );
+				if (
+					( await podAccordion.getAttribute( 'aria-expanded' ) ) ===
+					'false'
+				) {
+					await podAccordion.click();
+				}
+			}
 			const podBtn = cmFrame
 				.getByRole( 'button', { name: /AI Physical Copy/i } )
 				.first();
-			if ( tierSpec.pro ) {
+			if ( tierSpec.pro || tierSpec.commerce ) {
 				await expect( podBtn ).toBeEnabled();
 			} else {
 				await expect( podBtn ).toBeDisabled();
@@ -539,16 +546,19 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 					d.remove();
 				}
 			} );
-			await page
-				.locator( 'button.page-title-action' )
-				.filter( { hasText: 'Frontstage Studio' } )
-				.first()
-				.click();
+			await page.locator( '.mds-ui-toolkit-trigger' ).first().click();
 			const fsFrame = page.locator( '.mds-ui-app-modal-frame' ).first();
 			await fsFrame.waitFor( { state: 'visible' } );
 			await fsFrame
 				.locator( '.mds-ui-app-modal-nav-btn' )
 				.filter( { hasText: 'AI Studio' } )
+				.first()
+				.click();
+			await fsFrame
+				.locator( 'button' )
+				.filter( {
+					hasText: '1. AI Platform Bio Tailor & Drift Packet',
+				} )
 				.first()
 				.click();
 			const aiBioBtn = fsFrame
@@ -569,19 +579,12 @@ test.describe( 'Full 7-Plugin, 4-Tier + Custom Clone Write-Save-Reload Persisten
 				{ waitUntil: 'domcontentloaded' }
 			);
 			const playerBtn = page
-				.locator( '[data-mds-spk-player] button' )
+				.getByRole( 'button', { name: /Play preview/i } )
 				.first();
-			if ( tierSpec.pro ) {
-				await expect(
-					playerBtn,
-					`SkinnyPlayer visible @ ${ tierSpec.slug }`
-				).toBeVisible();
-			} else {
-				await expect(
-					playerBtn,
-					`SkinnyPlayer suppressed @ ${ tierSpec.slug }`
-				).toHaveCount( 0 );
-			}
+			await expect(
+				playerBtn,
+				`Baseline SkinnyPlayer remains available @ ${ tierSpec.slug }`
+			).toBeVisible();
 
 			expect(
 				obs.state.pageErrors,

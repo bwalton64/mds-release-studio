@@ -5,7 +5,7 @@
  * InfoBoxes, (?) FieldLabel tooltips, and ImpactBoxes:
  *   - General
  *   - A reusable core settings panel for Backstage Toolkit embedding.
- * @param wp
+ * @param {Object} wp WordPress global APIs.
  */
 ( function ( wp ) {
 	'use strict';
@@ -22,7 +22,6 @@
 	const { createElement: el, useState, useEffect } = wp.element;
 	const {
 		PageShell,
-		SubTabs,
 		InfoBox,
 		ImpactBox,
 		FieldLabel,
@@ -93,6 +92,10 @@
 		const [ settings, setSettings ] = useState( null );
 		const [ saving, setSaving ] = useState( false );
 		const [ notice, setNotice ] = useState( null );
+		const registry = window.MdsExtensionRegistry;
+		const [ extensionTabs, setExtensionTabs ] = useState( () =>
+			registry ? registry.getSettingsTabs( 'release-studio' ) : []
+		);
 
 		useEffect( () => {
 			let active = true;
@@ -115,8 +118,20 @@
 			};
 		}, [] );
 
+		useEffect( () => {
+			if ( ! registry || ! registry.subscribe ) {
+				return undefined;
+			}
+			return registry.subscribe( () =>
+				setExtensionTabs( registry.getSettingsTabs( 'release-studio' ) )
+			);
+		}, [ registry ] );
+
 		const coreTabs = [ { id: 'general', label: 'General' } ];
-		const allTabs = coreTabs;
+		const allTabs = coreTabs.concat( extensionTabs );
+		const extensionTab = extensionTabs.find(
+			( tab ) => tab.id === activeTab
+		);
 
 		const updateSection = ( section, key, value ) => {
 			setSettings( ( prev ) => ( {
@@ -503,7 +518,10 @@
 							onSave: handleSave,
 							label: 'Save General Settings',
 						} )
-					)
+					),
+				extensionTab &&
+					extensionTab.render &&
+					el( 'div', null, extensionTab.render() )
 			)
 		);
 	}

@@ -57,6 +57,7 @@ final class Plugin {
 		\MDS\ReleaseStudio\Admin\StudioHost::register_hooks();
 		\MDS\ReleaseStudio\Frontend\FrontendTemplates::register_hooks();
 		\MDS\ReleaseStudio\Frontend\BlockTemplates::register_hooks();
+		\MDS\ReleaseStudio\Blocks\BlockDefaults::register_hooks();
 		\MDS\ReleaseStudio\Blocks\GutenbergBlocks::register_hooks();
 		\MDS\ReleaseStudio\Frontend\ArtistRouting::register_hooks();
 		\MDS\ReleaseStudio\Api\RestApi::register_hooks();

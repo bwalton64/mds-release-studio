@@ -160,6 +160,7 @@
 						counts.releasesDraft > 0
 							? // translators: %d: Number of draft releases.
 							  sprintf(
+									/* translators: %d: Dynamic value. */
 									__( '%d draft(s)', 'mds-release-studio' ),
 									counts.releasesDraft
 							  )
@@ -191,6 +192,7 @@
 							  )
 							: // translators: %d: Number of missing metadata items.
 							  sprintf(
+									/* translators: %d: Dynamic value. */
 									__(
 										'%d metadata item(s) need attention',
 										'mds-release-studio'
@@ -686,6 +688,7 @@
 									ms.isHub
 										? // translators: %d: Number of spoke sites.
 										  sprintf(
+												/* translators: %d: Dynamic value. */
 												__(
 													'This site is the Catalog Hub syncing to %d Spoke site(s).',
 													'mds-release-studio'

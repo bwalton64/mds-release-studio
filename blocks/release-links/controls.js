@@ -27,7 +27,7 @@
 
 		return el(
 			props.standalone ? Fragment : InspectorControls,
-			props.standalone ? null : { group: 'styles' },
+			null,
 			el(
 				PanelBody,
 				{
@@ -215,7 +215,8 @@
 							max: 120,
 							allowReset: true,
 							value:
-								value.button_size == null
+								value.button_size === null ||
+								value.button_size === undefined
 									? undefined
 									: parseFloat( value.button_size ),
 							onChange: ( setting ) =>

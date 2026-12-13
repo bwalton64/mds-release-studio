@@ -118,6 +118,10 @@ if ( 'seed' === $cmd ) {
 			}
 		}
 		if ( class_exists( \MDS\CloudGateway\Core\TierRegistry::class ) ) {
+			$state['original_gateway_tiers'] = get_option( \MDS\CloudGateway\Core\TierRegistry::OPTION_KEY, null );
+			update_option( \MDS\CloudGateway\Core\TierRegistry::OPTION_KEY, \MDS\CloudGateway\Core\TierRegistry::defaults(), false );
+			\MDS\CloudGateway\Core\TierRegistry::flush_cache();
+			\MDS\CloudGateway\Core\TierRegistry::refresh_network_snapshot();
 			\MDS\CloudGateway\Core\TierRegistry::flush_cache();
 			$cloned = \MDS\CloudGateway\Core\TierRegistry::clone_tier( 'pro', 'e2e_pro_custom', 'E2E Custom Pro' );
 			$created_custom_tier = ! empty( $cloned['slug'] );
@@ -261,6 +265,15 @@ if ( 'cleanup' === $cmd ) {
 	}
 	if ( ! empty( $state['created_custom_tier'] ) && class_exists( \MDS\CloudGateway\Core\TierRegistry::class ) ) {
 		\MDS\CloudGateway\Core\TierRegistry::delete( 'e2e_pro_custom' );
+	}
+	if ( array_key_exists( 'original_gateway_tiers', $state ) && class_exists( \MDS\CloudGateway\Core\TierRegistry::class ) ) {
+		if ( null === $state['original_gateway_tiers'] ) {
+			delete_option( \MDS\CloudGateway\Core\TierRegistry::OPTION_KEY );
+		} else {
+			update_option( \MDS\CloudGateway\Core\TierRegistry::OPTION_KEY, $state['original_gateway_tiers'], false );
+		}
+		\MDS\CloudGateway\Core\TierRegistry::flush_cache();
+		\MDS\CloudGateway\Core\TierRegistry::refresh_network_snapshot();
 	}
 	if ( function_exists( 'restore_current_blog' ) ) {
 		restore_current_blog();

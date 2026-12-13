@@ -25,6 +25,10 @@
     },
     "tableStyles": {
       "type": "object"
+    },
+    "style": {
+      "type": "object",
+      "default": {}
     }
   },
   "supports": {

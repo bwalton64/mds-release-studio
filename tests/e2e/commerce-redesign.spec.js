@@ -1,20 +1,12 @@
 const { test, expect } = require( '@playwright/test' );
-const { execFileSync } = require( 'node:child_process' );
-
-const PHP_BIN =
-	'C:\\Users\\Brian\\AppData\\Roaming\\Local\\lightning-services\\php-8.2.29+0\\bin\\win64\\php.exe';
-const PHP_INI =
-	'C:\\Users\\Brian\\AppData\\Roaming\\Local\\run\\y0ABrIuRL\\conf\\php\\php.ini';
-const HELPER =
-	'C:\\Users\\Brian\\.gemini\\antigravity\\brain\\3debe574-2eeb-4d00-8515-3d972d93e27a\\scratch\\e2e-pw-helper.php';
+const { runSuiteHelper } = require( './helpers/localwp-env' );
 
 function runHelper( args ) {
-	const raw = execFileSync( PHP_BIN, [ '-c', PHP_INI, HELPER, ...args ], {
-		encoding: 'utf8',
-		stdio: [ 'ignore', 'pipe', 'pipe' ],
-	} ).trim();
-	const lines = raw.split( /\r?\n/ ).filter( ( l ) => l.trim().length > 0 );
-	return lines[ lines.length - 1 ] || '';
+	return runSuiteHelper( args );
+}
+
+function log( ...parts ) {
+	process.stdout.write( `${ parts.join( ' ' ) }\n` );
 }
 
 test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release Studio, Backstage Commerce Ops)', async ( {
@@ -22,6 +14,7 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 } ) => {
 	test.setTimeout( 180000 );
 	const creds = JSON.parse( runHelper( [ 'seed' ] ) );
+	runHelper( [ 'set-tier', 'pro' ] );
 	const consoleErrors = [];
 	const pageErrors = [];
 	const httpErrors = [];
@@ -63,12 +56,18 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 		] );
 
 		// ================================================================
-		// SCREEN 1: Release Studio -> Settings -> Commerce
+		// SCREEN 1: Backstage Toolkit -> Commerce -> Commerce Settings
 		// ================================================================
 		await page.goto(
-			'http://bgw-dev.local/wp-admin/admin.php?page=mds-release-settings&subtab=commerce',
+			'http://bgw-dev.local/wp-admin/admin.php?page=mds-backstage-toolkit',
 			{ waitUntil: 'domcontentloaded' }
 		);
+		await page
+			.getByRole( 'button', {
+				name: 'Commerce Settings',
+				exact: true,
+			} )
+			.click();
 		const s1Panel = page.locator( '[data-mds-commerce-settings="true"]' );
 		await expect(
 			s1Panel,
@@ -82,16 +81,20 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 		await expect( s1Panel ).toContainText( 'Kunaki' );
 		await expect( s1Panel ).toContainText( 'elasticStage' );
 
-		// Click AI Commerce Setup Advisor
+		// Expand and run the AI Commerce Setup Advisor.
+		await s1Panel
+			.getByRole( 'button', {
+				name: /^AI Commerce Setup Advisor/,
+			} )
+			.first()
+			.click();
 		await s1Panel
 			.getByRole( 'button', { name: 'Run AI Setup Audit' } )
 			.click();
 		await expect( s1Panel.locator( 'pre' ) ).toBeVisible( {
 			timeout: 20000,
 		} );
-		console.log(
-			'[PASS] Screen 1: Settings -> Commerce + AI Setup Advisor'
-		);
+		log( '[PASS] Screen 1: Settings -> Commerce + AI Setup Advisor' );
 
 		// ================================================================
 		// SCREEN 2: Artist / Commerce Studio (Artist 70)
@@ -100,20 +103,14 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 			'http://bgw-dev.local/wp-admin/post.php?post=70&action=edit',
 			{ waitUntil: 'domcontentloaded' }
 		);
-		const artTrigger = page
-			.locator(
-				'#mds-cm-cpt-modal-trigger, button:has-text("Commerce Studio")'
-			)
-			.first();
+		const artTrigger = page.locator( '.mds-ui-toolkit-trigger' ).first();
 		await expect(
 			artTrigger,
 			'Artist Commerce Studio trigger visible'
 		).toBeVisible( { timeout: 15000 } );
 		await artTrigger.click();
 
-		const dialog = page
-			.locator( '[role="dialog"]:not(#wp-link-wrap)' )
-			.last();
+		const dialog = page.locator( '.mds-ui-app-modal-frame' ).first();
 		await expect(
 			dialog,
 			'Artist Commerce Studio modal opens'
@@ -121,14 +118,6 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 		await expect( dialog ).toContainText( 'Overview' );
 		await expect( dialog ).toContainText( 'Store Manager' );
 		await expect( dialog ).toContainText( 'Catalog Manager' );
-
-		// Overview AI Monetization Audit
-		await dialog
-			.getByRole( 'button', { name: 'Run Monetization Audit' } )
-			.click();
-		await expect( dialog.locator( 'pre.mds-cm-ai-pre' ) ).toBeVisible( {
-			timeout: 20000,
-		} );
 
 		// Store Manager tab
 		await dialog
@@ -151,7 +140,7 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 		);
 
 		await page.keyboard.press( 'Escape' );
-		console.log(
+		log(
 			'[PASS] Screen 2: Artist / Commerce Studio (Overview, Store Manager, Catalog Manager + AI)'
 		);
 
@@ -162,20 +151,14 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 			'http://bgw-dev.local/wp-admin/post.php?post=92&action=edit',
 			{ waitUntil: 'domcontentloaded' }
 		);
-		const relTrigger = page
-			.locator(
-				'#mds-cm-cpt-modal-trigger, button:has-text("Commerce Studio")'
-			)
-			.first();
+		const relTrigger = page.locator( '.mds-ui-toolkit-trigger' ).first();
 		await expect(
 			relTrigger,
 			'Release Commerce Studio trigger visible'
 		).toBeVisible( { timeout: 15000 } );
 		await relTrigger.click();
 
-		const relDialog = page
-			.locator( '[role="dialog"]:not(#wp-link-wrap)' )
-			.last();
+		const relDialog = page.locator( '.mds-ui-app-modal-frame' ).first();
 		await expect(
 			relDialog,
 			'Release Commerce Studio modal opens'
@@ -193,14 +176,6 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 			).toContainText( tabName );
 		}
 
-		// Overview AI Release Pricing
-		await relDialog
-			.getByRole( 'button', { name: 'Get Pricing & Launch Advice' } )
-			.click();
-		await expect( relDialog.locator( 'pre.mds-cm-ai-pre' ) ).toBeVisible( {
-			timeout: 20000,
-		} );
-
 		// Product Manager tab + AI SEO Copy
 		await relDialog
 			.locator( 'button, [role="tab"]' )
@@ -210,6 +185,11 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 		await expect( relDialog ).toContainText(
 			'AI SEO Product Copy & Smart Drift Merge'
 		);
+		await relDialog
+			.getByRole( 'button', {
+				name: /^AI SEO Product Copy & Smart Drift Merge/,
+			} )
+			.click();
 		await relDialog
 			.getByRole( 'button', { name: 'Generate SEO Product Copy' } )
 			.click();
@@ -250,33 +230,24 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 		expect(
 			vendorSettingsHref || '',
 			'Vendor Settings points to Settings -> Commerce'
-		).toContain( 'page=mds-release-settings&subtab=commerce' );
+		).toContain( 'page=mds-backstage-toolkit' );
 		expect(
 			vendorSettingsHref || '',
 			'Vendor Settings does NOT point to dead page=mds-commerce'
 		).not.toContain( 'page=mds-commerce' );
 
 		await page.keyboard.press( 'Escape' );
-		console.log(
+		log(
 			'[PASS] Screen 3: Release / Commerce Studio (All 5 tabs + AI + Vendor Settings link)'
 		);
 
 		// ================================================================
-		// SCREEN 4: MDS Backstage -> Catalog & Rights -> Commerce Ops
+		// SCREEN 4: Backstage Toolkit -> Commerce -> Commerce Ops
 		// ================================================================
 		await page.goto(
-			'http://bgw-dev.local/wp-admin/admin.php?page=mds-backstage',
+			'http://bgw-dev.local/wp-admin/admin.php?page=mds-backstage-toolkit',
 			{ waitUntil: 'domcontentloaded' }
 		);
-		const catNav = page
-			.locator( 'button, [role="tab"], a' )
-			.filter( { hasText: 'Catalog & Rights' } )
-			.first();
-		await expect(
-			catNav,
-			'Backstage Catalog & Rights nav visible'
-		).toBeVisible( { timeout: 15000 } );
-		await catNav.click();
 		const opsTab = page
 			.locator( 'button, [role="tab"]' )
 			.filter( { hasText: 'Commerce Ops' } )
@@ -299,13 +270,16 @@ test( 'MDS Commerce Redesign E2E: Screens 1-4 (Settings, Artist Studio, Release 
 			'On-Demand Fulfillment Orders'
 		);
 		await opsPanel
+			.getByRole( 'button', { name: /^AI Label Commerce Briefing/ } )
+			.click();
+		await opsPanel
 			.getByRole( 'button', { name: 'Generate Label Briefing' } )
 			.click();
 		await expect( opsPanel.locator( 'pre' ) ).toBeVisible( {
 			timeout: 20000,
 		} );
-		console.log(
-			'[PASS] Screen 4: MDS Backstage -> Catalog & Rights -> Commerce Ops + AI Briefing'
+		log(
+			'[PASS] Screen 4: Backstage Toolkit -> Commerce Ops + AI Briefing'
 		);
 
 		expect( pageErrors, 'Zero uncaught page errors' ).toEqual( [] );

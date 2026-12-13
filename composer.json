@@ -2,7 +2,7 @@
   "name": "mds/mds-release-studio",
   "description": "Comprehensive Artist Release Studio for WordPress.",
   "type": "wordpress-plugin",
-  "version": "3.2.1",
+  "version": "3.2.3",
   "license": "GPL-3.0-or-later",
   "require": {
     "php": ">=8.0"

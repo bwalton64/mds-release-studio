@@ -281,8 +281,7 @@
 	/**
 	 * Converts a raw CSV row into a canonically keyed object based on column mappings.
 	 *
-	 * @param {string[]} rowsCell Raw cells for a single row.
-	 * @param            rowCells
+	 * @param {string[]} rowCells Raw cells for a single row.
 	 * @param {Array}    mappings Mapping entries per column index.
 	 * @return {Object} Canonically keyed release row.
 	 */
@@ -579,12 +578,12 @@
 						return;
 					}
 					const linksVal = item.streaming_links;
-					const linksStr =
-						typeof linksVal === 'string'
-							? linksVal
-							: linksVal && typeof linksVal === 'object'
-							? JSON.stringify( linksVal )
-							: '';
+					let linksStr = '';
+					if ( typeof linksVal === 'string' ) {
+						linksStr = linksVal;
+					} else if ( linksVal && typeof linksVal === 'object' ) {
+						linksStr = JSON.stringify( linksVal );
+					}
 					outRows.push( [
 						String( item.upc_ean || '' ),
 						String( item.title || item.release_title || '' ),
@@ -649,11 +648,15 @@
 				if ( isJsonFile ) {
 					try {
 						const parsedJson = JSON.parse( rawContent );
-						const list = Array.isArray( parsedJson )
-							? parsedJson
-							: parsedJson && Array.isArray( parsedJson.releases )
-							? parsedJson.releases
-							: null;
+						let list = null;
+						if ( Array.isArray( parsedJson ) ) {
+							list = parsedJson;
+						} else if (
+							parsedJson &&
+							Array.isArray( parsedJson.releases )
+						) {
+							list = parsedJson.releases;
+						}
 						const artists =
 							parsedJson &&
 							! Array.isArray( parsedJson ) &&
@@ -1374,11 +1377,8 @@
 					{
 						className:
 							'mds-csv-step' +
-							( step === 1
-								? ' is-active'
-								: step > 1
-								? ' is-done'
-								: '' ),
+							( step === 1 ? ' is-active' : '' ) +
+							( step > 1 ? ' is-done' : '' ),
 					},
 					el( 'span', { className: 'mds-csv-step__num' }, '1' ),
 					el(
@@ -1392,11 +1392,8 @@
 					{
 						className:
 							'mds-csv-step' +
-							( step === 2
-								? ' is-active'
-								: step > 2
-								? ' is-done'
-								: '' ),
+							( step === 2 ? ' is-active' : '' ) +
+							( step > 2 ? ' is-done' : '' ),
 					},
 					el( 'span', { className: 'mds-csv-step__num' }, '2' ),
 					el(

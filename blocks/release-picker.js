@@ -8,7 +8,6 @@
 			? window.mdsRsLookupTimeoutMs
 			: 30000;
 	const cacheTtl = 60000;
-	const lookups = {};
 	const defaultPerPage = 20;
 
 	function canUsePreloadedCatalog() {
@@ -276,12 +275,13 @@
 				controllers.forEach( ( controller ) => controller.abort() );
 			};
 		}, [ path, delay, enabled ] );
-		if ( cachedNow !== undefined ) {
-			return { path, data: cachedNow, loading: false };
-		}
-		return result.path === path
-			? result
-			: { data: result.data, loading: true };
+		const currentResult =
+			cachedNow !== undefined
+				? { path, data: cachedNow, loading: false }
+				: result;
+		return currentResult.path === path
+			? currentResult
+			: { data: currentResult.data, loading: true };
 	}
 
 	function title( item ) {
@@ -299,7 +299,7 @@
 		};
 	}
 
-	window.mdsRsUseReleasePicker = function ( {
+	window.mdsRsUseReleasePicker = function useMdsRsUseReleasePicker( {
 		attributes,
 		setAttributes,
 		contextId,
@@ -459,12 +459,12 @@
 					'No Release is available in this context.',
 					'mds-release-studio'
 			  );
-		const extraDebugFields =
-			typeof debugFields === 'function'
-				? debugFields( selected || resolved, attributes )
-				: Array.isArray( debugFields )
-				? debugFields
-				: [];
+		let extraDebugFields = [];
+		if ( typeof debugFields === 'function' ) {
+			extraDebugFields = debugFields( selected || resolved, attributes );
+		} else if ( Array.isArray( debugFields ) ) {
+			extraDebugFields = debugFields;
+		}
 
 		return {
 			source,
@@ -520,7 +520,8 @@
 										'mds-release-studio'
 									),
 								value:
-									field.value != null
+									field.value !== null &&
+									field.value !== undefined
 										? String( field.value )
 										: '',
 								readOnly: true,

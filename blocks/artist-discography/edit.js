@@ -267,28 +267,38 @@
 										'mds-release-studio'
 								  )
 						)
-				)
+				),
+				el( window.mdsRsDiscographyTableControls, {
+					value: attributes.tableStyles || {},
+					defaults: window.mdsDiscography.tableStyles || {},
+					onChange: ( tableStyles ) =>
+						setAttributes( { tableStyles } ),
+					standalone: true,
+				} )
 			),
-			missing
-				? el(
+			( () => {
+				if ( missing ) {
+					return el(
 						Notice,
 						{ status: 'warning', isDismissible: false },
 						__(
 							'The selected Artist is unavailable. Choose another Artist or clear the selection.',
 							'mds-release-studio'
 						)
-				  )
-				: selected.error
-				? el(
+					);
+				}
+				if ( selected.error ) {
+					return el(
 						Notice,
 						{ status: 'warning', isDismissible: false },
 						__(
 							'The selected Artist could not be checked. The saved selection has not changed.',
 							'mds-release-studio'
 						)
-				  )
-				: artistId || contextId
-				? el( ServerSideRender, {
+					);
+				}
+				if ( artistId || contextId ) {
+					return el( ServerSideRender, {
 						block: name,
 						attributes: {
 							...attributes,
@@ -296,15 +306,17 @@
 						},
 						skipBlockSupportAttributes: true,
 						httpMethod: 'POST',
-				  } )
-				: el(
-						Fragment,
-						null,
-						__(
-							'Select an Artist to preview the discography.',
-							'mds-release-studio'
-						)
-				  )
+					} );
+				}
+				return el(
+					Fragment,
+					null,
+					__(
+						'Select an Artist to preview the discography.',
+						'mds-release-studio'
+					)
+				);
+			} )()
 		);
 	}
 

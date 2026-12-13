@@ -40,6 +40,13 @@ test( 'Release Studio dashboard uses the MDS Dashboard Deck', async ( {
 		await expect(
 			page.getByRole( 'heading', { name: 'Needs Attention' } )
 		).toBeVisible();
+		const dismissNotice = page
+			.getByRole( 'button', { name: 'Dismiss this notice.' } )
+			.first();
+		if ( await dismissNotice.isVisible().catch( () => false ) ) {
+			await dismissNotice.click();
+			await expect( dismissNotice ).toBeHidden();
+		}
 		await expect(
 			page.getByRole( 'button', { name: 'Screen Options', exact: true } )
 		).toBeVisible();
@@ -57,42 +64,50 @@ test( 'Release Studio dashboard uses the MDS Dashboard Deck', async ( {
 		) {
 			await screenOptions.click();
 		}
-		const initialTitles = await page
-			.locator(
-				'.mds-ui-dashboard-deck .mds-ui-settings-section-card h2'
-			)
-			.allTextContents();
-		const firstHandle = page.getByRole( 'button', {
+		const reorderDeck = page.locator(
+			'.mds-ui-dashboard-deck:has(button[aria-label^="Reorder Upcoming"])'
+		);
+		const handles = reorderDeck.locator(
+			'.mds-ui-settings-section-grip:is([aria-label^="Reorder Active Work"], [aria-label^="Reorder Recent Work"], [aria-label^="Reorder Upcoming"], [aria-label^="Reorder Healthy"])'
+		);
+		await page.waitForTimeout( 5000 );
+		const initialOrder = await handles.evaluateAll( ( items ) =>
+			items.map( ( item ) => item.getAttribute( 'aria-label' ) )
+		);
+		const firstHandle = reorderDeck.getByRole( 'button', {
 			name: /Reorder Upcoming/,
 		} );
 		await firstHandle.focus();
 		await firstHandle.press( 'ArrowDown' );
 		await expect
 			.poll( () =>
-				page
-					.locator(
-						'.mds-ui-dashboard-deck .mds-ui-settings-section-card h2'
-					)
-					.allTextContents()
+				handles.evaluateAll( ( items ) =>
+					items.map( ( item ) => item.getAttribute( 'aria-label' ) )
+				)
 			)
-			.not.toEqual( initialTitles );
+			.not.toEqual( initialOrder );
 
 		await screenOptions.click();
 		await page.getByRole( 'button', { name: 'Reset Layout' } ).click();
 		await expect
 			.poll( () =>
-				page
-					.locator(
-						'.mds-ui-dashboard-deck .mds-ui-settings-section-card h2'
-					)
-					.allTextContents()
+				handles.evaluateAll( ( items ) =>
+					items.map( ( item ) => item.getAttribute( 'aria-label' ) )
+				)
 			)
-			.toEqual( initialTitles );
+			.toEqual( initialOrder );
 
 		await page.getByRole( 'radio', { name: 'Label', exact: true } ).check();
-		await expect(
-			page.locator( '[data-mode="label"] .mds-ui-kpi' )
-		).toHaveCount( 4 );
+		for ( const label of [
+			'Published Releases',
+			'Published Artists',
+			'Catalog Readiness',
+			'Releases In Progress',
+		] ) {
+			await expect(
+				page.getByText( label, { exact: true } )
+			).toBeVisible();
+		}
 		await expect(
 			page.locator( '[data-mode="label"] .mds-ui-dashboard-deck' )
 		).toBeVisible();
@@ -122,7 +137,7 @@ test( 'Release Studio dashboard uses the MDS Dashboard Deck', async ( {
 		const settingsDeck = page.locator( '.mds-ui-settings-deck' );
 		await expect( settingsDeck ).toBeVisible( { timeout: 15000 } );
 		const settingsTitles = await settingsDeck
-			.locator( '.mds-ui-settings-section-card h2' )
+			.locator( '.mds-ui-settings-section-card' )
 			.allTextContents();
 		const settingsGrip = settingsDeck
 			.locator( '.mds-ui-settings-section-grip' )
@@ -132,7 +147,7 @@ test( 'Release Studio dashboard uses the MDS Dashboard Deck', async ( {
 		await expect
 			.poll( () =>
 				settingsDeck
-					.locator( '.mds-ui-settings-section-card h2' )
+					.locator( '.mds-ui-settings-section-card' )
 					.allTextContents()
 			)
 			.not.toEqual( settingsTitles );

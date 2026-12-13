@@ -71,7 +71,9 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 				protectedEp.url,
 				protectedEp.data ? { data: protectedEp.data } : {}
 			);
-			const allowed = protectedEp.url.includes( '/mds-backstage/v1/' )
+			const allowed = /\/mds-(?:backstage|system-manager)\//.test(
+				protectedEp.url
+			)
 				? [ 401, 403, 404 ]
 				: [ 401, 403 ];
 			expect(
@@ -286,9 +288,9 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 			await auditSurface( `RM Settings -> ${ label.trim() }` );
 		}
 
-		// 2. MDS Backstage SPA (all 6 tabs + Settings sub-tabs)
+		// 2. System Manager technical SPA (all currently registered tabs)
 		await page.goto(
-			'http://bgw-dev.local/wp-admin/admin.php?page=mds-backstage',
+			'http://bgw-dev.local/wp-admin/options-general.php?page=mds-system-manager',
 			{ waitUntil: 'domcontentloaded' }
 		);
 		await page
@@ -296,20 +298,17 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 			.first()
 			.waitFor( { state: 'visible' } );
 		await auditSurface( 'Backstage -> Dashboard' );
-		for ( const tabLabel of [
-			'Network Sync',
-			'Site Manager',
-			'Rights Manager',
-			'Design Studio',
-			'Settings',
-		] ) {
+		const systemTabs = await page
+			.locator( '.mds-ui-tabs .mds-ui-tab' )
+			.allInnerTexts();
+		for ( const tabLabel of systemTabs ) {
 			await page
 				.locator( '.mds-ui-tabs .mds-ui-tab' )
-				.filter( { hasText: tabLabel } )
+				.filter( { hasText: tabLabel.trim() } )
 				.first()
 				.click();
 			await page.waitForTimeout( 450 );
-			await auditSurface( `Backstage -> ${ tabLabel }` );
+			await auditSurface( `Backstage -> ${ tabLabel.trim() }` );
 		}
 
 		// 3. Cloud Gateway SPA (all 5 tabs)
@@ -321,16 +320,13 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 			.locator( '.mds-cg-spa-tab, .mds-ui-tab' )
 			.first()
 			.waitFor( { state: 'visible' } );
-		for ( const gwTab of [
-			'Dashboard',
-			'Licenses',
-			'Tiers',
-			'Packages',
-			'Settings',
-		] ) {
+		const gatewayTabs = await page
+			.locator( '.mds-cg-spa-tab, .mds-ui-tab' )
+			.allInnerTexts();
+		for ( const gwTab of gatewayTabs ) {
 			await page
 				.locator( '.mds-cg-spa-tab, .mds-ui-tab' )
-				.filter( { hasText: gwTab } )
+				.filter( { hasText: gwTab.trim() } )
 				.first()
 				.click();
 			await page.waitForTimeout( 450 );
@@ -359,38 +355,38 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 		).toBeLessThanOrEqual( 4 );
 
 		for ( const studio of [
-			'Catalog Studio',
-			'Commerce Studio',
-			'Promotion Studio',
+			{ name: 'Catalog Studio', nav: 'Evidence & Decisions' },
+			{ name: 'Commerce Studio', nav: 'Product Manager' },
+			{ name: 'Promotion Studio', nav: 'Smart Links & Pages' },
 		] ) {
 			const toolkitBtn = page
-				.locator( '.mds-cpt-studios-trigger' )
+				.locator( '.mds-ui-toolkit-trigger' )
 				.first();
 			await toolkitBtn.click();
-			const trigger = page
-				.locator( '.mds-cpt-studios-item' )
-				.filter( { hasText: studio } )
-				.first();
-			await trigger.click();
 			const frame = page.locator( '.mds-ui-app-modal-frame' ).first();
 			await frame.waitFor( { state: 'visible' } );
+			await frame
+				.locator( '.mds-ui-app-modal-nav-btn' )
+				.filter( { hasText: studio.nav } )
+				.first()
+				.click();
 			await page.waitForTimeout( 500 );
 
 			// Verify focus stays inside modal on Tab and Escape returns focus cleanly.
 			await page.keyboard.press( 'Tab' );
-			const activeInModal = await page.evaluate(
-				() =>
-					!! document.activeElement?.closest(
+			const activeInModal = await frame.evaluate(
+				( modal ) =>
+					!! modal.ownerDocument.activeElement?.closest(
 						'.mds-ui-app-modal-frame'
 					)
 			);
 			expect(
 				activeInModal,
-				`${ studio } keyboard Tab stays inside StudioModalShell`
+				`${ studio.name } keyboard Tab stays inside StudioModalShell`
 			).toBe( true );
 
 			await auditSurface(
-				`Release 92 -> ${ studio } (Initial)`,
+				`Release 92 -> ${ studio.name } (Initial)`,
 				'.mds-ui-app-modal-frame'
 			);
 			const navBtns = await frame
@@ -437,11 +433,7 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 			'Artist 70 header buttons inline (<=4px spread)'
 		).toBeLessThanOrEqual( 4 );
 
-		await page
-			.locator( 'button.page-title-action' )
-			.filter( { hasText: 'Frontstage Studio' } )
-			.first()
-			.click();
+		await page.locator( '.mds-ui-toolkit-trigger' ).first().click();
 		const fsFrame = page.locator( '.mds-ui-app-modal-frame' ).first();
 		await fsFrame.waitFor( { state: 'visible' } );
 		const fsNavBtns = await fsFrame

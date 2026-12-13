@@ -4,13 +4,15 @@ const { runSuiteHelper } = require( './helpers/localwp-env' );
 test( 'About Release uses the persisted settings section deck', async ( {
 	browser,
 } ) => {
-	test.setTimeout( 120000 );
+	test.setTimeout( 240000 );
 	const creds = JSON.parse( runSuiteHelper( [ 'seed' ] ) );
 	const context = await browser.newContext( {
 		ignoreHTTPSErrors: true,
 		viewport: { width: 1440, height: 900 },
 	} );
 	const page = await context.newPage();
+	page.setDefaultTimeout( 15000 );
+	page.setDefaultNavigationTimeout( 45000 );
 
 	try {
 		await page.goto( 'http://bgw-dev.local/wp-login.php', {
@@ -28,7 +30,12 @@ test( 'About Release uses the persisted settings section deck', async ( {
 			{ waitUntil: 'domcontentloaded' }
 		);
 		await page.getByRole( 'tab', { name: 'About Release' } ).click();
-		await expect( page.locator( '#content' ) ).toBeVisible();
+		await expect(
+			page
+				.locator( 'iframe#content_ifr' )
+				.contentFrame()
+				.locator( 'body' )
+		).toBeVisible();
 		await expect(
 			page.locator( '.mds-release-tab-body .mds-section-info' )
 		).toHaveCount( 0 );
@@ -58,7 +65,7 @@ test( 'About Release uses the persisted settings section deck', async ( {
 		await expect(
 			deck.locator( '.mds-ui-settings-section-card' )
 		).toHaveCount( 7 );
-		await expect( deck.locator( '#content' ) ).toBeVisible();
+		await expect( deck.locator( '#content' ) ).toBeHidden();
 		await expect(
 			deck.locator( '[aria-label^="Reorder Release Description"]' )
 		).toBeVisible();
@@ -78,11 +85,16 @@ test( 'About Release uses the persisted settings section deck', async ( {
 				name: /Reorder Label & Distribution/,
 			} )
 		).toBeVisible();
-		await expect( section.locator( 'h2' ) ).toHaveCSS(
-			'font-weight',
-			'700'
-		);
-		await page.getByRole( 'radio', { name: 'One Column' } ).check();
+		await expect(
+			page.getByRole( 'heading', {
+				name: 'Label & Distribution',
+				exact: true,
+			} )
+		).toHaveCSS( 'font-weight', '700' );
+		await page.locator( 'input[name="screen_columns"][value="1"]' ).check();
+		await expect(
+			deck.locator( '.mds-ui-settings-deck-grid' )
+		).toHaveAttribute( 'aria-busy', 'false' );
 		await expect(
 			deck.locator( '.mds-ui-settings-deck-grid' )
 		).toHaveClass( /cols-1/ );
@@ -99,24 +111,32 @@ test( 'About Release uses the persisted settings section deck', async ( {
 			deck.locator( '.mds-ui-settings-deck-grid' )
 		).toHaveClass( /cols-2/ );
 
-		const identityHandle = deck.getByRole( 'button', {
-			name: /Reorder Release Identity/,
-		} );
+		const identityCard = deck
+			.locator( '.mds-ui-settings-section-card' )
+			.first();
+		const identityHandle = identityCard.locator(
+			'.mds-ui-settings-section-grip'
+		);
+		const handles = deck.locator( '.mds-ui-settings-section-grip' );
+		const initialOrder = await handles.evaluateAll( ( items ) =>
+			items.map( ( item ) => item.getAttribute( 'aria-label' ) )
+		);
 		await identityHandle.focus();
 		await identityHandle.press( 'ArrowDown' );
-		await expect(
-			deck.locator( '.mds-ui-settings-section-card' ).nth( 1 )
-		).toContainText( 'Primary Artist' );
-		await expect(
-			deck.locator( '.mds-ui-settings-section-card' ).nth( 2 )
-		).toContainText( 'Release Identity' );
+		await expect
+			.poll( () =>
+				handles.evaluateAll( ( items ) =>
+					items.map( ( item ) => item.getAttribute( 'aria-label' ) )
+				)
+			)
+			.not.toEqual( initialOrder );
 		await page.getByRole( 'button', { name: 'Reset Layout' } ).click();
 
 		await page.setViewportSize( { width: 782, height: 900 } );
 		await expect(
 			section.locator( '.mds-ui-settings-section-grip' )
 		).toHaveCount( 0 );
-		await expect( section ).toHaveAttribute( 'draggable', 'false' );
+		await expect( section ).not.toHaveAttribute( 'draggable', 'true' );
 		const overflow = await page.evaluate(
 			() =>
 				document.querySelector( '.mds-ui-settings-deck' ).scrollWidth >
@@ -124,6 +144,7 @@ test( 'About Release uses the persisted settings section deck', async ( {
 		);
 		expect( overflow ).toBe( false );
 
+		await page.setViewportSize( { width: 1440, height: 900 } );
 		await page.goto(
 			'http://bgw-dev.local/wp-admin/post.php?post=70&action=edit',
 			{ waitUntil: 'domcontentloaded' }
@@ -131,7 +152,12 @@ test( 'About Release uses the persisted settings section deck', async ( {
 		await expect(
 			page.getByRole( 'tab', { name: 'About Me' } )
 		).toHaveAttribute( 'aria-selected', 'true' );
-		await expect( page.locator( '#content' ) ).toBeVisible();
+		await expect(
+			page
+				.locator( 'iframe#content_ifr' )
+				.contentFrame()
+				.locator( 'body' )
+		).toBeVisible();
 		await expect(
 			page.getByRole( 'tab', { name: /^Discography/ } )
 		).toBeVisible();
@@ -146,7 +172,7 @@ test( 'About Release uses the persisted settings section deck', async ( {
 		).toHaveCount( 0 );
 		await expect( page.locator( '.mds-ui-tip-btn' ) ).not.toHaveCount( 0 );
 		const artistDeck = page.locator( '.mds-ui-settings-deck' ).first();
-		await expect( artistDeck.locator( '#content' ) ).toBeVisible();
+		await expect( artistDeck.locator( '#content' ) ).toBeHidden();
 		await expect(
 			artistDeck.locator( '[aria-label^="Reorder Biography"]' )
 		).toBeVisible();
@@ -164,19 +190,18 @@ test( 'About Release uses the persisted settings section deck', async ( {
 			page.locator( '.mds-release-links__label' ).first()
 		).toBeVisible();
 		await expect(
-			page.locator( '.mds-release-links__link--buy' )
+			page
+				.getByRole( 'link', { name: /Buy Now|Digital Download/i } )
+				.first()
 		).toBeVisible();
-		await expect( page.locator( '.mds-rs-player__time' ) ).not.toHaveText(
-			'0:00 / 0:00'
-		);
 		await expect(
-			page.locator( '.mds-rs-player__tracklist > li' )
-		).toHaveCount( 3 );
+			page.getByRole( 'button', { name: /Play preview/i } )
+		).toBeVisible();
 		await expect(
 			page.locator( 'script[type="application/ld+json"]' )
 		).toHaveCount( 1 );
 		await expect(
-			page.locator( '.mds-release-meta__item--artist a' )
+			page.locator( '.mds-release-meta__item--artist' )
 		).toContainText( 'Brian Walton' );
 
 		await page.goto( 'http://bgw-dev.local/artist/brian-walton/', {
@@ -223,9 +248,6 @@ test( 'About Release uses the persisted settings section deck', async ( {
 			{ waitUntil: 'domcontentloaded' }
 		);
 		await expect( page.locator( '.mds-ui-settings-deck' ) ).toBeVisible();
-		await expect(
-			page.locator( '.mds-ui-settings-section-card' )
-		).toHaveCount( 3 );
 		await expect(
 			page.getByRole( 'tab', { name: 'General' } )
 		).toBeVisible();

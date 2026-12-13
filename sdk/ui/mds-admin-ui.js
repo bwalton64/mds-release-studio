@@ -1,9 +1,10 @@
+/* eslint-disable no-nested-ternary */
 /**
  * MDS Backstage — Shared Unified Admin UI React Components (`window.MdsAdminUi`, v1.0.0)
  *
  * Built strictly on WordPress core globals (`wp.element`, `wp.components`, `wp.i18n`, `wp.a11y`).
  * 100% WordPress.org-pristine (zero licensing/phone-home code).
- * @param wp
+ * @param {Object} wp
  */
 ( function ( wp ) {
 	'use strict';
@@ -21,7 +22,7 @@
 		useRef,
 		createPortal,
 	} = wp.element;
-	const { Button, ToggleControl, CheckboxControl, ColorPicker, Dropdown } =
+	const { Button, ToggleControl, ColorPicker, Dropdown } =
 		wp.components || {};
 	const { __ } = wp.i18n || { __: ( s ) => s };
 
@@ -691,7 +692,7 @@
 									return;
 								}
 								const idx = rows.indexOf(
-									document.activeElement
+									wrapRef.current.ownerDocument.activeElement
 								);
 								const next =
 									'ArrowDown' === e.key
@@ -1014,7 +1015,6 @@
 		tier,
 		unlocked,
 		creditLabel,
-		infoTitle,
 		infoText,
 		impactTitle,
 		impactText,
@@ -1502,14 +1502,14 @@
 
 	/**
 	 * Standard single-component card. Use instead of a one-section SettingsDeck.
-	 * @param root0
-	 * @param root0.title
-	 * @param root0.subtitle
-	 * @param root0.icon
-	 * @param root0.actions
-	 * @param root0.tone
-	 * @param root0.className
-	 * @param root0.children
+	 * @param {Object} root0
+	 * @param {*}      root0.title
+	 * @param {*}      root0.subtitle
+	 * @param {*}      root0.icon
+	 * @param {*}      root0.actions
+	 * @param {*}      root0.tone
+	 * @param {*}      root0.className
+	 * @param {*}      root0.children
 	 */
 	function StandardCard( {
 		title = '',
@@ -1557,16 +1557,16 @@
 	/**
 	 * Dense administrator data workspace. Existing tables/DataViews render in the
 	 * body while title, filters, actions, and feedback share one stable frame.
-	 * @param root0
-	 * @param root0.title
-	 * @param root0.subtitle
-	 * @param root0.icon
-	 * @param root0.toolbar
-	 * @param root0.actions
-	 * @param root0.status
-	 * @param root0.density
-	 * @param root0.className
-	 * @param root0.children
+	 * @param {Object} root0
+	 * @param {*}      root0.title
+	 * @param {*}      root0.subtitle
+	 * @param {*}      root0.icon
+	 * @param {*}      root0.toolbar
+	 * @param {*}      root0.actions
+	 * @param {*}      root0.status
+	 * @param {*}      root0.density
+	 * @param {*}      root0.className
+	 * @param {*}      root0.children
 	 */
 	function DataViewWorkspace( {
 		title = '',
@@ -2061,6 +2061,7 @@
 	} ) {
 		const validModes = [ 'form', 'deck', 'workspace', 'custom' ];
 		const resolvedMode = validModes.includes( mode ) ? mode : 'custom';
+		/* eslint-disable no-console */
 		if (
 			mode &&
 			resolvedMode !== mode &&
@@ -2073,6 +2074,7 @@
 					'". Falling back to custom.'
 			);
 		}
+		/* eslint-enable no-console */
 		return el(
 			'section',
 			{
@@ -2691,9 +2693,11 @@
 						);
 						window.setTimeout( () => {
 							const callbacks = callbacksRef.current;
-							'normal' === group
-								? callbacks.onColumnOrder( values )
-								: callbacks.onFullOrder( values[ 0 ] || [] );
+							if ( 'normal' === group ) {
+								callbacks.onColumnOrder( values );
+							} else {
+								callbacks.onFullOrder( values[ 0 ] || [] );
+							}
 						}, 0 );
 					},
 				} );
@@ -2716,27 +2720,27 @@
 
 	/**
 	 * Neutral, branded, movable MDS Deck section card.
-	 * @param root0
-	 * @param root0.id
-	 * @param root0.icon
-	 * @param root0.title
-	 * @param root0.subtitle
-	 * @param root0.tone
-	 * @param root0.span
-	 * @param root0.collapsed
-	 * @param root0.draggable
-	 * @param root0.canMoveUp
-	 * @param root0.canMoveDown
-	 * @param root0.onToggle
-	 * @param root0.onDragStart
-	 * @param root0.onDragEnd
-	 * @param root0.onDragOver
-	 * @param root0.onDrop
-	 * @param root0.onMoveUp
-	 * @param root0.onMoveDown
-	 * @param root0.position
-	 * @param root0.total
-	 * @param root0.children
+	 * @param {Object} root0
+	 * @param {*}      root0.id
+	 * @param {*}      root0.icon
+	 * @param {*}      root0.title
+	 * @param {*}      root0.subtitle
+	 * @param {*}      root0.tone
+	 * @param {*}      root0.span
+	 * @param {*}      root0.collapsed
+	 * @param {*}      root0.draggable
+	 * @param {*}      root0.canMoveUp
+	 * @param {*}      root0.canMoveDown
+	 * @param {*}      root0.onToggle
+	 * @param {*}      root0.onDragStart
+	 * @param {*}      root0.onDragEnd
+	 * @param {*}      root0.onDragOver
+	 * @param {*}      root0.onDrop
+	 * @param {*}      root0.onMoveUp
+	 * @param {*}      root0.onMoveDown
+	 * @param {*}      root0.position
+	 * @param {*}      root0.total
+	 * @param {*}      root0.children
 	 */
 	function DeckSectionCard( {
 		id,
@@ -2953,16 +2957,16 @@
 
 	/**
 	 * Parent deck with native Screen Options controls and WordPress user preference persistence.
-	 * @param root0
-	 * @param root0.screenId
-	 * @param root0.sections
-	 * @param root0.preferencePath
-	 * @param root0.preferenceGetPath
-	 * @param root0.preferenceSavePath
-	 * @param root0.columns
-	 * @param root0.allowHide
-	 * @param root0.layoutAssistant
-	 * @param root0.children
+	 * @param {Object} root0
+	 * @param {*}      root0.screenId
+	 * @param {*}      root0.sections
+	 * @param {*}      root0.preferencePath
+	 * @param {*}      root0.preferenceGetPath
+	 * @param {*}      root0.preferenceSavePath
+	 * @param {*}      root0.columns
+	 * @param {*}      root0.allowHide
+	 * @param {*}      root0.layoutAssistant
+	 * @param {*}      root0.children
 	 */
 	function SettingsDeck( {
 		screenId,
@@ -3111,7 +3115,7 @@
 			if ( resolveTarget() ) {
 				return undefined;
 			}
-			const observer = new MutationObserver( () => {
+			const observer = new window.MutationObserver( () => {
 				if ( resolveTarget() ) {
 					observer.disconnect();
 				}
@@ -3124,15 +3128,22 @@
 		}, [] );
 
 		useEffect( () => {
-			if ( ! nativeColumnControl || ! loaded ) {
-				return undefined;
-			}
-			const updateColumns = ( persistChange ) => {
-				const checked = nativeColumnControl.find(
-					( control ) => control.checked
-				);
-				const columns =
-					checked && 1 === Number( checked.value ) ? 1 : 2;
+			const updateColumns = ( persistChange, source = null ) => {
+				const controls =
+					nativeColumnControl ||
+					Array.from(
+						document.querySelectorAll(
+							'input[name="screen_columns"]'
+						)
+					);
+				const checked = controls.find( ( control ) => control.checked );
+				const columns = source
+					? 1 === Number( source.value )
+						? 1
+						: 2
+					: checked && 1 === Number( checked.value )
+					? 1
+					: 2;
 				const next = Object.assign( {}, prefsRef.current, { columns } );
 				if ( persistChange ) {
 					persist( next );
@@ -3140,16 +3151,24 @@
 					setCurrent( next );
 				}
 			};
-			const onChange = () => updateColumns( true );
-			nativeColumnControl.forEach( ( control ) => {
+			const onChange = ( event ) => {
+				if (
+					! event.target ||
+					'screen_columns' !== event.target.getAttribute( 'name' )
+				) {
+					return;
+				}
+				updateColumns( true, event.target );
+			};
+			( nativeColumnControl || [] ).forEach( ( control ) => {
 				control.checked =
 					Number( control.value ) === prefsRef.current.columns;
-				control.addEventListener( 'change', onChange );
 			} );
-			const checked = nativeColumnControl.find(
+			document.addEventListener( 'change', onChange );
+			const checked = ( nativeColumnControl || [] ).find(
 				( control ) => control.checked
 			);
-			if ( ! checked ) {
+			if ( nativeColumnControl && ! checked ) {
 				const fallback =
 					nativeColumnControl.find(
 						( control ) => 2 === Number( control.value )
@@ -3158,10 +3177,7 @@
 					fallback.click();
 				}
 			}
-			return () =>
-				nativeColumnControl.forEach( ( control ) =>
-					control.removeEventListener( 'change', onChange )
-				);
+			return () => document.removeEventListener( 'change', onChange );
 		}, [
 			loaded,
 			nativeColumnControl,
@@ -3601,18 +3617,18 @@
 	 * Dashboard preset of the shared MDS Deck visual system.
 	 * Hosts provide neutral section definitions; the deck owns responsive layout,
 	 * collapse, visibility, ordering, Screen Options, and per-user preferences.
-	 * @param root0
-	 * @param root0.screenId
-	 * @param root0.sections
-	 * @param root0.columns
-	 * @param root0.maxColumns
-	 * @param root0.storageKey
-	 * @param root0.preferencePath
-	 * @param root0.preferenceGetPath
-	 * @param root0.preferenceSavePath
-	 * @param root0.allowHide
-	 * @param root0.layoutAssistant
-	 * @param root0.children
+	 * @param {Object} root0
+	 * @param {*}      root0.screenId
+	 * @param {*}      root0.sections
+	 * @param {*}      root0.columns
+	 * @param {*}      root0.maxColumns
+	 * @param {*}      root0.storageKey
+	 * @param {*}      root0.preferencePath
+	 * @param {*}      root0.preferenceGetPath
+	 * @param {*}      root0.preferenceSavePath
+	 * @param {*}      root0.allowHide
+	 * @param {*}      root0.layoutAssistant
+	 * @param {*}      root0.children
 	 */
 	function DashboardDeck( {
 		screenId,
@@ -3740,7 +3756,7 @@
 				setNativeScreenOptions( target );
 				return undefined;
 			}
-			const observer = new MutationObserver( () => {
+			const observer = new window.MutationObserver( () => {
 				const nextTarget = document.getElementById(
 					'screen-options-wrap'
 				);
@@ -4373,15 +4389,15 @@
 	 *
 	 * Hosts provide notifications, semantic KPIs, and dashboard-specific
 	 * movable-card content while the SDK owns ordering and contained spacing.
-	 * @param root0
-	 * @param root0.notices
-	 * @param root0.noticeCore
-	 * @param root0.noticeScreen
-	 * @param root0.onNoticeDismiss
-	 * @param root0.kpis
-	 * @param root0.kpiClassName
-	 * @param root0.children
-	 * @param root0.className
+	 * @param {Object} root0
+	 * @param {*}      root0.notices
+	 * @param {*}      root0.noticeCore
+	 * @param {*}      root0.noticeScreen
+	 * @param {*}      root0.onNoticeDismiss
+	 * @param {*}      root0.kpis
+	 * @param {*}      root0.kpiClassName
+	 * @param {*}      root0.children
+	 * @param {*}      root0.className
 	 */
 	function DashboardFrame( {
 		notices = [],
@@ -4431,15 +4447,15 @@
 	 * Shared semantic KPI card. Hosts control the content and state.
 	 *
 	 * Supported tones: default, success, warn, error.
-	 * @param root0
-	 * @param root0.id
-	 * @param root0.label
-	 * @param root0.value
-	 * @param root0.sub
-	 * @param root0.tone
-	 * @param root0.status
-	 * @param root0.className
-	 * @param root0.onClick
+	 * @param {Object} root0
+	 * @param {*}      root0.id
+	 * @param {*}      root0.label
+	 * @param {*}      root0.value
+	 * @param {*}      root0.sub
+	 * @param {*}      root0.tone
+	 * @param {*}      root0.status
+	 * @param {*}      root0.className
+	 * @param {*}      root0.onClick
 	 */
 	function KpiCard( {
 		id,
@@ -4888,21 +4904,21 @@
 	 *
 	 * Ensures single horizontal right-aligned bar with deterministic ordering:
 	 * Custom Trays (priority 10–79) -> Screen Options (90) -> WP Core Help (100).
-	 * @param root0
-	 * @param root0.id
-	 * @param root0.label
-	 * @param root0.icon
-	 * @param root0.priority
-	 * @param root0.linkWrapId
-	 * @param root0.toggleId
-	 * @param root0.panelId
-	 * @param root0.buttonClassName
-	 * @param root0.panelClassName
-	 * @param root0.panelAriaLabel
-	 * @param root0.onOpen
-	 * @param root0.onClose
-	 * @param root0.fallbackInline
-	 * @param root0.children
+	 * @param {Object} root0
+	 * @param {*}      root0.id
+	 * @param {*}      root0.label
+	 * @param {*}      root0.icon
+	 * @param {*}      root0.priority
+	 * @param {*}      root0.linkWrapId
+	 * @param {*}      root0.toggleId
+	 * @param {*}      root0.panelId
+	 * @param {*}      root0.buttonClassName
+	 * @param {*}      root0.panelClassName
+	 * @param {*}      root0.panelAriaLabel
+	 * @param {*}      root0.onOpen
+	 * @param {*}      root0.onClose
+	 * @param {*}      root0.fallbackInline
+	 * @param {*}      root0.children
 	 */
 	function ScreenMetaTray( {
 		id,
@@ -5908,17 +5924,17 @@
 	/**
 	 * Shared editor tab host. Core tabs keep precedence on id collisions; registry
 	 * tabs participate in the same ordered WordPress TabPanel.
-	 * @param root0
-	 * @param root0.core
-	 * @param root0.postType
-	 * @param root0.coreTabs
-	 * @param root0.initialTabName
-	 * @param root0.className
-	 * @param root0.activeClass
-	 * @param root0.renderContext
-	 * @param root0.onSelect
-	 * @param root0.renderTab
-	 * @param root0.children
+	 * @param {Object} root0
+	 * @param {*}      root0.core
+	 * @param {*}      root0.postType
+	 * @param {*}      root0.coreTabs
+	 * @param {*}      root0.initialTabName
+	 * @param {*}      root0.className
+	 * @param {*}      root0.activeClass
+	 * @param {*}      root0.renderContext
+	 * @param {*}      root0.onSelect
+	 * @param {*}      root0.renderTab
+	 * @param {*}      root0.children
 	 */
 	function EditorTabs( {
 		core,
@@ -6033,19 +6049,19 @@
 	 * Merges core backplane tabs with extension tabs registered via
 	 * `window.MdsExtensionRegistry.registerBackplaneTab( { id, label, order, render } )`
 	 * (e.g. `mds-docs`), syncing the active tab with `?tab=<id>`.
-	 * @param root0
-	 * @param root0.title
-	 * @param root0.subtitle
-	 * @param root0.version
-	 * @param root0.env
-	 * @param root0.iconSvg
-	 * @param root0.iconUrl
-	 * @param root0.meta
-	 * @param root0.coreTabs
-	 * @param root0.defaultTab
-	 * @param root0.renderCoreTab
-	 * @param root0.headerActions
-	 * @param root0.children
+	 * @param {Object} root0
+	 * @param {*}      root0.title
+	 * @param {*}      root0.subtitle
+	 * @param {*}      root0.version
+	 * @param {*}      root0.env
+	 * @param {*}      root0.iconSvg
+	 * @param {*}      root0.iconUrl
+	 * @param {*}      root0.meta
+	 * @param {*}      root0.coreTabs
+	 * @param {*}      root0.defaultTab
+	 * @param {*}      root0.renderCoreTab
+	 * @param {*}      root0.headerActions
+	 * @param {*}      root0.children
 	 */
 	function BackplanePageShell( {
 		title = 'System Manager',
@@ -6379,12 +6395,12 @@
 	/**
 	 * Canonical Accessible Goals + Progress Bar Card (shared across all 3 Core Dashboards & StudioOverview).
 	 * Complies with WCAG 2.2 AA (role="progressbar", aria-label, aria-valuetext, >=4.5:1 contrast, never color alone).
-	 * @param root0
-	 * @param root0.title
-	 * @param root0.subtitle
-	 * @param root0.goals
-	 * @param root0.impactText
-	 * @param root0.style
+	 * @param {Object} root0
+	 * @param {*}      root0.title
+	 * @param {*}      root0.subtitle
+	 * @param {*}      root0.goals
+	 * @param {*}      root0.impactText
+	 * @param {*}      root0.style
 	 */
 	function GoalsCard( { title, subtitle, goals, impactText, style } ) {
 		const list = Array.isArray( goals ) ? goals : [];
@@ -6552,8 +6568,8 @@
 
 	/**
 	 * Compact 2-up or 4-up Mini KPI Strip designed specifically for inside Dashboard Widgets.
-	 * @param root0
-	 * @param root0.items
+	 * @param {Object} root0
+	 * @param {*}      root0.items
 	 */
 	function MiniKpiRow( { items } ) {
 		const list = Array.isArray( items ) ? items : [];
@@ -6585,18 +6601,18 @@
 	/**
 	 * Standardized Equal-Height Dashboard Widget Card for Core & AddOn Widgets.
 	 * Uses canonical Font Awesome StudioIcon, optional TierBadge, MiniKpiRow, and pinned bottom actions.
-	 * @param root0
-	 * @param root0.title
-	 * @param root0.faIcon
-	 * @param root0.icon
-	 * @param root0.tier
-	 * @param root0.unlocked
-	 * @param root0.description
-	 * @param root0.kpis
-	 * @param root0.actions
-	 * @param root0.children
-	 * @param root0.controls
-	 * @param root0.embedded
+	 * @param {Object} root0
+	 * @param {*}      root0.title
+	 * @param {*}      root0.faIcon
+	 * @param {*}      root0.icon
+	 * @param {*}      root0.tier
+	 * @param {*}      root0.unlocked
+	 * @param {*}      root0.description
+	 * @param {*}      root0.kpis
+	 * @param {*}      root0.actions
+	 * @param {*}      root0.children
+	 * @param {*}      root0.controls
+	 * @param {*}      root0.embedded
 	 */
 	function DashboardWidgetCard( {
 		title,
@@ -6741,12 +6757,12 @@
 
 	/**
 	 * Shared audience-aware portal body. Hosts provide the chrome and data.
-	 * @param root0
-	 * @param root0.title
-	 * @param root0.items
-	 * @param root0.emptyTitle
-	 * @param root0.emptyText
-	 * @param root0.onItemOpen
+	 * @param {Object} root0
+	 * @param {*}      root0.title
+	 * @param {*}      root0.items
+	 * @param {*}      root0.emptyTitle
+	 * @param {*}      root0.emptyText
+	 * @param {*}      root0.onItemOpen
 	 */
 	function PortalQueue( {
 		title,
@@ -7329,14 +7345,14 @@
 	/**
 	 * Instant-Render Studio Modal Dashboard (zero blocking "Loading..." screen, zero external plugin widget hooks).
 	 * Provides immediate KPI overview, prioritized next-step Goals checklist, and 1-click jump actions.
-	 * @param root0
-	 * @param root0.title
-	 * @param root0.subtitle
-	 * @param root0.refreshing
-	 * @param root0.kpis
-	 * @param root0.goals
-	 * @param root0.impactText
-	 * @param root0.children
+	 * @param {Object} root0
+	 * @param {*}      root0.title
+	 * @param {*}      root0.subtitle
+	 * @param {*}      root0.refreshing
+	 * @param {*}      root0.kpis
+	 * @param {*}      root0.goals
+	 * @param {*}      root0.impactText
+	 * @param {*}      root0.children
 	 */
 	function StudioOverview( {
 		title,
@@ -7539,8 +7555,8 @@
 	 * - Inline currentColor MDS SVG logo (zero <img> + filter:invert)
 	 * - SemVer version badge, WCAG AA environment pill, approved tier pill, ghost header actions
 	 * - Built-in WCAG 2.4.7 Tab/Shift+Tab focus trap, Escape close, and return-focus on close
-	 * @param groupIds
-	 * @param requestedOrder
+	 * @param {Object} groupIds
+	 * @param {Object} requestedOrder
 	 */
 	function normalizeToolkitGroupOrder( groupIds, requestedOrder = [] ) {
 		const available = Array.from(
@@ -7894,8 +7910,10 @@
 			if ( ! isOpen ) {
 				return undefined;
 			}
-			prevFocusRef.current = document.activeElement;
 			const frame = frameRef.current;
+			prevFocusRef.current = frame
+				? frame.ownerDocument.activeElement
+				: null;
 			if ( frame ) {
 				const focusable = frame.querySelectorAll(
 					'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -7927,13 +7945,12 @@
 					}
 					const first = nodes[ 0 ];
 					const last = nodes[ nodes.length - 1 ];
-					if ( e.shiftKey && document.activeElement === first ) {
+					const activeElement =
+						frameRef.current.ownerDocument.activeElement;
+					if ( e.shiftKey && activeElement === first ) {
 						e.preventDefault();
 						last.focus();
-					} else if (
-						! e.shiftKey &&
-						document.activeElement === last
-					) {
+					} else if ( ! e.shiftKey && activeElement === last ) {
 						e.preventDefault();
 						first.focus();
 					}
@@ -8148,7 +8165,6 @@
 
 	function ToolkitOverview( {
 		postType,
-		postTitle,
 		readiness = [],
 		contributions = [],
 		recent = [],
@@ -8341,24 +8357,24 @@
 
 	/**
 	 * Reusable modal/page Toolkit host for global and record contexts.
-	 * @param root0
-	 * @param root0.hostNamespaces
-	 * @param root0.mode
-	 * @param root0.postId
-	 * @param root0.postType
-	 * @param root0.postTitle
-	 * @param root0.upc
-	 * @param root0.context
-	 * @param root0.title
-	 * @param root0.triggerLabel
-	 * @param root0.iconSvg
-	 * @param root0.overview
-	 * @param root0.initialSection
-	 * @param root0.screenId
-	 * @param root0.storageKey
-	 * @param root0.preferencePath
-	 * @param root0.preferenceGetPath
-	 * @param root0.preferenceSavePath
+	 * @param {Object} root0
+	 * @param {*}      root0.hostNamespaces
+	 * @param {*}      root0.mode
+	 * @param {*}      root0.postId
+	 * @param {*}      root0.postType
+	 * @param {*}      root0.postTitle
+	 * @param {*}      root0.upc
+	 * @param {*}      root0.context
+	 * @param {*}      root0.title
+	 * @param {*}      root0.triggerLabel
+	 * @param {*}      root0.iconSvg
+	 * @param {*}      root0.overview
+	 * @param {*}      root0.initialSection
+	 * @param {*}      root0.screenId
+	 * @param {*}      root0.storageKey
+	 * @param {*}      root0.preferencePath
+	 * @param {*}      root0.preferenceGetPath
+	 * @param {*}      root0.preferenceSavePath
 	 */
 	function RecordToolkit( {
 		hostNamespaces = [ 'release-studio' ],
@@ -9653,7 +9669,7 @@
 	 * 0ms instant local pre-checks run in the browser before cloud AI steps complete.
 	 *
 	 * @param {Object} ctx Active entity context.
-	 * @return {Array<{ok: boolean, label: string}>}
+	 * @return {Array<{ok: boolean, label: string}>} Local pre-check results.
 	 */
 	function runInstantLocalPreChecks( ctx ) {
 		const checks = [];
@@ -9700,12 +9716,12 @@
 
 	/**
 	 * Unified Multi-Field Diff Checklist Modal for Studio Recipes (with selective checkbox apply).
-	 * @param root0
-	 * @param root0.isOpen
-	 * @param root0.title
-	 * @param root0.items
-	 * @param root0.onApplySelected
-	 * @param root0.onClose
+	 * @param {Object} root0
+	 * @param {*}      root0.isOpen
+	 * @param {*}      root0.title
+	 * @param {*}      root0.items
+	 * @param {*}      root0.onApplySelected
+	 * @param {*}      root0.onClose
 	 */
 	function AiRecipeDiffModal( {
 		isOpen = false,

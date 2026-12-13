@@ -5,6 +5,10 @@ function runHelper( args ) {
 	return runSuiteHelper( args );
 }
 
+function log( ...parts ) {
+	process.stdout.write( `${ parts.join( ' ' ) }\n` );
+}
+
 async function verifyCoreSpa( page, label, url, clickSettingsTab = false ) {
 	const consoleErrors = [];
 	const pageErrors = [];
@@ -67,7 +71,7 @@ async function verifyCoreSpa( page, label, url, clickSettingsTab = false ) {
 		const topTabCount = await page
 			.locator( '.mds-ui-tabs .mds-ui-tab' )
 			.count();
-		console.log(
+		log(
 			`[CORE SPA] ${ label }: topTabs=${ topTabCount }, subtabs=${ subtabsCount }, badHeaderBtns=${ badHeaderBtns }, httpErrs=${ httpErrors.length }, consoleErrs=${ consoleErrors.length }`
 		);
 

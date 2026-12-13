@@ -6,7 +6,7 @@
  * SPAs, Studio Modals, Dashboards, and Add-On widgets reactively read one SSOT
  * feature map (`@wordpress/data` store + `window.MdsEntitlements` helper).
  *
- * @param     wp
+ * @param {Object} wp
  * @package
  * @copyright 2026 Musty Dungeon Studios (Walton International Business Group LLC)
  * @license   GPL-3.0-or-later
@@ -122,11 +122,11 @@
 	}
 
 	function resolveEntry( state, pluginSlug, featureKey ) {
-		const p = cleanKey( pluginSlug );
 		const f = cleanKey( featureKey );
 		if ( ! f ) {
 			return null;
 		}
+		const p = cleanKey( pluginSlug );
 		const plugins = ( state && state.plugins ) || {};
 		if ( p && plugins[ p ] && plugins[ p ][ f ] ) {
 			return plugins[ p ][ f ];

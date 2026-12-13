@@ -1,4 +1,4 @@
-const { test } = require( '@playwright/test' );
+const { expect, test } = require( '@playwright/test' );
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const {
@@ -142,6 +142,10 @@ test( 'Read-Only Deep Visual & Console Audit of Every MDS Admin UI', async ( {
 			await page.goto( `${ base }/wp-login.php`, {
 				waitUntil: 'domcontentloaded',
 			} );
+			if ( ! ( await page.locator( '#user_login' ).isVisible() ) ) {
+				await expect( page ).toHaveURL( /\/wp-admin\// );
+				continue;
+			}
 			await page.fill( '#user_login', creds.username );
 			await page.fill( '#user_pass', creds.password );
 			await Promise.all( [
@@ -176,25 +180,14 @@ test( 'Read-Only Deep Visual & Console Audit of Every MDS Admin UI', async ( {
 			await auditAdminScreen(
 				page,
 				'Backstage — Main SPA & All Tabs/Sub-Tabs',
-				'http://bgw-dev.local/wp-admin/admin.php?page=mds-backstage',
+				'http://bgw-dev.local/wp-admin/options-general.php?page=mds-system-manager',
 				[
-					'Dashboard',
-					'Topology & Sync',
-					'Spoke Management',
-					'Catalog & Rights',
-					'Catalog Health & Bulk Enrich',
-					'ISRC / UPC Pools',
-					'DDEX / CWR Exports',
-					'Content ID Allowlist',
-					'Audit Trail',
-					'White-Label Studio',
-					'Settings',
-					'License & Gateway',
-					'Cache Management',
-					'Secrets Vault',
-					'AI & BYO-LLM',
-					'Catalog & Rights Defaults',
-					'Installed Plugins',
+					'General',
+					'Integrations',
+					'Network Manager',
+					'Plugin Management',
+					'System Health',
+					'Documentation',
 				]
 			)
 		);

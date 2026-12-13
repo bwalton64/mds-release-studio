@@ -69,7 +69,7 @@
 	color: #46b450;
 }
 
-#mds_add_streaming_row {
+[id="mds_add_streaming_row"] {
 	margin-top: 10px;
 	margin-bottom: 20px;
 }
@@ -79,7 +79,7 @@
 	gap: 10px;
 }
 
-.mds-buy-now-field #buy_now_link {
+.mds-buy-now-field [id="buy_now_link"] {
 	flex-grow: 1;
 }
 
@@ -2053,6 +2053,7 @@ dialog.mds-preview-dialog::backdrop {
 
 
 /* Default Templates: Visual Component Order List. */
+
 /* Includes Release Player Live Preview. */
 .mds-tpl-order-list {
 	display: flex;
@@ -2880,6 +2881,7 @@ body.mds-rs-catalog-screen #col-left .fors-wrap {
 
 
 /* Scoped Release and Artist metabox token accents. */
+
 /* Does not touch Block Editor chrome. */
 body.mds-rs-editor-screen .postbox[id^="mds_"] {
 	border-color: var(--mds-admin-border, #dcdcde);

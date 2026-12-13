@@ -110,7 +110,7 @@ test( 'clipboard denial is handled and shown to the user', async ( {
 		window.addEventListener( 'unhandledrejection', ( event ) => {
 			window.__phaseOneUnhandled.push( String( event.reason ) );
 		} );
-		Object.defineProperty( navigator, 'clipboard', {
+		Object.defineProperty( window.navigator, 'clipboard', {
 			configurable: true,
 			value: {
 				writeText: () =>

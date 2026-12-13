@@ -11,7 +11,7 @@
 	const name = 'mds-rs/release-meta';
 
 	registerBlockType( name, {
-		edit( props ) {
+		edit: function Edit( props ) {
 			const { attributes, setAttributes, context, isSelected } = props;
 			const defaults =
 				( window.mdsReleaseMeta && window.mdsReleaseMeta.defaults ) ||
@@ -300,6 +300,7 @@
 												moveItem( index, -1 );
 											},
 											'aria-label': sprintf(
+												// translators: %s: Metadata field name.
 												__(
 													'Move %s up',
 													'mds-release-studio'
@@ -320,6 +321,7 @@
 												moveItem( index, 1 );
 											},
 											'aria-label': sprintf(
+												// translators: %s: Metadata field name.
 												__(
 													'Move %s down',
 													'mds-release-studio'
@@ -373,7 +375,13 @@
 									)
 								)
 							)
-					)
+					),
+					el( window.mdsRsReleaseMetaControls, {
+						attributes,
+						setAttributes,
+						defaults: defaults.metaStyles || {},
+						standalone: true,
+					} )
 				),
 				el( ServerSideRender, {
 					block: name,
@@ -382,30 +390,29 @@
 					urlQueryArgs: contextId
 						? { post_id: contextId }
 						: undefined,
-					EmptyResponsePlaceholder: () =>
-						el(
-							'p',
-							null,
-							resolved
-								? __(
-										'This Release has no enabled metadata to display.',
-										'mds-release-studio'
-								  )
-								: source.error
-								? __(
-										'The Release source could not be checked.',
-										'mds-release-studio'
-								  )
-								: source.loading
-								? __(
-										'Checking Release context…',
-										'mds-release-studio'
-								  )
-								: __(
-										'Select a Release to preview its metadata.',
-										'mds-release-studio'
-								  )
-						),
+					EmptyResponsePlaceholder: () => {
+						let message = __(
+							'Select a Release to preview its metadata.',
+							'mds-release-studio'
+						);
+						if ( resolved ) {
+							message = __(
+								'This Release has no enabled metadata to display.',
+								'mds-release-studio'
+							);
+						} else if ( source.error ) {
+							message = __(
+								'The Release source could not be checked.',
+								'mds-release-studio'
+							);
+						} else if ( source.loading ) {
+							message = __(
+								'Checking Release context…',
+								'mds-release-studio'
+							);
+						}
+						return el( 'p', null, message );
+					},
 				} )
 			);
 		},

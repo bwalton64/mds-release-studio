@@ -12,7 +12,7 @@
 	const name = 'mds-rs/release-links';
 
 	registerBlockType( name, {
-		edit( props ) {
+		edit: function Edit( props ) {
 			const { attributes, setAttributes, context, isSelected } = props;
 			const defaults =
 				( window.mdsReleaseLinks && window.mdsReleaseLinks.defaults ) ||
@@ -389,6 +389,18 @@
 								];
 
 								if ( RepeaterCard ) {
+									let badge = null;
+									if ( isBuy ) {
+										badge = __(
+											'Core CTA',
+											'mds-release-studio'
+										);
+									} else if ( ! isEnabled ) {
+										badge = __(
+											'Hidden',
+											'mds-release-studio'
+										);
+									}
 									return el(
 										RepeaterCard,
 										{
@@ -399,17 +411,7 @@
 													? provider.color
 													: null,
 											title: label,
-											badge: isBuy
-												? __(
-														'Core CTA',
-														'mds-release-studio'
-												  )
-												: ! isEnabled
-												? __(
-														'Hidden',
-														'mds-release-studio'
-												  )
-												: null,
+											badge,
 											enabled: isEnabled,
 											onToggleEnabled( value ) {
 												updateItem( index, {
@@ -459,6 +461,7 @@
 												moveItem( index, -1 );
 											},
 											'aria-label': sprintf(
+												// translators: %s: Link provider name.
 												__(
 													'Move %s up',
 													'mds-release-studio'
@@ -479,6 +482,7 @@
 												moveItem( index, 1 );
 											},
 											'aria-label': sprintf(
+												// translators: %s: Link provider name.
 												__(
 													'Move %s down',
 													'mds-release-studio'
@@ -596,7 +600,13 @@
 									)
 								)
 							)
-					)
+					),
+					el( window.mdsRsReleaseLinksControls, {
+						attributes,
+						setAttributes,
+						defaults: defaults.linkStyles || {},
+						standalone: true,
+					} )
 				),
 				el( ServerSideRender, {
 					block: name,
@@ -605,30 +615,29 @@
 					urlQueryArgs: contextId
 						? { post_id: contextId }
 						: undefined,
-					EmptyResponsePlaceholder: () =>
-						el(
-							'p',
-							null,
-							resolved
-								? __(
-										'This Release has no links to display.',
-										'mds-release-studio'
-								  )
-								: source.error
-								? __(
-										'The Release source could not be checked.',
-										'mds-release-studio'
-								  )
-								: source.loading
-								? __(
-										'Checking Release context…',
-										'mds-release-studio'
-								  )
-								: __(
-										'Select a Release to preview its links.',
-										'mds-release-studio'
-								  )
-						),
+					EmptyResponsePlaceholder: () => {
+						let message = __(
+							'Select a Release to preview its links.',
+							'mds-release-studio'
+						);
+						if ( resolved ) {
+							message = __(
+								'This Release has no links to display.',
+								'mds-release-studio'
+							);
+						} else if ( source.error ) {
+							message = __(
+								'The Release source could not be checked.',
+								'mds-release-studio'
+							);
+						} else if ( source.loading ) {
+							message = __(
+								'Checking Release context…',
+								'mds-release-studio'
+							);
+						}
+						return el( 'p', null, message );
+					},
 				} )
 			);
 		},

@@ -22,7 +22,6 @@
 	let all = Array.isArray( config.defaults ) ? {} : { ...config.defaults };
 	const emptyBlocks = [];
 	const {
-		ICON_PRESETS,
 		SectionInfo,
 		ControlGroup,
 		AccordionToolbar,
@@ -199,6 +198,7 @@
 					select(
 						path,
 						sprintf(
+							/* translators: %s: Dynamic value. */
 							__( '%s (Theme Preset)', 'mds-release-studio' ),
 							label
 						),
@@ -655,6 +655,12 @@
 					const displayIcon = provider
 						? provider.icon || ''
 						: item.icon || '';
+					let badge = null;
+					if ( isBuy ) {
+						badge = __( 'Core CTA', 'mds-release-studio' );
+					} else if ( ! isEnabled ) {
+						badge = __( 'Hidden', 'mds-release-studio' );
+					}
 					return el(
 						RepeaterCard,
 						{
@@ -665,11 +671,7 @@
 									? provider.color
 									: null,
 							title: label,
-							badge: isBuy
-								? __( 'Core CTA', 'mds-release-studio' )
-								: ! isEnabled
-								? __( 'Hidden', 'mds-release-studio' )
-								: null,
+							badge,
 							enabled: isEnabled,
 							onToggleEnabled: ( enabled ) =>
 								updateItem( index, { enabled } ),
@@ -751,6 +753,7 @@
 									'p',
 									null,
 									sprintf(
+										/* translators: %s: Saved icon class name. */
 										__(
 											'The saved block icon override is "%s"; it takes precedence over the provider icon in blocks. Other outputs continue to use the provider icon.',
 											'mds-release-studio'
@@ -799,6 +802,7 @@
 									'span',
 									{ className: 'mds-style-field__label' },
 									sprintf(
+										/* translators: %s: Dynamic value. */
 										__(
 											'Brand Background Color for %s',
 											'mds-release-studio'
@@ -808,6 +812,7 @@
 								),
 								el( window.mdsRsColorControl, {
 									label: sprintf(
+										/* translators: %s: Dynamic value. */
 										__(
 											'Background color for %s',
 											'mds-release-studio'
@@ -865,14 +870,19 @@
 										disabled: providers.length === 1,
 										onClick: () => {
 											if (
-												window.confirm(
-													sprintf(
-														__(
-															'Remove %s from configured providers? Saved release URLs and block overrides remain, but the provider defaults will no longer apply.',
-															'mds-release-studio'
+												Reflect.apply(
+													window.confirm,
+													window,
+													[
+														sprintf(
+															/* translators: %s: Dynamic value. */
+															__(
+																'Remove %s from configured providers? Saved release URLs and block overrides remain, but the provider defaults will no longer apply.',
+																'mds-release-studio'
+															),
+															label
 														),
-														label
-													)
+													]
 												)
 											) {
 												onProvidersChange(
@@ -1033,8 +1043,6 @@
 				item.enabled !== false &&
 				config.metaFields[ item.field ]
 		);
-		const styleVars = cssVarsFromStyles( value.metaStyles, 'meta' );
-
 		if ( ! visible.length ) {
 			return el(
 				'p',
@@ -1045,6 +1053,7 @@
 				)
 			);
 		}
+		const styleVars = cssVarsFromStyles( value.metaStyles, 'meta' );
 
 		return el(
 			'div',
@@ -1103,16 +1112,6 @@
 		const visible = items.filter(
 			( item ) => item && item.enabled !== false
 		);
-		const styleVars = cssVarsFromStyles( value.linkStyles, 'links' );
-		const newTabText =
-			value.newTab !== false
-				? __( 'Opens in new tab', 'mds-release-studio' )
-				: __( 'Opens in same tab', 'mds-release-studio' );
-		const buyModeText =
-			( value.buyNowMode || 'picker' ) === 'direct'
-				? __( 'Buy Now: Primary Direct Link', 'mds-release-studio' )
-				: __( 'Buy Now: Choose Format Modal', 'mds-release-studio' );
-
 		if ( ! visible.length ) {
 			return el(
 				'p',
@@ -1123,6 +1122,15 @@
 				)
 			);
 		}
+		const styleVars = cssVarsFromStyles( value.linkStyles, 'links' );
+		const newTabText =
+			value.newTab !== false
+				? __( 'Opens in new tab', 'mds-release-studio' )
+				: __( 'Opens in same tab', 'mds-release-studio' );
+		const buyModeText =
+			( value.buyNowMode || 'picker' ) === 'direct'
+				? __( 'Buy Now: Primary Direct Link', 'mds-release-studio' )
+				: __( 'Buy Now: Choose Format Modal', 'mds-release-studio' );
 
 		return el(
 			Fragment,
@@ -1399,19 +1407,23 @@
 						borderColor: scheme.border || undefined,
 				  }
 				: undefined;
-		const canvasLabel =
-			canvasMode === 'theme'
-				? // translators: %s: Active theme name.
-				  sprintf(
-						__( 'Active Theme (%s)', 'mds-release-studio' ),
-						scheme.themeName ||
-							( isDark
-								? __( 'Dark', 'mds-release-studio' )
-								: __( 'Light', 'mds-release-studio' ) )
-				  )
-				: isDark
+		let canvasLabel;
+		if ( canvasMode === 'theme' ) {
+			const themeLabel =
+				scheme.themeName ||
+				( isDark
+					? __( 'Dark', 'mds-release-studio' )
+					: __( 'Light', 'mds-release-studio' ) );
+			canvasLabel = sprintf(
+				/* translators: %s: Active theme name. */
+				__( 'Active Theme (%s)', 'mds-release-studio' ),
+				themeLabel
+			);
+		} else {
+			canvasLabel = isDark
 				? __( 'Dark canvas', 'mds-release-studio' )
 				: __( 'Light canvas', 'mds-release-studio' );
+		}
 
 		return el(
 			'aside',
@@ -1421,6 +1433,7 @@
 				role: 'region',
 				// translators: %s: Block name.
 				'aria-label': sprintf(
+					/* translators: %s: Dynamic value. */
 					__( '%s Live Preview', 'mds-release-studio' ),
 					BLOCK_TITLES[ slug ] || slug
 				),
@@ -1435,6 +1448,7 @@
 						'strong',
 						null,
 						sprintf(
+							/* translators: %s: Dynamic value. */
 							__( 'Live Preview — %s', 'mds-release-studio' ),
 							BLOCK_TITLES[ slug ] || slug
 						)
@@ -1537,12 +1551,14 @@
 		const isMeta = slug === 'release-meta';
 		const isLinks = slug === 'release-links';
 		const isDiscography = slug === 'artist-discography';
-		const canvasBtnLabel =
-			canvasMode === 'theme'
-				? __( 'Canvas: Active Theme', 'mds-release-studio' )
-				: canvasMode === 'dark'
-				? __( 'Canvas: Dark', 'mds-release-studio' )
-				: __( 'Canvas: Light', 'mds-release-studio' );
+		let canvasBtnLabel;
+		if ( canvasMode === 'theme' ) {
+			canvasBtnLabel = __( 'Canvas: Active Theme', 'mds-release-studio' );
+		} else if ( canvasMode === 'dark' ) {
+			canvasBtnLabel = __( 'Canvas: Dark', 'mds-release-studio' );
+		} else {
+			canvasBtnLabel = __( 'Canvas: Light', 'mds-release-studio' );
+		}
 
 		return el(
 			BlockEditorProvider,
@@ -1794,6 +1810,7 @@
 			setCanvasMode( next );
 			speak(
 				sprintf(
+					/* translators: %s: Dynamic value. */
 					__(
 						'Preview canvas switched to %s.',
 						'mds-release-studio'

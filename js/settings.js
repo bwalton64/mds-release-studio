@@ -1,4 +1,9 @@
-jQuery( document ).ready( function ( $ ) {
+window.jQuery( document ).ready( function ( $ ) {
+	const settingsData = window.mds_rs_data;
+	const showAlert = ( message ) =>
+		Reflect.apply( window.alert, window, [ message ] );
+	const confirmAction = ( message ) =>
+		Reflect.apply( window.confirm, window, [ message ] );
 	let changes = 0;
 	let savedChanges = 0;
 	$( '#mds-settings-form' ).on( 'input change', ':input', function () {
@@ -16,19 +21,19 @@ jQuery( document ).ready( function ( $ ) {
 		e.preventDefault();
 		const $btn = $( this ).find( '.mds-save-settings-btn' );
 		const submittedChanges = changes;
-		$btn.prop( 'disabled', true ).text( mds_rs_data.saving );
+		$btn.prop( 'disabled', true ).text( settingsData.saving );
 		$.ajax( {
-			url: mds_rs_data.rest_url,
+			url: settingsData.rest_url,
 			method: 'POST',
 			beforeSend( xhr ) {
-				xhr.setRequestHeader( 'X-WP-Nonce', mds_rs_data.nonce );
+				xhr.setRequestHeader( 'X-WP-Nonce', settingsData.nonce );
 			},
 			data: new FormData( $( '#mds-settings-form' )[ 0 ] ),
 			processData: false,
 			contentType: false,
 			success( res ) {
 				$btn.prop( 'disabled', false ).text(
-					mds_rs_data.save_settings
+					settingsData.save_settings
 				);
 				if ( res.success ) {
 					savedChanges = submittedChanges;
@@ -37,20 +42,20 @@ jQuery( document ).ready( function ( $ ) {
 						.delay( 3000 )
 						.fadeOut();
 					if ( changes !== savedChanges ) {
-						alert( mds_rs_data.unsaved_after_save );
+						showAlert( settingsData.unsaved_after_save );
 					}
 				} else {
-					alert( mds_rs_data.save_error );
+					showAlert( settingsData.save_error );
 				}
 			},
 			error( xhr ) {
 				$btn.prop( 'disabled', false ).text(
-					mds_rs_data.save_settings
+					settingsData.save_settings
 				);
-				alert(
+				showAlert(
 					xhr.responseJSON && xhr.responseJSON.message
 						? xhr.responseJSON.message
-						: mds_rs_data.save_error
+						: settingsData.save_error
 				);
 			},
 		} );
@@ -63,7 +68,7 @@ jQuery( document ).ready( function ( $ ) {
 		$btn.prop( 'disabled', true ).text( workingText );
 		$status.text( '' ).hide();
 
-		const purgeUrl = mds_rs_data.rest_url.replace(
+		const purgeUrl = settingsData.rest_url.replace(
 			'/settings',
 			'/purge-cache'
 		);
@@ -72,7 +77,7 @@ jQuery( document ).ready( function ( $ ) {
 			method: 'POST',
 			data: { mode },
 			beforeSend( xhr ) {
-				xhr.setRequestHeader( 'X-WP-Nonce', mds_rs_data.nonce );
+				xhr.setRequestHeader( 'X-WP-Nonce', settingsData.nonce );
 			},
 			success( res ) {
 				$btn.prop( 'disabled', false ).text( originalText );
@@ -118,7 +123,7 @@ jQuery( document ).ready( function ( $ ) {
 	$( '#mds-reset-cache-settings-btn' ).on( 'click', function ( e ) {
 		e.preventDefault();
 		if (
-			! window.confirm(
+			! confirmAction(
 				'Reset all MDS cache management settings back to defaults?'
 			)
 		) {
@@ -135,23 +140,23 @@ jQuery( document ).ready( function ( $ ) {
 		$btn.prop( 'disabled', true ).text( 'Syncing...' );
 		$status.hide();
 
-		const sync_url = mds_rs_data.rest_url.replace(
+		const syncUrl = settingsData.rest_url.replace(
 			'/settings',
 			'/sync-network'
 		);
-		let job_id = '';
+		let jobId = '';
 
 		function runSyncBatch() {
 			$.ajax( {
-				url: sync_url,
+				url: syncUrl,
 				method: 'POST',
-				data: { job_id },
+				data: { job_id: jobId },
 				beforeSend( xhr ) {
-					xhr.setRequestHeader( 'X-WP-Nonce', mds_rs_data.nonce );
+					xhr.setRequestHeader( 'X-WP-Nonce', settingsData.nonce );
 				},
 				success( res ) {
 					if ( res.done === false && res.job_id ) {
-						job_id = res.job_id;
+						jobId = res.job_id;
 						$status.text( res.message ).show();
 						window.setTimeout( runSyncBatch, 50 );
 						return;
@@ -173,7 +178,7 @@ jQuery( document ).ready( function ( $ ) {
 					$status
 						.text( 'Sync stopped. Run it again to resume.' )
 						.show();
-					alert( msg );
+					showAlert( msg );
 				},
 			} );
 		}

@@ -307,8 +307,8 @@
 				{ className: 'mds-style-field mds-style-field--paired' },
 				!! presets.length &&
 					el( SelectControl, {
-						// translators: %s: Name of the spacing setting.
 						label: sprintf(
+							// translators: %s: Name of the spacing setting.
 							__( '%s (Theme Preset)', 'mds-release-studio' ),
 							label
 						),
@@ -446,7 +446,7 @@
 
 		return el(
 			standalone ? Fragment : InspectorControls,
-			standalone ? null : { group: 'styles' },
+			null,
 			! standalone &&
 				el(
 					PanelBody,

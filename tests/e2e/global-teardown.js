@@ -1,7 +1,7 @@
 const { getRewriteRules, runWpCli } = require( './wp-cli' );
 
 module.exports = async function globalTeardown() {
-	runWpCli( [ 'plugin', 'deactivate', 'mds-release-studio', '--network' ] );
+	runWpCli( [ 'plugin', 'deactivate', 'mds-release-studio' ] );
 	try {
 		const staleRules = getRewriteRules().filter( ( rule ) =>
 			/^(release|artist|release-tag|release-format)(\/|\/?$)/.test( rule )
@@ -15,6 +15,6 @@ module.exports = async function globalTeardown() {
 			);
 		}
 	} finally {
-		runWpCli( [ 'plugin', 'activate', 'mds-release-studio', '--network' ] );
+		runWpCli( [ 'plugin', 'activate', 'mds-release-studio' ] );
 	}
 };

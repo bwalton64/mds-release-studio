@@ -1,4 +1,4 @@
-jQuery( document ).ready( function ( $ ) {
+window.jQuery( document ).ready( function ( $ ) {
 	const speak =
 		window.wp &&
 		window.wp.a11y &&
@@ -13,7 +13,7 @@ jQuery( document ).ready( function ( $ ) {
 		const shortcode = $el.text();
 
 		function showCopyError( error ) {
-			console.error( 'Could not copy shortcode:', error );
+			window.console.error( 'Could not copy shortcode:', error );
 			$el.text( 'Copy failed' );
 			setTimeout( function () {
 				$el.text( shortcode );
@@ -22,12 +22,12 @@ jQuery( document ).ready( function ( $ ) {
 
 		try {
 			if (
-				! navigator.clipboard ||
-				typeof navigator.clipboard.writeText !== 'function'
+				! window.navigator.clipboard ||
+				typeof window.navigator.clipboard.writeText !== 'function'
 			) {
 				throw new Error( 'Clipboard API is unavailable.' );
 			}
-			navigator.clipboard
+			window.navigator.clipboard
 				.writeText( shortcode )
 				.then( function () {
 					$el.text( 'Copied!' );
@@ -70,13 +70,13 @@ jQuery( document ).ready( function ( $ ) {
 	// Audio preview uploader + inline player sync
 	let audioUploader;
 	function syncAudioPreview() {
-		const url = String( $( '#audio_preview_url' ).val() || '' ).trim();
 		const $wrap = $( '#mds-audio-player-preview' );
-		const $audio = $( '#mds-audio-preview-el' );
-		const $clear = $( '#mds_clear_audio_btn' );
 		if ( ! $wrap.length ) {
 			return;
 		}
+		const url = String( $( '#audio_preview_url' ).val() || '' ).trim();
+		const $audio = $( '#mds-audio-preview-el' );
+		const $clear = $( '#mds_clear_audio_btn' );
 		if ( url && /^https?:\/\//i.test( url ) ) {
 			$audio.attr( 'src', url );
 			$wrap.prop( 'hidden', false );
@@ -121,11 +121,11 @@ jQuery( document ).ready( function ( $ ) {
 
 	// Sync inline "Test URL" anchor buttons for both Streaming and Buy Now rows
 	function syncTestUrlButton( $input ) {
-		const val = String( $input.val() || '' ).trim();
 		const $btn = $input.siblings( '.mds-test-url-btn' );
 		if ( ! $btn.length ) {
 			return;
 		}
+		const val = String( $input.val() || '' ).trim();
 		if ( val && /^https?:\/\//i.test( val ) ) {
 			$btn.attr( 'href', val ).prop( 'hidden', false );
 		} else {
@@ -257,10 +257,10 @@ jQuery( document ).ready( function ( $ ) {
 	function updateRoutingPreview() {
 		const $select = $( '#mds_release_routing_mode' );
 		const $label = $( '#mds-routing-resolved-label' );
-		const $status = $( '#mds-routing-destination-status' );
 		if ( ! $select.length || ! $label.length ) {
 			return;
 		}
+		const $status = $( '#mds-routing-destination-status' );
 		const mode = String( $select.val() || 'inherit' );
 		$( '#mds_release_routing_url_wrap' ).prop(
 			'hidden',

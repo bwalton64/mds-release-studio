@@ -6,7 +6,7 @@
 	const choices = ( values ) =>
 		values.map( ( [ value, label ] ) => ( { value, label } ) );
 
-	window.mdsRsReleaseMetaControls = function ( props ) {
+	window.mdsRsReleaseMetaControls = function ReleaseMetaControls( props ) {
 		const {
 			select,
 			range,
@@ -40,7 +40,7 @@
 
 		return el(
 			props.standalone ? Fragment : InspectorControls,
-			props.standalone ? null : { group: 'styles' },
+			null,
 			el(
 				PanelBody,
 				{

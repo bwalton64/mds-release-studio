@@ -1,5 +1,4 @@
 const path = require( 'node:path' );
-const fs = require( 'node:fs' );
 const { resolveLocalWpPaths } = require( './localwp-env' );
 
 function loadAxeBuilder() {
@@ -72,12 +71,12 @@ function attachPageObservers( page, opts = {} ) {
 	};
 
 	const onRequestFailed = ( req ) => {
-		const url = req.url();
 		const errText = req.failure()?.errorText || 'failed';
 		// Ignore Chromium net::ERR_ABORTED caused when navigating/switching tabs before background WP heartbeat completes.
 		if ( errText === 'net::ERR_ABORTED' ) {
 			return;
 		}
+		const url = req.url();
 		if (
 			url.includes( 'bgw-dev.local' ) &&
 			! url.includes( 'favicon.ico' )
@@ -90,10 +89,10 @@ function attachPageObservers( page, opts = {} ) {
 
 	const onResponse = ( res ) => {
 		const url = res.url();
-		const st = res.status();
 		if ( ! url.includes( 'bgw-dev.local' ) ) {
 			return;
 		}
+		const st = res.status();
 		if ( st >= 400 ) {
 			if ( allow403 && st === 403 ) {
 				return;
@@ -170,7 +169,7 @@ async function runAdminUiAndWcagCheck(
 				'.mds-ui-header .button, .mds-ui-app-modal-header .button, .mds-cg-header .button'
 			)
 		).filter( ( el ) => {
-			const cs = getComputedStyle( el );
+			const cs = el.ownerDocument.defaultView.getComputedStyle( el );
 			return el.offsetParent !== null && cs.visibility !== 'hidden';
 		} ).length;
 
@@ -181,7 +180,8 @@ async function runAdminUiAndWcagCheck(
 			)
 		).filter(
 			( el ) =>
-				getComputedStyle( el ).backgroundColor === 'rgb(183, 121, 31)'
+				el.ownerDocument.defaultView.getComputedStyle( el )
+					.backgroundColor === 'rgb(183, 121, 31)'
 		).length;
 
 		// Check unlabeled visible MDS inputs inside root.
@@ -203,7 +203,9 @@ async function runAdminUiAndWcagCheck(
 			const id = inp.id;
 			const hasForLabel = id
 				? !! document.querySelector(
-						`label[for="${ CSS.escape( id ) }"]`
+						`label[for="${ inp.ownerDocument.defaultView.CSS.escape(
+							id
+						) }"]`
 				  )
 				: false;
 			const hasWrapLabel = !! inp.closest( 'label' );

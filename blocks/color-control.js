@@ -54,21 +54,16 @@
 		const matchedSwatch = isVar
 			? swatches.find( ( s ) => s.varValue === value )
 			: null;
-		const swatchBg = matchedSwatch
-			? matchedSwatch.color
-			: typeof value === 'string' && value
-			? value
-			: '';
+		const literalValue = typeof value === 'string' && value ? value : '';
+		const swatchBg = matchedSwatch ? matchedSwatch.color : literalValue;
 		const buttonText = matchedSwatch
 			? matchedSwatch.name
-			: typeof value === 'string' && value
-			? value
-			: fallbackHint || __( 'Theme default', 'mds-release-studio' );
+			: literalValue ||
+			  fallbackHint ||
+			  __( 'Theme default', 'mds-release-studio' );
 		const pickerHex = matchedSwatch
 			? matchedSwatch.color
-			: ! isVar && typeof value === 'string' && value
-			? value
-			: '#000000';
+			: ( ! isVar && literalValue ) || '#000000';
 
 		return el( Dropdown, {
 			renderToggle: ( { isOpen, onToggle } ) =>
@@ -81,6 +76,7 @@
 						onClick: onToggle,
 						'aria-expanded': isOpen,
 						'aria-label': sprintf(
+							// translators: %s: Color control label.
 							__( 'Choose color for %s', 'mds-release-studio' ),
 							label
 						),

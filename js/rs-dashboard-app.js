@@ -4,7 +4,7 @@
  * One application serving Artist runway and Label reporting modes from the
  * same catalog payload. Backend identifiers remain mds-release-studio for
  * extension compatibility.
- * @param wp
+ * @param {Object} wp WordPress global APIs.
  */
 ( function ( wp ) {
 	'use strict';
@@ -29,6 +29,79 @@
 		ArtistHomeView,
 	} = window.MdsAdminUi;
 	const cfg = window.mdsRsDashboardConfig;
+
+	function getAriaSort( isActive, order ) {
+		if ( ! isActive ) {
+			return 'none';
+		}
+		return order === 'asc' ? 'ascending' : 'descending';
+	}
+
+	function getSortIndicator( isActive, order ) {
+		if ( ! isActive ) {
+			return '';
+		}
+		return order === 'asc' ? ' ↑' : ' ↓';
+	}
+
+	function getKpis( data, mode, counts, completeness, totalPublished ) {
+		if ( ! data ) {
+			return [];
+		}
+		if ( mode === 'artist' ) {
+			return [
+				{
+					id: 'released',
+					label: 'Released Catalog',
+					value: String( counts.releaseCatalog || 0 ),
+					tone: 'success',
+				},
+				{
+					id: 'preparing',
+					label: 'In Preparation',
+					value: String( counts.releasesPreparing || 0 ),
+					tone:
+						Number( counts.releasesPreparing || 0 ) > 0
+							? 'warn'
+							: 'default',
+				},
+				{
+					id: 'upcoming',
+					label: 'Upcoming',
+					value: String( counts.releasesUpcoming || 0 ),
+					tone: 'default',
+				},
+			];
+		}
+		if ( mode !== 'label' ) {
+			return [];
+		}
+		return [
+			{
+				label: 'Published Releases',
+				value: String( counts.releasesPublished || 0 ),
+				sub: ( counts.releasesDraft || 0 ) + ' drafts',
+			},
+			{
+				label: 'Published Artists',
+				value: String( counts.artistsPublished || 0 ),
+				sub: 'Active catalog roster',
+			},
+			{
+				label: 'Catalog Readiness',
+				value: String( completeness.score || 0 ) + '%',
+				sub:
+					totalPublished === 0
+						? 'Add your first release to start'
+						: 'Artwork, UPC & Artist checks',
+			},
+			{
+				label: 'Releases In Progress',
+				value: String( counts.releasesDraft || 0 ),
+				sub: 'Drafts & upcoming drops',
+			},
+		];
+	}
 	const ext = window.MdsExtensionRegistry;
 	const MODE_STORAGE_KEY = 'mds_release_studio_mode';
 
@@ -682,12 +755,10 @@
 										{
 											key: column.id,
 											scope: 'col',
-											'aria-sort':
-												query.orderby === column.id
-													? query.order === 'asc'
-														? 'ascending'
-														: 'descending'
-													: 'none',
+											'aria-sort': getAriaSort(
+												query.orderby === column.id,
+												query.order
+											),
 										},
 										el(
 											'button',
@@ -699,11 +770,10 @@
 													sortBy( column.id ),
 											},
 											column.label,
-											query.orderby === column.id
-												? query.order === 'asc'
-													? ' ↑'
-													: ' ↓'
-												: ''
+											getSortIndicator(
+												query.orderby === column.id,
+												query.order
+											)
 										)
 									)
 								)
@@ -1358,74 +1428,7 @@
 								},
 						  ]
 						: [],
-					kpis:
-						data && mode === 'artist'
-							? [
-									{
-										id: 'released',
-										label: 'Released Catalog',
-										value: String(
-											counts.releaseCatalog || 0
-										),
-										tone: 'success',
-									},
-									{
-										id: 'preparing',
-										label: 'In Preparation',
-										value: String(
-											counts.releasesPreparing || 0
-										),
-										tone:
-											Number(
-												counts.releasesPreparing || 0
-											) > 0
-												? 'warn'
-												: 'default',
-									},
-									{
-										id: 'upcoming',
-										label: 'Upcoming',
-										value: String(
-											counts.releasesUpcoming || 0
-										),
-										tone: 'default',
-									},
-							  ]
-							: data && mode === 'label'
-							? [
-									{
-										label: 'Published Releases',
-										value: String(
-											counts.releasesPublished || 0
-										),
-										sub:
-											( counts.releasesDraft || 0 ) +
-											' drafts',
-									},
-									{
-										label: 'Published Artists',
-										value: String(
-											counts.artistsPublished || 0
-										),
-										sub: 'Active catalog roster',
-									},
-									{
-										label: 'Catalog Readiness',
-										value: String( comp.score || 0 ) + '%',
-										sub:
-											totalPublished === 0
-												? 'Add your first release to start'
-												: 'Artwork, UPC & Artist checks',
-									},
-									{
-										label: 'Releases In Progress',
-										value: String(
-											counts.releasesDraft || 0
-										),
-										sub: 'Drafts & upcoming drops',
-									},
-							  ]
-							: [],
+					kpis: getKpis( data, mode, counts, comp, totalPublished ),
 					kpiClassName:
 						mode === 'artist'
 							? 'mds-ui-studio-catalog-summary'

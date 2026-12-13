@@ -163,7 +163,7 @@ test( 'Full 7-Plugin UI E2E Regression (Agency -> Pro -> Free)', async ( {
 			allFindings.push(
 				await auditUrl(
 					page,
-					'http://bgw-dev.local/wp-admin/admin.php?page=mds-backstage',
+					'http://bgw-dev.local/wp-admin/options-general.php?page=mds-system-manager',
 					tier,
 					'Backstage SPA (6 tabs)',
 					[

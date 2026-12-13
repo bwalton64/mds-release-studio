@@ -63,12 +63,19 @@ final class BlockDefaults {
 	 * @return array Defaults.
 	 */
 	public static function get( string $slug ): array {
-		if ( in_array( $slug, array( 'release-meta', 'release-links', 'release-player' ), true ) ) {
-			$policy = get_option( 'mds_sm_presentation_policy', array() );
-			return is_array( $policy['components'][ $slug ] ?? null ) ? $policy['components'][ $slug ] : array();
+		$legacy = get_option( 'mds_rs_block_defaults', array() );
+		$stored = get_option( 'mds_fs_block_defaults', array() );
+		$base   = is_array( $legacy[ $slug ] ?? null ) ? $legacy[ $slug ] : array();
+		if ( is_array( $stored[ $slug ] ?? null ) ) {
+			$base = array_replace_recursive( $base, $stored[ $slug ] );
 		}
-		$all = get_option( 'mds_rs_block_defaults', array() );
-		return is_array( $all ) && isset( $all[ $slug ] ) && is_array( $all[ $slug ] ) ? $all[ $slug ] : array();
+		if ( in_array( $slug, array( 'release-meta', 'release-links', 'release-player', 'artist-discography' ), true ) ) {
+			$policy = get_option( 'mds_sm_presentation_policy', array() );
+			return is_array( $policy['components'][ $slug ] ?? null )
+				? array_replace_recursive( $base, $policy['components'][ $slug ] )
+				: $base;
+		}
+		return $base;
 	}
 
 	/**
@@ -304,13 +311,6 @@ final class BlockDefaults {
 		$defaults = self::get( $slug );
 		if ( 'release-player' === $slug ) {
 			return array_merge( $defaults, array_filter( $attributes, static fn( $value ) => null !== $value && '' !== $value ) );
-		}
-		if ( 'release-meta' === $slug ) {
-			unset( $attributes['metaStyles'], $attributes['styles'] );
-		} elseif ( 'release-links' === $slug ) {
-			unset( $attributes['linkStyles'], $attributes['styles'], $attributes['items'], $attributes['itemOverrides'], $attributes['itemOrder'] );
-		} elseif ( 'artist-discography' === $slug ) {
-			unset( $attributes['tableStyles'] );
 		}
 		$style_key = array(
 			'release-meta'       => 'metaStyles',

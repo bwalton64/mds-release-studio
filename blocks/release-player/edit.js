@@ -11,7 +11,7 @@
 	const BLOCK_NAME = 'mds-rs/release-player';
 
 	registerBlockType( BLOCK_NAME, {
-		edit( { attributes, setAttributes } ) {
+		edit: function Edit( { attributes, setAttributes } ) {
 			return el(
 				'div',
 				useBlockProps(),

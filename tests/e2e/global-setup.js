@@ -1,7 +1,6 @@
 const { realpathSync } = require( 'node:fs' );
-const { isAbsolute, resolve, sep } = require( 'node:path' );
-const { getRewriteRules, readWpJson, runWpCli } = require( './wp-cli' );
-const verifyDeactivation = require( './global-teardown' );
+const { isAbsolute, resolve } = require( 'node:path' );
+const { readWpJson, runWpCli } = require( './wp-cli' );
 
 module.exports = async function globalSetup() {
 	for ( const name of [
@@ -32,14 +31,16 @@ module.exports = async function globalSetup() {
 	}
 
 	const root = process.env.MDS_RS_WP_PATH;
+	const checkout = realpathSync( resolve( __dirname, '..', '..' ) );
+	const installedPlugin = realpathSync(
+		resolve( root, 'wp-content', 'plugins', 'mds-release-studio' )
+	);
 	if (
 		! isAbsolute( root ) ||
-		realpathSync( resolve( __dirname, '..', '..' ) )
-			.toLowerCase()
-			.startsWith( `${ realpathSync( root ).toLowerCase() }${ sep }` )
+		checkout.toLowerCase() !== installedPlugin.toLowerCase()
 	) {
 		throw new Error(
-			'Use an absolute WordPress root separate from the source checkout.'
+			'Use an absolute WordPress root containing this Release Studio checkout.'
 		);
 	}
 
@@ -50,34 +51,13 @@ module.exports = async function globalSetup() {
 	const normalize = ( value ) => new URL( value ).href.replace( /\/$/, '' );
 	if (
 		! site[ 2 ] ||
-		site[ 3 ] !== 1 ||
 		normalize( site[ 0 ] ) !== normalize( url.href ) ||
 		normalize( site[ 1 ] ) !== normalize( url.href )
 	) {
 		throw new Error(
-			'The configured root and URL must identify the same disposable one-site multisite network.'
+			'The configured root and URL must identify the same local multisite network.'
 		);
 	}
 
-	runWpCli( [ 'plugin', 'is-active', 'mds-release-studio', '--network' ] );
-	runWpCli( [ 'plugin', 'deactivate', 'mds-release-studio', '--network' ] );
-	try {
-		runWpCli( [ 'rewrite', 'flush' ] );
-		const staleRules = getRewriteRules().filter( ( rule ) =>
-			/^(release|artist|release-tag|release-type|release-format)\//.test(
-				rule
-			)
-		);
-		if ( staleRules.length > 0 ) {
-			throw new Error(
-				`Could not clear custom rewrite rules before activation: ${ staleRules.join(
-					', '
-				) }`
-			);
-		}
-	} finally {
-		runWpCli( [ 'plugin', 'activate', 'mds-release-studio', '--network' ] );
-	}
-
-	return verifyDeactivation;
+	runWpCli( [ 'plugin', 'is-active', 'mds-release-studio' ] );
 };

@@ -1,5 +1,5 @@
 ( function ( wp ) {
-	const { createElement: el, Fragment, useState } = wp.element;
+	const { createElement: el, useState } = wp.element;
 	const { useSettings } = wp.blockEditor;
 	const {
 		BoxControl,
@@ -171,8 +171,8 @@
 			el(
 				'span',
 				{ className: 'mds-accordion-toolbar__status' },
-				// translators: %1$d: Number of open sections. %2$d: Total number of sections.
 				sprintf(
+					// translators: %1$d: Number of open sections. %2$d: Total number of sections.
 					__( '%1$d of %2$d sections open', 'mds-release-studio' ),
 					openCount,
 					totalCount
@@ -266,8 +266,8 @@
 							{ className: 'mds-repeater-card__toggle' },
 							el( ToggleControl, {
 								label: __( 'Show', 'mds-release-studio' ),
-								// translators: %s: Item name.
 								'aria-label': sprintf(
+									// translators: %s: Item name.
 									__( 'Show %s', 'mds-release-studio' ),
 									title
 								),
@@ -284,8 +284,8 @@
 								size: 'small',
 								disabled: ! canMoveUp,
 								onClick: onMoveUp,
-								// translators: %s: Item name.
 								'aria-label': sprintf(
+									// translators: %s: Item name.
 									__( 'Move %s up', 'mds-release-studio' ),
 									title
 								),
@@ -301,8 +301,8 @@
 								size: 'small',
 								disabled: ! canMoveDown,
 								onClick: onMoveDown,
-								// translators: %s: Item name.
 								'aria-label': sprintf(
+									// translators: %s: Item name.
 									__( 'Move %s down', 'mds-release-studio' ),
 									title
 								),
@@ -389,8 +389,8 @@
 					el(
 						'span',
 						{ className: 'mds-theme-preset-bar__title' },
-						// translators: 1: Active theme name. 2: Detection source (e.g. Elementor Kit or WordPress Global Styles). 3: Light or Dark.
 						sprintf(
+							// translators: 1: Active theme name. 2: Detection source (e.g. Elementor Kit or WordPress Global Styles). 3: Light or Dark.
 							__(
 								'Detected Theme Scheme: %1$s · %2$s (%3$s)',
 								'mds-release-studio'
@@ -458,7 +458,7 @@
 		);
 	}
 
-	window.mdsRsUseNativeReleaseStyles = function ( {
+	window.mdsRsUseNativeReleaseStyles = function useNativeReleaseStyles( {
 		attributes,
 		setAttributes,
 		styleKey,
@@ -613,13 +613,13 @@
 			);
 		}
 		function size( key, label, max, extra = [], help = undefined ) {
-			// translators: %s: Name of the spacing or width setting.
 			const presetLabel = sprintf(
+				// translators: %s: Name of the spacing or width setting.
 				__( '%s (Theme Preset)', 'mds-release-studio' ),
 				label
 			);
-			// translators: %s: Name of the spacing or width setting.
 			const customLabel = sprintf(
+				// translators: %s: Name of the spacing or width setting.
 				__( '%s (Custom px)', 'mds-release-studio' ),
 				label
 			);
@@ -649,11 +649,11 @@
 			return el(
 				'div',
 				{ className: 'mds-style-field mds-style-field--paired' },
-				// translators: %s: Name of the spacing setting.
 				!! spacePresets.length &&
 					select(
 						key,
 						sprintf(
+							// translators: %s: Name of the spacing setting.
 							__( '%s (Theme Preset)', 'mds-release-studio' ),
 							label
 						),
@@ -666,17 +666,20 @@
 						values,
 						__next40pxDefaultSize: true,
 						onChange: ( next ) => {
-							const overrides =
-								own[ key ] && typeof own[ key ] === 'object'
-									? { ...own[ key ] }
-									: own[ key ]
-									? Object.fromEntries(
-											sides.map( ( side ) => [
-												side,
-												own[ key ],
-											] )
-									  )
-									: {};
+							let overrides = {};
+							if (
+								own[ key ] &&
+								typeof own[ key ] === 'object'
+							) {
+								overrides = { ...own[ key ] };
+							} else if ( own[ key ] ) {
+								overrides = Object.fromEntries(
+									sides.map( ( side ) => [
+										side,
+										own[ key ],
+									] )
+								);
+							}
 							sides.forEach( ( side ) => {
 								if (
 									( next?.[ side ] || '' ) ===

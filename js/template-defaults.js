@@ -1129,12 +1129,12 @@
 			);
 		}
 
-		const panelIds =
-			activeTemplate === 'release'
-				? RELEASE_PANELS
-				: activeTemplate === 'artist'
-				? ARTIST_PANELS
-				: ARCHIVE_PANELS;
+		let panelIds = ARCHIVE_PANELS;
+		if ( activeTemplate === 'release' ) {
+			panelIds = RELEASE_PANELS;
+		} else if ( activeTemplate === 'artist' ) {
+			panelIds = ARTIST_PANELS;
+		}
 		const currentOpen = openPanels[ activeTemplate ];
 		const openCount = panelIds.filter( ( id ) => currentOpen[ id ] ).length;
 
@@ -1335,6 +1335,7 @@
 						'div',
 						{ className: 'mds-style-field' },
 						el( RangeControl, {
+							/* translators: The percent sign is a literal unit marker. */
 							label: __(
 								'Maximum Content Width (px)',
 								'mds-release-studio'
@@ -1752,6 +1753,7 @@
 						speak(
 							// translators: 1: Component name, 2: New 1-based position.
 							sprintf(
+								/* translators: %1$s: Dynamic value.; %2$d: Dynamic value. */
 								__(
 									'Moved %1$s to position %2$d.',
 									'mds-release-studio'
@@ -2449,9 +2451,14 @@
 								'Portrait Corner Radius (%)',
 								'mds-release-studio'
 							),
-							help: __(
-								'Use 50% for a circular portrait or 0% for sharp corners.',
-								'mds-release-studio'
+							help: sprintf(
+								/* translators: %1$d: Circular radius; %2$d: Square-corner radius. */
+								__(
+									'Use %1$d%% for a circular portrait or %2$d%% for sharp corners.',
+									'mds-release-studio'
+								),
+								50,
+								0
 							),
 							min: 0,
 							max: 50,
@@ -2807,6 +2814,7 @@
 						customColor,
 						fallbackHint: scheme.surface
 							? sprintf(
+									/* translators: %s: Dynamic value. */
 									__( 'Auto (%s)', 'mds-release-studio' ),
 									scheme.surface
 							  )
@@ -3553,6 +3561,7 @@
 			setCanvasMode( next );
 			speak(
 				sprintf(
+					/* translators: %s: Dynamic value. */
 					__(
 						'Preview canvas switched to %s.',
 						'mds-release-studio'
@@ -3599,47 +3608,81 @@
 			);
 		}
 
-		const canvasBtnLabel =
-			canvasMode === 'theme'
-				? __( 'Canvas: Active Theme', 'mds-release-studio' )
-				: canvasMode === 'dark'
-				? __( 'Canvas: Dark', 'mds-release-studio' )
-				: __( 'Canvas: Light', 'mds-release-studio' );
+		let canvasBtnLabel = __( 'Canvas: Light', 'mds-release-studio' );
+		if ( canvasMode === 'theme' ) {
+			canvasBtnLabel = __( 'Canvas: Active Theme', 'mds-release-studio' );
+		} else if ( canvasMode === 'dark' ) {
+			canvasBtnLabel = __( 'Canvas: Dark', 'mds-release-studio' );
+		}
 
-		const canvasHint =
-			canvasMode === 'theme'
-				? // translators: %s: Active theme name.
-				  sprintf(
-						__( 'Active Theme (%s)', 'mds-release-studio' ),
-						scheme.themeName ||
-							( scheme.isDark
-								? __( 'Dark', 'mds-release-studio' )
-								: __( 'Light', 'mds-release-studio' ) )
-				  )
-				: canvasMode === 'dark'
-				? __( 'Dark canvas', 'mds-release-studio' )
-				: __( 'Light canvas', 'mds-release-studio' );
+		let canvasHint;
+		if ( canvasMode === 'theme' ) {
+			const themeLabel =
+				scheme.themeName ||
+				( scheme.isDark
+					? __( 'Dark', 'mds-release-studio' )
+					: __( 'Light', 'mds-release-studio' ) );
+			canvasHint = sprintf(
+				/* translators: %s: Active theme name. */
+				__( 'Active Theme (%s)', 'mds-release-studio' ),
+				themeLabel
+			);
+		} else {
+			canvasHint =
+				canvasMode === 'dark'
+					? __( 'Dark canvas', 'mds-release-studio' )
+					: __( 'Light canvas', 'mds-release-studio' );
+		}
 
-		const activeControls =
-			activeTemplate === 'release'
-				? releaseControls
-				: activeTemplate === 'artist'
-				? artistControls
-				: archiveControls;
+		let activeControls = archiveControls;
+		let activePreviewLabel = __(
+			'Live Preview — Release Archive',
+			'mds-release-studio'
+		);
+		let activeResetLabel = __(
+			'Reset Archive Template',
+			'mds-release-studio'
+		);
+		if ( activeTemplate === 'release' ) {
+			activeControls = releaseControls;
+			activePreviewLabel = __(
+				'Live Preview — Release Page',
+				'mds-release-studio'
+			);
+			activeResetLabel = __(
+				'Reset Release Template',
+				'mds-release-studio'
+			);
+		} else if ( activeTemplate === 'artist' ) {
+			activeControls = artistControls;
+			activePreviewLabel = __(
+				'Live Preview — Artist Page',
+				'mds-release-studio'
+			);
+			activeResetLabel = __(
+				'Reset Artist Template',
+				'mds-release-studio'
+			);
+		}
 
-		const activePreviewLabel =
-			activeTemplate === 'release'
-				? __( 'Live Preview — Release Page', 'mds-release-studio' )
-				: activeTemplate === 'artist'
-				? __( 'Live Preview — Artist Page', 'mds-release-studio' )
-				: __( 'Live Preview — Release Archive', 'mds-release-studio' );
-
-		const activeResetLabel =
-			activeTemplate === 'release'
-				? __( 'Reset Release Template', 'mds-release-studio' )
-				: activeTemplate === 'artist'
-				? __( 'Reset Artist Template', 'mds-release-studio' )
-				: __( 'Reset Archive Template', 'mds-release-studio' );
+		let activePreview = el( ArchiveLivePreview, {
+			s: ar,
+			canvasMode,
+			scheme,
+		} );
+		if ( activeTemplate === 'release' ) {
+			activePreview = el( ReleaseLivePreview, {
+				s: r,
+				canvasMode,
+				scheme,
+			} );
+		} else if ( activeTemplate === 'artist' ) {
+			activePreview = el( ArtistLivePreview, {
+				s: a,
+				canvasMode,
+				scheme,
+			} );
+		}
 
 		return el(
 			'div',
@@ -3764,23 +3807,7 @@
 									canvasHint
 								)
 							),
-							activeTemplate === 'release'
-								? el( ReleaseLivePreview, {
-										s: r,
-										canvasMode,
-										scheme,
-								  } )
-								: activeTemplate === 'artist'
-								? el( ArtistLivePreview, {
-										s: a,
-										canvasMode,
-										scheme,
-								  } )
-								: el( ArchiveLivePreview, {
-										s: ar,
-										canvasMode,
-										scheme,
-								  } ),
+							activePreview,
 							el(
 								'p',
 								{ className: 'mds-bd-preview-caption' },

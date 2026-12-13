@@ -5,6 +5,10 @@ function runHelper( args ) {
 	return runSuiteHelper( args );
 }
 
+function log( ...parts ) {
+	process.stdout.write( `${ parts.join( ' ' ) }\n` );
+}
+
 async function verifyUnifiedStudio(
 	page,
 	postTitle,
@@ -91,7 +95,7 @@ async function verifyUnifiedStudio(
 		const hasOverview = mainText.trim().length > 0;
 		const hasObjectObject = mainText.includes( '[object Object]' );
 
-		console.log(
+		log(
 			`[TOOLKIT] ${ postTitle }: dockedNav=${ dockedNavCount }, nestedSidebar=${ nestedSidebarCount }, navGroups=${ navGroupCount }, navBtns=${ navBtnCount }, navIcons=${ navIconCount }, overview=${ hasOverview }, httpErrs=${ httpErrors.length }, consoleErrs=${ consoleErrors.length }`
 		);
 

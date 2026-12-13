@@ -33,6 +33,16 @@ final class Discography {
 			)
 		);
 		$styles    = self::table_style_variables( $attributes['tableStyles'] ?? array() );
+		if ( function_exists( 'wp_style_engine_get_styles' ) && is_array( $attributes['style'] ?? null ) ) {
+			$wrapper = wp_style_engine_get_styles( $attributes['style'] );
+			$styles .= is_array( $wrapper ) && is_string( $wrapper['css'] ?? null )
+				? (string) $wrapper['css']
+				: '';
+		}
+		$background = $attributes['style']['color']['background'] ?? '';
+		if ( is_string( $background ) && preg_match( '/\A#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})\z/iD', $background ) ) {
+			$styles .= 'background-color:' . $background . ';';
+		}
 		return $html ? '<div ' . get_block_wrapper_attributes( $styles ? array( 'style' => $styles ) : array() ) . '>' . $html . '</div>' : '';
 	}
 

@@ -1,0 +1,176 @@
+.mds-docs-tray__intro {
+	margin-top: 0;
+	color: #1d2327;
+}
+
+.mds-docs-tray__list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 10px;
+}
+
+.mds-docs-tray__item {
+	margin: 0;
+	padding: 10px 12px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+}
+
+.mds-docs-tray__item .button-link {
+	font-weight: 600;
+	font-size: 13px;
+	text-align: left;
+	min-height: 24px;
+	color: #135e96;
+}
+
+.mds-docs-tray__excerpt {
+	margin: 4px 0 0;
+	font-size: 12px;
+	color: #50575e;
+	line-height: 1.45;
+}
+
+.mds-docs-tray__label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 6px;
+	color: #1d2327;
+}
+
+.mds-docs-tray__row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.mds-docs-tray__input {
+	flex: 1;
+	min-width: 240px;
+}
+
+.mds-docs-tray__submit {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 30px;
+}
+
+.mds-docs-tray__scope {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 8px;
+	font-size: 12px;
+	color: #50575e;
+}
+
+.mds-docs-tray__answer {
+	margin-top: 12px;
+	padding: 12px 14px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-left: 4px solid #6b46c1;
+	border-radius: 4px;
+}
+
+.mds-docs-tray__pill {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	background: #6b46c1;
+	color: #fff;
+}
+
+.mds-docs-tray__citations {
+	list-style: disc;
+	margin: 8px 0 0 18px;
+	padding: 0;
+}
+
+.mds-docs-tray__error {
+	color: #b32d2e;
+	font-weight: 600;
+}
+
+.mds-docs-help-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 100100;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+}
+
+.mds-docs-help-modal[hidden] {
+	display: none;
+}
+
+.mds-docs-help-modal__backdrop {
+	position: fixed;
+	inset: 0;
+	background: rgba(29, 35, 39, 0.72);
+}
+
+.mds-docs-help-modal__dialog {
+	position: relative;
+	z-index: 1;
+	width: min(920px, 94vw);
+	max-height: 86vh;
+	display: flex;
+	flex-direction: column;
+	background: #fff;
+	color: #1d2327;
+	border-radius: 8px;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+	overflow: hidden;
+}
+
+.mds-docs-help-modal__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 14px 20px;
+	background: #1d2327;
+	color: #fff;
+}
+
+.mds-docs-help-modal__title {
+	margin: 0;
+	font-size: 16px;
+	color: #fff;
+}
+
+.mds-docs-help-modal__actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.mds-docs-help-modal__actions .button {
+	min-height: 28px;
+}
+
+.mds-docs-help-modal__body {
+	padding: 20px 24px;
+	overflow-y: auto;
+	line-height: 1.65;
+}
+
+.mds-docs-help-modal__body:focus-visible,
+.mds-docs-tray button:focus-visible,
+.mds-docs-tray input:focus-visible,
+.mds-docs-help-modal button:focus-visible,
+.mds-docs-help-modal a:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}

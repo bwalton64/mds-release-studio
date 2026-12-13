@@ -1,3 +1,4 @@
+/* eslint-disable no-nested-ternary */
 /**
  * MDS Shared Diagnostics Panel Primitive (`sdk/ui/mds-diagnostics.js`).
  *
@@ -5,7 +6,7 @@
  * Renders live connection probes, 4-column Gateway/PHP/JS feature parity matrix,
  * force-sync button, redacted JSON export/download, and optional Gateway support relay.
  *
- * @param     wp
+ * @param {Object} wp
  * @package
  * @copyright 2026 Musty Dungeon Studios (Walton International Business Group LLC)
  * @license   GPL-3.0-or-later
@@ -99,10 +100,10 @@
 		};
 
 		const copyJson = () => {
-			if ( ! data || ! navigator.clipboard ) {
+			if ( ! data || ! window.navigator.clipboard ) {
 				return;
 			}
-			navigator.clipboard
+			window.navigator.clipboard
 				.writeText( JSON.stringify( data, null, 2 ) )
 				.then( () =>
 					setNotice(

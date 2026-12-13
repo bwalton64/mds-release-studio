@@ -1,4 +1,4 @@
-jQuery( function ( $ ) {
+window.jQuery( function ( $ ) {
 	const $links = $( '#mds-settings-tabs a' );
 	function activate( hash, updateHistory ) {
 		const aliases = {
@@ -21,10 +21,10 @@ jQuery( function ( $ ) {
 		$link.addClass( 'nav-tab-active' ).attr( 'aria-current', 'page' );
 		$( '.mds-settings-wrap .mds-tab-pane' ).removeClass( 'active' );
 		$( document.getElementById( target.slice( 1 ) ) ).addClass( 'active' );
-		if ( updateHistory && history.pushState ) {
-			history.pushState( null, '', target );
+		if ( updateHistory && window.history.pushState ) {
+			window.history.pushState( null, '', target );
 		} else if ( updateHistory ) {
-			location.hash = target;
+			window.location.hash = target;
 		}
 	}
 	$links.on( 'click', function ( event ) {
@@ -32,7 +32,7 @@ jQuery( function ( $ ) {
 		activate( $( this ).attr( 'href' ), true );
 	} );
 	$( window ).on( 'popstate hashchange', function () {
-		activate( location.hash, false );
+		activate( window.location.hash, false );
 	} );
-	activate( location.hash || $links.first().attr( 'href' ), false );
+	activate( window.location.hash || $links.first().attr( 'href' ), false );
 } );

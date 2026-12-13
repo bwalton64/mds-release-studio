@@ -3,7 +3,7 @@
  *
  * Generic registry, trigger, modal, navigation, decks, and persistence behavior
  * are owned by window.MdsAdminUi.RecordToolkit.
- * @param wp
+ * @param {Object} wp WordPress global APIs.
  */
 ( function ( wp ) {
 	'use strict';
@@ -151,13 +151,17 @@
 		) {
 			unsubscribe = registry.subscribe( () => {
 				if ( toolkitConfig() ) {
-					unsubscribe && unsubscribe();
+					if ( unsubscribe ) {
+						unsubscribe();
+					}
 					mount();
 				}
 			} );
 		}
 	};
-	'loading' === document.readyState
-		? document.addEventListener( 'DOMContentLoaded', boot )
-		: boot();
+	if ( 'loading' === document.readyState ) {
+		document.addEventListener( 'DOMContentLoaded', boot );
+	} else {
+		boot();
+	}
 } )( window.wp );

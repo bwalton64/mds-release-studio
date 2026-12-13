@@ -30,10 +30,10 @@
 					url: window.location.href,
 				};
 				try {
-					if ( navigator.share ) {
-						await navigator.share( data );
-					} else if ( navigator.clipboard ) {
-						await navigator.clipboard.writeText( data.url );
+					if ( window.navigator.share ) {
+						await window.navigator.share( data );
+					} else if ( window.navigator.clipboard ) {
+						await window.navigator.clipboard.writeText( data.url );
 						button.textContent = button.dataset.copied;
 						window.setTimeout( () => {
 							button.textContent = button.dataset.label;

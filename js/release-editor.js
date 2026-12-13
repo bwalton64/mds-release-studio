@@ -15,7 +15,6 @@
 		FormTokenField,
 		Modal,
 		Notice,
-		PanelBody,
 		SelectControl,
 		Slot,
 		SlotFillProvider,
@@ -255,6 +254,32 @@
 			data.routingMode || 'inherit'
 		);
 		const [ routingUrl, setRoutingUrl ] = useState( data.routingUrl || '' );
+		const previewFieldsRef = useRef( {
+			artistId,
+			audioPreviewUrl,
+			buyNowLinks,
+			buyNowMode,
+			distributor,
+			recordLabel,
+			releaseType,
+			routingMode,
+			routingUrl,
+			streamingLinks,
+			upcEan,
+		} );
+		previewFieldsRef.current = {
+			artistId,
+			audioPreviewUrl,
+			buyNowLinks,
+			buyNowMode,
+			distributor,
+			recordLabel,
+			releaseType,
+			routingMode,
+			routingUrl,
+			streamingLinks,
+			upcEan,
+		};
 		const initCopy = data.copyrightMeta || {};
 		const [ copyrightMeta, setCopyrightMeta ] = useState( {
 			p_line: initCopy.p_line || initCopy.suggested_p_line || '',
@@ -514,15 +539,15 @@
 								return;
 							}
 							const cleanUrl = String( incoming.url ).trim();
-							const cleanProvider = String(
-								incoming.provider || ''
-							).trim();
 							if (
 								! cleanUrl ||
 								existingUrls.has( cleanUrl.toLowerCase() )
 							) {
 								return;
 							}
+							const cleanProvider = String(
+								incoming.provider || ''
+							).trim();
 							existingUrls.add( cleanUrl.toLowerCase() );
 							next.push( {
 								provider: cleanProvider,
@@ -784,19 +809,30 @@
 						title,
 						content,
 						thumbnail_id: thumbnailId,
-						upc_ean: upcEan,
-						release_type: parseInt( releaseType, 10 ) || 0,
-						artist_id: artistId,
-						record_label: recordLabel,
-						distributor,
-						audio_preview_url: audioPreviewUrl,
-						buy_now_mode: buyNowMode,
-						release_routing_mode: routingMode,
-						release_routing_url: routingUrl,
-						streaming_links: streamingLinks.filter(
-							( r ) => r.provider && r.url
-						),
-						buy_now_links: buyNowLinks.filter( ( r ) => r.url ),
+						upc_ean: previewFieldsRef.current.upcEan,
+						release_type:
+							parseInt(
+								previewFieldsRef.current.releaseType,
+								10
+							) || 0,
+						artist_id: previewFieldsRef.current.artistId,
+						record_label: previewFieldsRef.current.recordLabel,
+						distributor: previewFieldsRef.current.distributor,
+						audio_preview_url:
+							previewFieldsRef.current.audioPreviewUrl,
+						buy_now_mode: previewFieldsRef.current.buyNowMode,
+						release_routing_mode:
+							previewFieldsRef.current.routingMode,
+						release_routing_url:
+							previewFieldsRef.current.routingUrl,
+						streaming_links:
+							previewFieldsRef.current.streamingLinks.filter(
+								( r ) => r.provider && r.url
+							),
+						buy_now_links:
+							previewFieldsRef.current.buyNowLinks.filter(
+								( r ) => r.url
+							),
 					} ),
 				} )
 				.then( ( r ) => {
@@ -918,6 +954,7 @@
 			upcBadgeClass += ' is-valid';
 		} else if ( upcDigits.length > 0 ) {
 			upcBadge = sprintf(
+				/* translators: %d: Dynamic value. */
 				__( '%d digits', 'mds-release-studio' ),
 				upcDigits.length
 			);
@@ -941,6 +978,7 @@
 			if ( routingMode === 'custom_url' ) {
 				return routingUrl
 					? sprintf(
+							/* translators: %s: Dynamic value. */
 							__( 'Custom URL (%s)', 'mds-release-studio' ),
 							routingUrl
 					  )
@@ -952,6 +990,7 @@
 			if ( routingMode === 'buy_now' ) {
 				return primaryBuyNowUrl
 					? sprintf(
+							/* translators: %s: Dynamic value. */
 							__(
 								'Primary Buy Now URL (%s)',
 								'mds-release-studio'
@@ -966,6 +1005,7 @@
 			if ( routingMode === 'artist_website' ) {
 				return data.artistHomepage
 					? sprintf(
+							/* translators: %s: Dynamic value. */
 							__( 'Artist Website (%s)', 'mds-release-studio' ),
 							data.artistHomepage
 					  )
@@ -1717,6 +1757,7 @@
 																);
 																speak(
 																	sprintf(
+																		/* translators: %s: Dynamic value. */
 																		__(
 																			'Selected artist: %s',
 																			'mds-release-studio'
@@ -2622,6 +2663,7 @@
 																href: `${ data.artistEditUrl }#mds_artist_release_routing`,
 															},
 															sprintf(
+																/* translators: %s: Dynamic value. */
 																__(
 																	'Manage all routing for %s →',
 																	'mds-release-studio'
@@ -2708,7 +2750,7 @@
 										className: 'mds-preview-vp-btn',
 										'aria-pressed': viewport === vp.id,
 										'aria-label': sprintf(
-											'%s (%s)',
+											'%1$s (%2$s)',
 											vp.label,
 											vp.size
 										),
@@ -2716,6 +2758,7 @@
 											setViewport( vp.id );
 											speak(
 												sprintf(
+													/* translators: %s: Dynamic value. */
 													__(
 														'Preview viewport switched to %s.',
 														'mds-release-studio'

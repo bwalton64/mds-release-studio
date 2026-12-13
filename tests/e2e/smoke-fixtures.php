@@ -51,7 +51,7 @@ if ( 'seed' !== ( $args[0] ?? '' ) ) {
 
 $state = array( 'options' => array() );
 $missing = new stdClass();
-foreach ( array( 'mds_rs_providers', 'mds_rs_audio_players', 'mds_rs_audio_player_settings', 'mds_rs_bandcamp_template', 'mds_rs_global_redirect', 'mds_rs_fa_support', 'mds_rs_block_defaults', 'mds_rs_artist_image_cleanup_complete', 'mds_rs_normalized_upc_migration_complete', 'mds_rs_network_sync_job' ) as $name ) {
+foreach ( array( 'mds_rs_providers', 'mds_design_studio_providers', 'mds_sm_presentation_policy', 'mds_rs_audio_players', 'mds_rs_audio_player_settings', 'mds_rs_bandcamp_template', 'mds_rs_global_redirect', 'mds_rs_fa_support', 'mds_rs_block_defaults', 'mds_rs_artist_image_cleanup_complete', 'mds_rs_normalized_upc_migration_complete', 'mds_rs_network_sync_job' ) as $name ) {
 	$value = get_option( $name, $missing );
 	$state['options'][ $name ] = array( 'exists' => $missing !== $value, 'value' => $missing !== $value ? $value : null );
 }
@@ -85,6 +85,8 @@ try {
 	update_option( 'mds_rs_global_redirect', '0' );
 	update_option( 'mds_rs_fa_support', 'cdn' );
 	update_option( 'mds_rs_block_defaults', array() );
+	delete_option( 'mds_design_studio_providers' );
+	delete_option( 'mds_sm_presentation_policy' );
 	update_option( 'mds_rs_artist_image_cleanup_complete', '1' );
 
 	echo 'MDS_RS_TEST_JSON:' . wp_json_encode( array(

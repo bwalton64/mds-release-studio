@@ -112,6 +112,21 @@ final class Runtime {
 				if ( ! empty( $resolved['audio']['available'] ) && empty( $context['audio']['available'] ) ) {
 					unset( $context['audio'] );
 				}
+				foreach ( array( 'streaming_links', 'buy_links' ) as $link_key ) {
+					if ( ! is_array( $resolved[ $link_key ] ?? null ) || ! is_array( $context[ $link_key ] ?? null ) ) {
+						continue;
+					}
+					foreach ( $context[ $link_key ] as $index => $link ) {
+						if ( ! is_array( $link ) || ! is_array( $resolved[ $link_key ][ $index ] ?? null ) ) {
+							continue;
+						}
+						foreach ( array( 'icon', 'color' ) as $presentation_key ) {
+							if ( empty( $link[ $presentation_key ] ) && ! empty( $resolved[ $link_key ][ $index ][ $presentation_key ] ) ) {
+								$context[ $link_key ][ $index ][ $presentation_key ] = $resolved[ $link_key ][ $index ][ $presentation_key ];
+							}
+						}
+					}
+				}
 				$resolved = array_replace_recursive( $resolved, $context );
 			}
 		}

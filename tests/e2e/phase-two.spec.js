@@ -54,8 +54,8 @@ test( 'public releases REST response is paginated without changing its array sha
 	expect( releases ).toHaveLength( 1 );
 	expect( releases[ 0 ] ).toEqual(
 		expect.objectContaining( {
-			id: expect.any( Number ),
-			title: expect.any( String ),
+			id: fixture.state.release,
+			title: fixture.title,
 			upc: expect.any( String ),
 		} )
 	);
@@ -128,65 +128,43 @@ test( 'UPC validation detects both legacy and normalized duplicate keys', async 
 	} );
 } );
 
-test( 'manual network sync resumes bounded batches using the returned job ID', async ( {
+test( 'Backstage manual sync processes a bounded network batch', async ( {
 	page,
 	fixture,
 } ) => {
 	test.setTimeout( 120_000 );
-	const state = readWpJson( [ 'eval-file', phaseTwoScript, 'sync-seed' ] );
-	let jobId = '';
-
-	try {
-		runWpCli( [ 'super-admin', 'add', fixture.username ] );
-		await allowLocalRequests( page );
-		await login( page, fixture );
-		const batchJobIds = [];
-		page.on( 'request', ( request ) => {
-			if ( request.url().includes( '/mds/v1/sync-network' ) ) {
-				batchJobIds.push(
-					new URLSearchParams( request.postData() || '' ).get(
-						'job_id'
-					)
-				);
-			}
-		} );
-
-		await page.goto(
-			'/wp-admin/edit.php?post_type=release&page=mds-release-settings'
-		);
-		await page
-			.getByRole( 'link', { name: 'General Settings', exact: true } )
-			.click();
-		await page
-			.getByRole( 'button', { name: 'Run Manual Sync', exact: true } )
-			.click();
-		await expect( page.locator( '#mds-manual-sync-status' ) ).toContainText(
-			'Sync completed',
-			{ timeout: 90_000 }
-		);
-		expect( batchJobIds.length ).toBeGreaterThan( 1 );
-		expect( batchJobIds[ 0 ] ).toBe( '' );
-		expect( batchJobIds[ 1 ] ).toBeTruthy();
-
-		const currentJob = readWpJson( [
-			'eval',
-			"echo 'MDS_RS_TEST_JSON:' . wp_json_encode(get_option('mds_rs_network_sync_job'));",
-		] );
-		jobId = currentJob.job_id;
-		expect( currentJob.status ).toBe( 'complete' );
-		expect( currentJob.artists_synced ).toBeGreaterThanOrEqual( 12 );
-		expect( currentJob.releases_synced ).toBeGreaterThanOrEqual( 12 );
-	} finally {
-		const currentJob = readWpJson( [
-			'eval',
-			"echo 'MDS_RS_TEST_JSON:' . wp_json_encode(get_option('mds_rs_network_sync_job'));",
-		] );
-		jobId = jobId || ( currentJob && currentJob.job_id ) || '';
-		runWpCli( [ 'eval-file', phaseTwoScript, 'sync-cleanup' ], {
-			MDS_RS_SYNC_TEST_STATE: JSON.stringify( state ),
-			MDS_RS_SYNC_TEST_JOB_ID: jobId,
-		} );
-	}
+	runWpCli( [ 'super-admin', 'add', fixture.username ] );
+	await allowLocalRequests( page );
+	await login( page, fixture );
+	await page.goto( '/wp-admin/options-general.php?page=mds-system-manager' );
+	await page
+		.locator( '.mds-ui-tabs .mds-ui-tab' )
+		.filter( { hasText: 'Network Manager' } )
+		.first()
+		.click();
+	const [ response ] = await Promise.all( [
+		page.waitForResponse(
+			( res ) =>
+				res.request().method() === 'POST' &&
+				res.url().includes( '/mds-system-manager/v1/multisite/sync' )
+		),
+		page
+			.getByRole( 'button', { name: 'Sync All Spokes Now', exact: true } )
+			.click(),
+	] );
+	expect( response.status() ).toBe( 200 );
+	const result = await response.json();
+	expect( result ).toMatchObject( {
+		ok: true,
+		dry_run: false,
+		page: 1,
+	} );
+	expect( result.processed ).toBeLessThanOrEqual( result.batch_size );
+	await expect(
+		page
+			.locator( '.components-notice__content' )
+			.filter( { hasText: 'Spoke synchronization batch completed.' } )
+	).toBeVisible();
 } );
 
 test( 'CSV export preserves the row format across page boundaries', async ( {
@@ -199,11 +177,14 @@ test( 'CSV export preserves the row format across page boundaries', async ( {
 		await allowLocalRequests( page );
 		await login( page, fixture );
 		await page.goto(
-			'/wp-admin/edit.php?post_type=release&page=mds-release-csv'
+			'/wp-admin/admin.php?page=mds-release-settings&subtab=system-manager-transfer'
 		);
 		const downloadPromise = page.waitForEvent( 'download' );
 		await page
-			.getByRole( 'button', { name: 'Export to CSV', exact: true } )
+			.getByRole( 'button', {
+				name: 'Export Catalog (CSV)',
+				exact: true,
+			} )
 			.click();
 		const download = await downloadPromise;
 		const stream = await download.createReadStream();
@@ -215,7 +196,9 @@ test( 'CSV export preserves the row format across page boundaries', async ( {
 		expect(
 			csv
 				.replace( /^\uFEFF/, '' )
-				.startsWith( 'UPC/EAN,"Release Title",Artist,"Release Date"' )
+				.startsWith(
+					'id,title,status,upc_ean,release_date,record_label,catalog_number,description'
+				)
 		).toBe( true );
 		expect( csv ).toContain( `Phase Two Export ${ state.marker } 100` );
 		expect( csv.split( /\r?\n/ ).length ).toBeGreaterThan( 101 );

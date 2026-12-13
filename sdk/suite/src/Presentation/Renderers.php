@@ -88,17 +88,69 @@ final class Renderers {
 		}
 		$attributes = Runtime::policy( 'release-links', $attributes );
 		$links      = array_merge( (array) $context['streaming_links'], (array) $context['buy_links'] );
-		$output     = '';
+		$links      = array_values(
+			array_map(
+				static fn( $link ) => is_array( $link )
+					? apply_filters( 'mds_suite_sdk_presentation_link', $link, 'release-links', $attributes )
+					: $link,
+				$links
+			)
+		);
+		$ordered    = array();
+		$remaining  = array_values( $links );
+		foreach ( (array) ( $attributes['items'] ?? array() ) as $item ) {
+			if ( ! is_array( $item ) || ! isset( $item['name'] ) ) {
+				continue;
+			}
+			$name = (string) $item['name'];
+			foreach ( $remaining as $index => $link ) {
+				if ( ! is_array( $link ) ) {
+					continue;
+				}
+				$link_name = (string) ( $link['key'] ?? $link['name'] ?? '' );
+				$link_name = strcasecmp( $link_name, $name ) === 0 ? $link_name : (string) ( $link['name'] ?? '' );
+				if ( 0 !== strcasecmp( $link_name, $name ) ) {
+					continue;
+				}
+				if ( false !== ( $item['enabled'] ?? true ) ) {
+					$ordered[] = array_merge( $link, array_filter( $item, static fn( $key ): bool => in_array( $key, array( 'icon', 'title' ), true ), ARRAY_FILTER_USE_KEY ) );
+				}
+				unset( $remaining[ $index ] );
+				break;
+			}
+		}
+		$links  = array_merge( $ordered, array_values( $remaining ) );
+		$output = '';
 		foreach ( $links as $link ) {
+			if ( ! is_array( $link ) ) {
+				continue;
+			}
 			$url  = esc_url( (string) ( $link['url'] ?? '' ) );
 			$name = sanitize_text_field( (string) ( $link['name'] ?? '' ) );
 			if ( '' === $url || '' === $name ) {
 				continue;
 			}
+			$key = sanitize_key( (string) ( $link['key'] ?? $name ) );
+			if ( '__buy_now' === $key && empty( $attributes['showBuyNow'] ) ) {
+				continue;
+			}
+			$label   = sanitize_text_field( (string) ( $link['title'] ?? $name ) );
 			$target  = ! empty( $attributes['newTab'] ) ? ' target="_blank" rel="noopener noreferrer"' : '';
-			$output .= '<a class="mds-release-links__link" href="' . $url . '"' . $target . ' aria-label="' . esc_attr( $name ) . '"><span class="mds-release-links__label">' . esc_html( $name ) . '</span></a>';
+			$icon    = trim( (string) ( $link['icon'] ?? '' ) );
+			$icon    = preg_match( '/^(?:dashicons dashicons-[a-z0-9-]+|(?:fa[srbl]|fa-(?:solid|regular|brands|light)) fa-[a-z0-9-]+)$/D', $icon )
+				? $icon
+				: '';
+			$color   = sanitize_hex_color( (string) ( $link['color'] ?? '' ) );
+			$style   = $color ? ' style="--mds-links-provider-background:' . esc_attr( $color ) . '"' : '';
+			$output .= '<a class="mds-release-links__link" href="' . $url . '"' . $target . ' aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '"' . $style . '>' .
+				( '' !== $icon ? '<i class="' . esc_attr( $icon ) . '" aria-hidden="true"></i>' : '' ) .
+				'<span class="mds-release-links__label">' . esc_html( $label ) . '</span></a>';
 		}
-		$style = apply_filters( 'mds_suite_sdk_presentation_style', '', 'release-links', $attributes );
+		$style      = apply_filters( 'mds_suite_sdk_presentation_style', '', 'release-links', $attributes );
+		$background = $attributes['linkStyles']['background'] ?? '';
+		if ( is_string( $background ) && preg_match( '/\A#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})\z/iD', $background ) ) {
+			$style = 'background-color:' . $background . ';' . ( is_string( $style ) ? $style : '' );
+		}
 		$style = is_string( $style ) && '' !== $style ? ' style="' . esc_attr( $style ) . '"' : '';
 		return '' === $output
 			? ''

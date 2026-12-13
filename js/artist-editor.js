@@ -207,6 +207,11 @@
 		const [ homepageRouting, setHomepageRouting ] = useState(
 			Boolean( data.homepageRouting )
 		);
+		const previewFieldsRef = useRef( {
+			homepageRouting,
+			homepageUrl,
+		} );
+		previewFieldsRef.current = { homepageRouting, homepageUrl };
 
 		// Release Routing state
 		const [ artistPolicy, setArtistPolicy ] = useState(
@@ -497,8 +502,10 @@
 						content,
 						thumbnail_id: thumbnailId,
 						artist_contact: contactHtml,
-						artist_homepage_url: homepageUrl,
-						artist_homepage_routing: homepageRouting,
+						artist_homepage_url:
+							previewFieldsRef.current.homepageUrl,
+						artist_homepage_routing:
+							previewFieldsRef.current.homepageRouting,
 					} ),
 				} )
 				.then( ( r ) => {
@@ -702,6 +709,7 @@
 				.map( ( m ) => ( {
 					value: m.value,
 					label: sprintf(
+						/* translators: %s: Dynamic value. */
 						__( 'Set selected to: %s', 'mds-release-studio' ),
 						m.label
 					),
@@ -1341,6 +1349,7 @@
 																								),
 																							'aria-label':
 																								sprintf(
+																									/* translators: %s: Dynamic value. */
 																									__(
 																										'Select %s',
 																										'mds-release-studio'
@@ -1437,6 +1446,7 @@
 																						{
 																							...fieldLabelProps(
 																								sprintf(
+																									/* translators: %s: Dynamic value. */
 																									__(
 																										'Routing mode for %s',
 																										'mds-release-studio'
@@ -1477,6 +1487,7 @@
 																								{
 																									...fieldLabelProps(
 																										sprintf(
+																											/* translators: %s: Dynamic value. */
 																											__(
 																												'Custom redirect URL for %s',
 																												'mds-release-studio'
@@ -1662,7 +1673,7 @@
 										className: 'mds-preview-vp-btn',
 										'aria-pressed': viewport === vp.id,
 										'aria-label': sprintf(
-											'%s (%s)',
+											'%1$s (%2$s)',
 											vp.label,
 											vp.size
 										),
@@ -1670,6 +1681,7 @@
 											setViewport( vp.id );
 											speak(
 												sprintf(
+													/* translators: %s: Dynamic value. */
 													__(
 														'Preview viewport switched to %s.',
 														'mds-release-studio'
