@@ -2814,12 +2814,6 @@
 						className: 'mds-ui-settings-section-toggle',
 						'aria-expanded': collapsed ? 'false' : 'true',
 						'aria-controls': bodyId,
-						'aria-label':
-							( collapsed
-								? __( 'Expand', 'mds-admin-ui' )
-								: __( 'Collapse', 'mds-admin-ui' ) ) +
-							' ' +
-							title,
 						onClick: onToggle,
 					},
 					el(
