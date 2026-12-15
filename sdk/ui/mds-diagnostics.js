@@ -33,12 +33,8 @@
 		return el(
 			'span',
 			{
+				className: 'mds-ui-badge',
 				style: {
-					display: 'inline-block',
-					padding: '2px 8px',
-					borderRadius: '10px',
-					fontSize: '11px',
-					fontWeight: 700,
 					background: meta.bg,
 					color: '#fff',
 					letterSpacing: '0.03em',

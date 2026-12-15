@@ -1,4 +1,4 @@
-# MDS Release Studio â€” User Manual
+# MDS Release Studio — User Manual
 
 **Version:** `3.2.3`
 **Requirements:** WordPress `7.0+` Â· PHP `8.0+`

@@ -95,11 +95,22 @@ final class BlockDefaults {
 			'artist-discography' => array( 'tableStyles', 'style', 'view', 'perPage' ),
 		);
 		foreach ( $all as $slug => $settings ) {
-			if ( ! isset( $keys[ $slug ] ) || ! is_array( $settings ) ) {
+			$extension_slug = ! isset( $keys[ $slug ] ) && function_exists( 'apply_filters' )
+				&& true === apply_filters( 'mds_rs_block_defaults_validate_slug', false, $slug, $settings, $all );
+			if ( ( ! isset( $keys[ $slug ] ) && ! $extension_slug ) || ! is_array( $settings ) ) {
 				return self::invalid();
+			}
+			if ( $extension_slug ) {
+				continue;
 			}
 			foreach ( $settings as $key => $value ) {
 				if ( ! in_array( $key, $keys[ $slug ], true ) ) {
+					$valid = function_exists( 'apply_filters' )
+						? apply_filters( 'mds_rs_block_defaults_validate_item', false, $slug, $key, $value, $settings, $all )
+						: false;
+					if ( true === $valid ) {
+						continue;
+					}
 					return self::invalid();
 				}
 				if ( 'release-player' === $slug ) {
@@ -289,10 +300,15 @@ final class BlockDefaults {
 	 * @return array Block with effective attributes.
 	 */
 	public static function apply_to_block( array $block ): array {
-		$names = array(
+		$names    = array(
+			'mds-rs/release-meta'       => 'release-meta',
+			'mds-rs/release-links'      => 'release-links',
+			'mds-rs/release-player'     => 'release-player',
 			'mds-rs/artist-discography' => 'artist-discography',
 		);
-		$name  = $block['blockName'] ?? '';
+		$filtered = function_exists( 'apply_filters' ) ? apply_filters( 'mds_rs_block_defaults_block_names', $names ) : $names;
+		$names    = is_array( $filtered ) ? $filtered : $names;
+		$name     = $block['blockName'] ?? '';
 		if ( ! isset( $names[ $name ] ) ) {
 			return $block;
 		}
@@ -309,6 +325,12 @@ final class BlockDefaults {
 	 */
 	public static function resolve( string $slug, array $attributes ): array {
 		$defaults = self::get( $slug );
+		$resolved = function_exists( 'apply_filters' )
+			? apply_filters( 'mds_rs_block_defaults_resolve', null, $slug, $attributes, $defaults )
+			: null;
+		if ( is_array( $resolved ) ) {
+			return $resolved;
+		}
 		if ( 'release-player' === $slug ) {
 			return array_merge( $defaults, array_filter( $attributes, static fn( $value ) => null !== $value && '' !== $value ) );
 		}
@@ -321,7 +343,19 @@ final class BlockDefaults {
 			return $attributes;
 		}
 
-		if ( 'artist-discography' === $slug ) {
+		$visual_defaults = function_exists( 'apply_filters' )
+			&& true === apply_filters( 'mds_rs_block_defaults_apply_visual_defaults', false, $slug, $attributes, $defaults );
+		if ( ! $visual_defaults ) {
+			$legacy_visual = array(
+				'release-meta'       => array( 'metaStyles', 'styles' ),
+				'release-links'      => array( 'linkStyles', 'styles', 'itemOverrides', 'itemOrder' ),
+				'artist-discography' => array( 'tableStyles' ),
+			)[ $slug ] ?? array();
+			foreach ( $legacy_visual as $attribute ) {
+				unset( $attributes[ $attribute ] );
+			}
+		}
+		if ( 'artist-discography' === $slug && ! $visual_defaults ) {
 			foreach ( array( 'view', 'perPage' ) as $behavior_key ) {
 				if ( ! array_key_exists( $behavior_key, $attributes ) && array_key_exists( $behavior_key, $defaults ) ) {
 					$attributes[ $behavior_key ] = $defaults[ $behavior_key ];
@@ -336,6 +370,60 @@ final class BlockDefaults {
 			}
 			if ( ! array_key_exists( 'buyNowMode', $attributes ) && isset( $defaults['buyNowMode'] ) && in_array( $defaults['buyNowMode'], array( 'picker', 'direct' ), true ) ) {
 				$attributes['buyNowMode'] = $defaults['buyNowMode'];
+			}
+			if ( ! $visual_defaults ) {
+				return $attributes;
+			}
+		}
+
+		if ( $visual_defaults ) {
+			$site_styles = is_array( $defaults[ $style_key ] ?? null ) ? $defaults[ $style_key ] : array();
+			$own_styles  = is_array( $attributes[ $style_key ] ?? null ) ? $attributes[ $style_key ] : array();
+			if ( is_array( $attributes['styles']['desktop'] ?? null ) ) {
+				foreach ( $attributes['styles']['desktop'] as $key => $_value ) {
+					if ( ! array_key_exists( $key, $own_styles ) ) {
+						unset( $site_styles[ $key ] );
+					}
+				}
+			}
+			foreach ( $own_styles as $key => $value ) {
+				if ( is_array( $value ) && isset( $site_styles[ $key ] ) && is_string( $site_styles[ $key ] ) ) {
+					$site_styles[ $key ] = array_fill_keys( array( 'top', 'right', 'bottom', 'left' ), $site_styles[ $key ] );
+				}
+			}
+			$styles = array_replace_recursive( $site_styles, $own_styles );
+			if ( $styles ) {
+				$attributes[ $style_key ] = $styles;
+			}
+		}
+
+		if ( 'artist-discography' === $slug && $visual_defaults ) {
+			$site_wrapper = is_array( $defaults['style'] ?? null ) ? $defaults['style'] : array();
+			$own_wrapper  = is_array( $attributes['style'] ?? null ) ? $attributes['style'] : array();
+			foreach ( array(
+				'textColor'       => 'text',
+				'backgroundColor' => 'background',
+			) as $attribute => $setting ) {
+				if ( ! empty( $attributes[ $attribute ] ) ) {
+					unset( $site_wrapper['color'][ $setting ] );
+				}
+			}
+			foreach ( array(
+				'fontSize'   => 'fontSize',
+				'fontFamily' => 'fontFamily',
+			) as $attribute => $setting ) {
+				if ( ! empty( $attributes[ $attribute ] ) ) {
+					unset( $site_wrapper['typography'][ $setting ] );
+				}
+			}
+			foreach ( array( 'margin', 'padding' ) as $spacing ) {
+				if ( is_array( $own_wrapper['spacing'][ $spacing ] ?? null ) && is_string( $site_wrapper['spacing'][ $spacing ] ?? null ) ) {
+					$site_wrapper['spacing'][ $spacing ] = array_fill_keys( array( 'top', 'right', 'bottom', 'left' ), $site_wrapper['spacing'][ $spacing ] );
+				}
+			}
+			$wrapper = array_replace_recursive( $site_wrapper, $own_wrapper );
+			if ( $wrapper ) {
+				$attributes['style'] = $wrapper;
 			}
 			return $attributes;
 		}

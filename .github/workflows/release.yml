@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -31,24 +33,29 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ steps.meta.outputs.tag }}
 
       - name: Setup PHP 8.2 & Composer
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.2'
           tools: composer:v2
 
       - name: Install production Composer dependencies
         if: hashFiles('composer.json') != ''
-        run: composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --prefer-dist
+        run: |
+          composer validate --no-check-publish
+          composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --prefer-dist
+          composer audit --locked
 
       - name: Build JS/CSS assets (when webpack entry point exists)
         run: |
           if [ -f package.json ] && { [ -f src/index.js ] || [ -f src/index.ts ] || [ -f src/index.tsx ] || [ -f webpack.config.js ]; }; then
-            if [ -f package-lock.json ]; then npm ci; else npm install; fi
+            test -f package-lock.json || { echo "package-lock.json is required for release builds" >&2; exit 1; }
+            npm ci
+            npm audit --omit=dev --audit-level=high
             npm run build
           else
             echo "No JS build entry point detected; shipping source JS/CSS directly."
@@ -69,6 +76,7 @@ jobs:
           rsync "${RSYNC_ARGS[@]}" ./ "$STAGE_DIR/"
           (cd /tmp && zip -rq "${GITHUB_WORKSPACE}/dist/${PLUGIN_SLUG}-${VERSION}.zip" "${PLUGIN_SLUG}")
           (cd dist && sha256sum "${PLUGIN_SLUG}-${VERSION}.zip" > "${PLUGIN_SLUG}-${VERSION}.zip.sha256")
+          MDS_SBOM_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)" python3 .github/scripts/generate-release-sbom.py "$VERSION" "dist/${PLUGIN_SLUG}-${VERSION}.spdx.json"
           ls -lh dist/
 
       - name: Extract release notes from changelog.md
@@ -88,8 +96,13 @@ jobs:
             echo "has_notes=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Attest release artifact provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/${{ env.PLUGIN_SLUG }}-${{ steps.meta.outputs.version }}.zip
+
       - name: Create GitHub Release & upload ZIP asset
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "${{ env.PLUGIN_NAME }} ${{ steps.meta.outputs.tag }}"
@@ -98,3 +111,4 @@ jobs:
           files: |
             dist/${{ env.PLUGIN_SLUG }}-${{ steps.meta.outputs.version }}.zip
             dist/${{ env.PLUGIN_SLUG }}-${{ steps.meta.outputs.version }}.zip.sha256
+            dist/${{ env.PLUGIN_SLUG }}-${{ steps.meta.outputs.version }}.spdx.json

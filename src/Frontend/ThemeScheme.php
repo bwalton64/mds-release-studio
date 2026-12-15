@@ -112,8 +112,12 @@ final class ThemeScheme {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check for MDS admin routes.
 		$page = isset( $_GET['page'] ) ? sanitize_key( (string) wp_unslash( $_GET['page'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only post type check for MDS admin routes.
-		$post_type = isset( $_GET['post_type'] ) ? sanitize_key( (string) wp_unslash( $_GET['post_type'] ) ) : '';
-		if ( ! str_starts_with( $page, 'mds-' ) && ! in_array( $post_type, array( 'release', 'artist' ), true ) ) {
+		$post_type   = isset( $_GET['post_type'] ) ? sanitize_key( (string) wp_unslash( $_GET['post_type'] ) ) : '';
+		$sync_screen = str_starts_with( $page, 'mds-' ) || in_array( $post_type, array( 'release', 'artist' ), true );
+		$sync_screen = function_exists( 'apply_filters' )
+			? (bool) apply_filters( 'mds_rs_theme_scheme_sync_screen', $sync_screen, $page, $post_type )
+			: $sync_screen;
+		if ( ! $sync_screen ) {
 			return;
 		}
 		self::maybe_sync_scheme_baseline();
@@ -377,9 +381,15 @@ final class ThemeScheme {
 			return;
 		}
 
-		// 1. Clear color overrides in Default Templates (`mds_rs_template_defaults`).
-		$tpl = get_option( TemplateDefaults::OPTION_NAME, null );
-		if ( is_array( $tpl ) ) {
+		$option_names = function_exists( 'apply_filters' )
+			? apply_filters( 'mds_rs_theme_scheme_template_options', array( TemplateDefaults::OPTION_NAME ) )
+			: array( TemplateDefaults::OPTION_NAME );
+		$option_names = is_array( $option_names ) ? array_unique( array_filter( $option_names, 'is_string' ) ) : array( TemplateDefaults::OPTION_NAME );
+		foreach ( $option_names as $option_name ) {
+			$tpl = get_option( $option_name, null );
+			if ( ! is_array( $tpl ) ) {
+				continue;
+			}
 			$clear_keys = array(
 				'release' => array( 'container_bg', 'container_border', 'image_border_color', 'content_color' ),
 				'artist'  => array( 'container_bg', 'container_border', 'image_border_color', 'body_color', 'contact_background', 'contact_color', 'contact_border_color' ),
@@ -395,7 +405,31 @@ final class ThemeScheme {
 					}
 				}
 			}
-			update_option( TemplateDefaults::OPTION_NAME, $tpl );
+			update_option( $option_name, $tpl );
+		}
+		$block_options = function_exists( 'apply_filters' )
+			? apply_filters( 'mds_rs_theme_scheme_block_options', array( 'mds_rs_block_defaults' ) )
+			: array( 'mds_rs_block_defaults' );
+		$block_options = is_array( $block_options ) ? array_unique( array_filter( $block_options, 'is_string' ) ) : array( 'mds_rs_block_defaults' );
+		foreach ( $block_options as $option_name ) {
+			$defaults = get_option( $option_name, null );
+			if ( ! is_array( $defaults ) ) {
+				continue;
+			}
+			foreach ( self::presets() as $preset ) {
+				foreach ( is_array( $preset['blocks'] ?? null ) ? $preset['blocks'] : array() as $slug => $fields ) {
+					if ( ! is_array( $defaults[ $slug ] ?? null ) || ! is_array( $fields ) ) {
+						continue;
+					}
+					foreach ( array_keys( $fields ) as $field ) {
+						unset( $defaults[ $slug ][ $field ] );
+					}
+				}
+			}
+			update_option( $option_name, $defaults );
+		}
+		if ( function_exists( 'do_action' ) ) {
+			do_action( 'mds_rs_theme_scheme_color_overrides_reset' );
 		}
 	}
 
@@ -428,7 +462,7 @@ final class ThemeScheme {
 	 * @return array<int, array<string, mixed>>
 	 */
 	public static function presets(): array {
-		return array(
+		$presets  = array(
 			array(
 				'id'          => 'auto',
 				'label'       => __( 'Reset Color Overrides to Baseline', 'mds-release-studio' ),
@@ -443,6 +477,8 @@ final class ThemeScheme {
 				),
 			),
 		);
+		$filtered = function_exists( 'apply_filters' ) ? apply_filters( 'mds_rs_theme_scheme_block_presets', $presets ) : $presets;
+		return is_array( $filtered ) ? $filtered : $presets;
 	}
 
 	/**

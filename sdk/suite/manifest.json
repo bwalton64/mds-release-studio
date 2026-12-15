@@ -1,0 +1,211 @@
+{
+    "schema_version":  1,
+    "sdk_version":  "1.9.0",
+    "files":  [
+                  {
+                      "path":  "assets/help-tray.css",
+                      "sha256":  "6c68689a4d054eb6ca397cc9dc94b73a32fef5e3e6ede84f3c40d5131157d622",
+                      "bytes":  2872
+                  },
+                  {
+                      "path":  "assets/help-tray.js",
+                      "sha256":  "112ef9cab9df8918ab53a06995aeaf864be9f0dd9407ee2e81d03379271f80bf",
+                      "bytes":  11610
+                  },
+                  {
+                      "path":  "assets/presentation/release-components.css",
+                      "sha256":  "502810f4106af058199cd8bffcc0c1416ea40fad94e90e8d7d24c54d39e8a914",
+                      "bytes":  807
+                  },
+                  {
+                      "path":  "assets/presentation/release-player.js",
+                      "sha256":  "cda4b22ee187a52ed7abdf6d2e4835a7f3e82524de133d67f57f7f3343d6f7a6",
+                      "bytes":  1180
+                  },
+                  {
+                      "path":  "src/Ai/AiClient.php",
+                      "sha256":  "4eb7a7d7f67cfa13db1d7b737cfa7a6dbb6dc4e158a563cc91d0dccff89af85a",
+                      "bytes":  20803
+                  },
+                  {
+                      "path":  "src/Catalog/EntityResolver.php",
+                      "sha256":  "75f905918ef3d67deeac6a21aaca1341ece01b677edc0261d23e3eb4d7103ebc",
+                      "bytes":  3790
+                  },
+                  {
+                      "path":  "src/Catalog/ReleaseState.php",
+                      "sha256":  "b1a295b14616750edbf6c903c3f587d9893a7172acc4a1e78f0647bc974c332d",
+                      "bytes":  1645
+                  },
+                  {
+                      "path":  "src/Catalog/UpcNormalizer.php",
+                      "sha256":  "33e9aad9f174628f39a496a2092cc8e4af5255ff1081d32aa38c95d31575be9d",
+                      "bytes":  664
+                  },
+                  {
+                      "path":  "src/Compatibility/HostRequirements.php",
+                      "sha256":  "a6138ada6569169dcae0436ca100c87fc40c5e1fb38ee8b9aa493c08a7fb352e",
+                      "bytes":  5580
+                  },
+                  {
+                      "path":  "src/Compatibility/WordPressVersion.php",
+                      "sha256":  "3850e137b818b43db642616b44740d753006165749cda8e8257a91977e943b37",
+                      "bytes":  4291
+                  },
+                  {
+                      "path":  "src/Design/ComponentRegistry.php",
+                      "sha256":  "f6514672bef8f10c1aa2051f32365f5eadd2e8b87ea6152d892f18c9bd8494f0",
+                      "bytes":  7415
+                  },
+                  {
+                      "path":  "src/Design/FixtureLibrary.php",
+                      "sha256":  "0177493fda42788b6be6bf2c29775d02284b429f925bb814345d1382f2f6b3af",
+                      "bytes":  3242
+                  },
+                  {
+                      "path":  "src/Diagnostics/AdminBarTray.php",
+                      "sha256":  "da2cdd0fedc176f89aead4d97dfd3052d49510da1464304d425d82a2a2763b7b",
+                      "bytes":  27981
+                  },
+                  {
+                      "path":  "src/Diagnostics/DebugFlags.php",
+                      "sha256":  "ce2e267ac03d20c9cb6a04c477fb3e8dcaedc4b3ad06aee41a5c902ea50a521c",
+                      "bytes":  17991
+                  },
+                  {
+                      "path":  "src/Diagnostics/DiagnosticsEngine.php",
+                      "sha256":  "1dffda52d7a9776b591bddd812d0a847e2ebf8d0f14fa5ffc92c9d8d47cb4581",
+                      "bytes":  14190
+                  },
+                  {
+                      "path":  "src/Diagnostics/MdsLogger.php",
+                      "sha256":  "1d825b467cae9570b80bee023ee4497dbf5113888fb426974f7d92add5bcbf08",
+                      "bytes":  7453
+                  },
+                  {
+                      "path":  "src/Diagnostics/QueryMonitorBridge.php",
+                      "sha256":  "2cd5c182ec61af48dc325f114565250a58c8ff04f70c10515876e78986e7a477",
+                      "bytes":  11962
+                  },
+                  {
+                      "path":  "src/Diagnostics/RequestTrace.php",
+                      "sha256":  "d547d2b6c36712ba8e970023d97f778605d63591cf384b60471d26a30ad4aa2a",
+                      "bytes":  5713
+                  },
+                  {
+                      "path":  "src/Help/HelpTrayClient.php",
+                      "sha256":  "fbea4203f89729c24717b2cb6cbc623cc668da45d5a0121e0f88ff2d5ecb9286",
+                      "bytes":  9086
+                  },
+                  {
+                      "path":  "src/Http/JsonTransport.php",
+                      "sha256":  "4f51515b8711288416913b9cce03f862280ef8099761443775e2771fe6d34f05",
+                      "bytes":  7092
+                  },
+                  {
+                      "path":  "src/Http/RateLimiter.php",
+                      "sha256":  "e4fc956b07dd90afeb2f524ea5fe93f51b26cb4377881880dbdda61db2b5d083",
+                      "bytes":  6497
+                  },
+                  {
+                      "path":  "src/Integrations/CredentialResolverInterface.php",
+                      "sha256":  "67214c7774806c2d10f01e91f020504177da7cbc69f6cc5bbc6f8cb1c1c7997f",
+                      "bytes":  541
+                  },
+                  {
+                      "path":  "src/Integrations/IntegrationCatalog.php",
+                      "sha256":  "598f6c02cbfbb843b9dac9268f4651561ebe5836739018585f85efb7b70d8b1c",
+                      "bytes":  24438
+                  },
+                  {
+                      "path":  "src/Integrations/IntegrationRuntime.php",
+                      "sha256":  "1c7a9a044acfbdf60af1403d1af4d50d1b2b81676375ce412240039fdb0ac0a3",
+                      "bytes":  1329
+                  },
+                  {
+                      "path":  "src/Licensing/EntitlementResolver.php",
+                      "sha256":  "4b59e46db52f3cabdc2dffc35bb0d32f2ed9c57e9519bee57969fdbfc042016a",
+                      "bytes":  27621
+                  },
+                  {
+                      "path":  "src/Licensing/TierRank.php",
+                      "sha256":  "d2ff40089e70e45d1424e223727ee771e231d26184ef58aaa73ee59ad2ac7284",
+                      "bytes":  2735
+                  },
+                  {
+                      "path":  "src/Media/ImageCropper.php",
+                      "sha256":  "aa79dba53b34bb08b853477a05f20d1bde98efa54946e401cd5e7f3efab76982",
+                      "bytes":  3250
+                  },
+                  {
+                      "path":  "src/Multisite/SiteIterator.php",
+                      "sha256":  "41fce641066ce0d58ae0e5aa8625142b0a91ddbca3228d363bf2c92ee0059657",
+                      "bytes":  1348
+                  },
+                  {
+                      "path":  "src/Portal/Contribution.php",
+                      "sha256":  "ab404cfb60275b1f9dfdb5a79d89bce1940be9ec7abf03e976cb2d9b8dde40fd",
+                      "bytes":  4123
+                  },
+                  {
+                      "path":  "src/Portal/PlacementPolicy.php",
+                      "sha256":  "409b676bba664a88cce09ccf1d4e3d380ea6f83847eaac6e784c17ced8b2abdc",
+                      "bytes":  1262
+                  },
+                  {
+                      "path":  "src/Presentation/ReleaseContext.php",
+                      "sha256":  "d2265ec37e8cafb068a8b5e1b32825047fac4a18e16243c795e8a35f5e462b3b",
+                      "bytes":  8348
+                  },
+                  {
+                      "path":  "src/Presentation/Renderers.php",
+                      "sha256":  "abd2704fb9026637094a182202783cdac96f664127227ad8bcc8affb405db71e",
+                      "bytes":  9126
+                  },
+                  {
+                      "path":  "src/Presentation/Runtime.php",
+                      "sha256":  "6fd18ff15976d1893886a1b71d1042cc33e19efdf5eda4381bd96a3509403897",
+                      "bytes":  7257
+                  },
+                  {
+                      "path":  "src/Presentation/WooCommerceAdapter.php",
+                      "sha256":  "cbbad1e73d83eec55720fc439d498462a98549672caa1ebd1e4fca5eee7d1750",
+                      "bytes":  6698
+                  },
+                  {
+                      "path":  "src/Queue/ActionQueueManager.php",
+                      "sha256":  "66ae61231c3c4bf12e9b70747375b54e64498e96009f90092ef774490e35f002",
+                      "bytes":  7253
+                  },
+                  {
+                      "path":  "src/Rest/Permissions.php",
+                      "sha256":  "726f7576e72cc55faf8d72790554266ee9425412444351ad9a37f579de22a841",
+                      "bytes":  1168
+                  },
+                  {
+                      "path":  "src/Security/HmacV2.php",
+                      "sha256":  "ee42dab5b88a8aede1b9eaa18a4bbcf5218885bf5a88a7d31b2985ac6a860154",
+                      "bytes":  5871
+                  },
+                  {
+                      "path":  "src/Security/SecretBridge.php",
+                      "sha256":  "38db39a4648f26b32f679de66183f94a3954e33472e622170d01f2a7c4039119",
+                      "bytes":  8840
+                  },
+                  {
+                      "path":  "src/Storage/TransientCache.php",
+                      "sha256":  "ca109b2e994cba631aa1a2131fb3b19efb7a3f942de4395f027a191b068a921d",
+                      "bytes":  2096
+                  },
+                  {
+                      "path":  "SuiteSdkLoader.php",
+                      "sha256":  "0a5fe3c4837ce466e39005fa0e829182d7f0607080876ce917bfab7ad878fd0c",
+                      "bytes":  4374
+                  },
+                  {
+                      "path":  "version.php",
+                      "sha256":  "efa608c7a01ad57e782c8e215d185014d75241585a97906035e112138ff444dc",
+                      "bytes":  262
+                  }
+              ]
+}

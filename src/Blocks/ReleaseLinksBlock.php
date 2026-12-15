@@ -80,16 +80,25 @@ final class ReleaseLinksBlock {
 	 * @return array Paginated results.
 	 */
 	public static function choices( WP_REST_Request $request ): array {
-		$result = \MDS\ReleaseStudio\Core\ReleaseSearch::search_paginated(
+		$result   = \MDS\ReleaseStudio\Core\ReleaseSearch::search_paginated(
 			array(
 				'search' => (string) $request['search'],
 				'page'   => (int) $request['page'],
 			)
 		);
-		return array(
+		$response = array(
 			'items' => $result['items'],
 			'pages' => $result['pages'],
 		);
+
+		/**
+		 * Filters the Release picker choices response after the pristine baseline is built.
+		 *
+		 * @param array           $response Current choices response.
+		 * @param WP_REST_Request $request  Editor lookup request.
+		 */
+		$filtered = apply_filters( 'mds_rs_release_links_choices_response', $response, $request );
+		return is_array( $filtered ) ? $filtered : $response;
 	}
 
 	/**
@@ -111,10 +120,19 @@ final class ReleaseLinksBlock {
 		$explicit   = self::explicit( $attributes );
 		$has_choice = $attributes['releaseId'] || '' !== $attributes['upcOverride'];
 		$resolved   = $explicit ?? self::context( $context );
-		return array(
+		$response   = array(
 			'missing' => $has_choice && ! $explicit,
 			'item'    => $resolved ? self::labels( array( $resolved ) )[0] : null,
 		);
+
+		/**
+		 * Filters the Release picker source response after the pristine baseline is built.
+		 *
+		 * @param array           $response Current source response.
+		 * @param WP_REST_Request $request  Editor context request.
+		 */
+		$filtered = apply_filters( 'mds_rs_release_links_source_response', $response, $request );
+		return is_array( $filtered ) ? $filtered : $response;
 	}
 
 	/**

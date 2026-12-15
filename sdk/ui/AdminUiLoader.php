@@ -29,7 +29,7 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminUiLoader', false ) ) {
 	 */
 	final class AdminUiLoader {
 
-		public const VERSION             = '2.26.0';
+		public const VERSION             = '2.30.0';
 		public const STYLE_HANDLE        = 'mds-admin-ui-css';
 		public const SCRIPT_HANDLE       = 'mds-admin-ui-js';
 		public const ENTITLEMENTS_HANDLE = 'mds-entitlements-js';

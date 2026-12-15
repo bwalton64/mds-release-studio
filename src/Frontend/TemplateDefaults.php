@@ -38,7 +38,7 @@ final class TemplateDefaults {
 	 * @return array{release: array<string, mixed>, artist: array<string, mixed>}
 	 */
 	public static function defaults(): array {
-		return array(
+		$defaults = array(
 			'release' => array(
 				'layout'                 => 'split',
 				'split_ratio'            => '40_60',
@@ -133,6 +133,8 @@ final class TemplateDefaults {
 				'show_links'         => true,
 			),
 		);
+		$filtered = function_exists( 'apply_filters' ) ? apply_filters( 'mds_rs_template_defaults_defaults', $defaults ) : $defaults;
+		return is_array( $filtered ) ? $filtered : $defaults;
 	}
 
 	/**
@@ -143,7 +145,10 @@ final class TemplateDefaults {
 	 */
 	public static function get_all(): array {
 		$defaults = self::defaults();
-		$stored   = get_option( self::OPTION_NAME, null );
+		$stored   = function_exists( 'apply_filters' )
+			? apply_filters( 'mds_rs_template_defaults_stored', get_option( self::OPTION_NAME, null ), self::OPTION_NAME )
+			: get_option( self::OPTION_NAME, null );
+		$stored   = is_array( $stored ) ? $stored : null;
 
 		if ( is_array( $stored ) ) {
 			$release                    = array_merge( $defaults['release'], is_array( $stored['release'] ?? null ) ? $stored['release'] : array() );
@@ -156,23 +161,25 @@ final class TemplateDefaults {
 			}
 			$archive            = array_merge( $defaults['archive'], $stored_archive );
 			$archive['enabled'] = true;
-			return array(
+			$result             = array(
 				'release' => $release,
 				'artist'  => $artist,
 				'archive' => $archive,
 			);
+		} else {
+			// Automatic read-fallback from legacy Customizer theme_mod keys.
+			$legacy                     = self::read_legacy_theme_mods();
+			$release                    = array_merge( $defaults['release'], $legacy['release'] );
+			$release['component_order'] = self::normalize_release_component_order( $release['component_order'] ?? null );
+			$release['enabled']         = true;
+			$result                     = array(
+				'release' => $release,
+				'artist'  => array_merge( $defaults['artist'], $legacy['artist'] ),
+				'archive' => $defaults['archive'],
+			);
 		}
-
-		// Automatic read-fallback from legacy Customizer theme_mod keys.
-		$legacy                     = self::read_legacy_theme_mods();
-		$release                    = array_merge( $defaults['release'], $legacy['release'] );
-		$release['component_order'] = self::normalize_release_component_order( $release['component_order'] ?? null );
-		$release['enabled']         = true;
-		return array(
-			'release' => $release,
-			'artist'  => array_merge( $defaults['artist'], $legacy['artist'] ),
-			'archive' => $defaults['archive'],
-		);
+		$filtered = function_exists( 'apply_filters' ) ? apply_filters( 'mds_rs_template_defaults_resolved', $result, $stored ) : $result;
+		return is_array( $filtered ) ? $filtered : $result;
 	}
 
 	/**
@@ -198,6 +205,8 @@ final class TemplateDefaults {
 	 */
 	public static function normalize_release_component_order( mixed $value ): array {
 		$canonical = array( 'meta', 'links', 'body', 'player' );
+		$filtered  = function_exists( 'apply_filters' ) ? apply_filters( 'mds_rs_template_release_component_order', $canonical ) : $canonical;
+		$canonical = is_array( $filtered ) ? array_values( array_filter( $filtered, 'is_string' ) ) : $canonical;
 
 		if ( is_string( $value ) ) {
 			$legacy_map = array(

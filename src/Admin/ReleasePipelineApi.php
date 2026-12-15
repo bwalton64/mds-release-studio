@@ -17,6 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Serves the Label-mode Release pipeline and per-user saved views.
  */
 final class ReleasePipelineApi {
+	private const MAX_SCAN_RECORDS = 10000;
 
 	/**
 	 * User-meta key for private Label pipeline views.
@@ -109,7 +110,7 @@ final class ReleasePipelineApi {
 			array(
 				'post_type'              => 'release',
 				'post_status'            => self::release_statuses(),
-				'posts_per_page'         => -1,
+				'posts_per_page'         => self::MAX_SCAN_RECORDS,
 				'orderby'                => 'modified',
 				'order'                  => 'DESC',
 				'no_found_rows'          => true,
@@ -148,13 +149,13 @@ final class ReleasePipelineApi {
 
 		return self::private_response(
 			array(
-				'items'      => array_values( $page_items ),
-				'total'      => $total,
-				'totalPages' => $total_pages,
-				'page'       => $page,
-				'perPage'    => $args['per_page'],
-				'args'       => $args,
-				'facets'     => array(
+				'items'         => array_values( $page_items ),
+				'total'         => $total,
+				'totalPages'    => $total_pages,
+				'page'          => $page,
+				'perPage'       => $args['per_page'],
+				'args'          => $args,
+				'facets'        => array(
 					'statuses' => self::status_options(),
 					'stages'   => array(
 						array(
@@ -172,6 +173,7 @@ final class ReleasePipelineApi {
 					),
 					'artists'  => array_values( $artist_index ),
 				),
+				'scanTruncated' => count( $posts ) >= self::MAX_SCAN_RECORDS,
 			)
 		);
 	}
@@ -442,7 +444,7 @@ final class ReleasePipelineApi {
 			array(
 				'post_type'              => 'artist',
 				'post_status'            => self::release_statuses(),
-				'posts_per_page'         => -1,
+				'posts_per_page'         => 5000, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- Bounded Artist index scan; no unbounded query.
 				'orderby'                => 'title',
 				'order'                  => 'ASC',
 				'fields'                 => 'all',

@@ -6045,10 +6045,8 @@
 	}
 
 	/**
-	 * Unified Backplane Settings Shell (`Settings -> System Manager`).
-	 * Merges core backplane tabs with extension tabs registered via
-	 * `window.MdsExtensionRegistry.registerBackplaneTab( { id, label, order, render } )`
-	 * (e.g. `mds-docs`), syncing the active tab with `?tab=<id>`.
+	 * Page-shell extension adapter. Hosts remain product-neutral; a registry
+	 * namespace supplies optional companion tabs.
 	 * @param {Object} root0
 	 * @param {*}      root0.title
 	 * @param {*}      root0.subtitle
@@ -6062,9 +6060,10 @@
 	 * @param {*}      root0.renderCoreTab
 	 * @param {*}      root0.headerActions
 	 * @param {*}      root0.children
+	 * @param          root0.extensionCore
 	 */
-	function BackplanePageShell( {
-		title = 'System Manager',
+	function ExtensionPageShell( {
+		title = '',
 		subtitle = '',
 		version = '',
 		env = '',
@@ -6076,6 +6075,7 @@
 		renderCoreTab = null,
 		headerActions = null,
 		children = null,
+		extensionCore = '',
 	} ) {
 		const [ extVersion, setExtVersion ] = useState( 0 );
 		useEffect( () => {
@@ -6093,13 +6093,15 @@
 		const extTabs = useMemo( () => {
 			if (
 				! window.MdsExtensionRegistry ||
-				typeof window.MdsExtensionRegistry.getBackplaneTabs !==
+				typeof window.MdsExtensionRegistry.getSettingsTabs !==
 					'function'
 			) {
 				return [];
 			}
-			return window.MdsExtensionRegistry.getBackplaneTabs();
-		}, [ extVersion ] );
+			return extensionCore
+				? window.MdsExtensionRegistry.getSettingsTabs( extensionCore )
+				: [];
+		}, [ extVersion, extensionCore ] );
 
 		const mergedTabs = useMemo( () => {
 			const seen = new Set();
@@ -6205,6 +6207,23 @@
 				headerActions,
 			},
 			content
+		);
+	}
+
+	/**
+	 * Compatibility alias for the original System Manager page contract.
+	 * @param props
+	 */
+	function BackplanePageShell( props ) {
+		return el(
+			ExtensionPageShell,
+			Object.assign(
+				{
+					title: 'System Manager',
+					extensionCore: 'system-manager',
+				},
+				props || {}
+			)
 		);
 	}
 
@@ -7880,6 +7899,282 @@
 				} )
 			)
 		);
+	}
+
+	/**
+	 * Accessible slide-out panel for record details and operational management.
+	 * @param root0
+	 * @param root0.isOpen
+	 * @param root0.onClose
+	 * @param root0.title
+	 * @param root0.subtitle
+	 * @param root0.icon
+	 * @param root0.headerActions
+	 * @param root0.footer
+	 * @param root0.side
+	 * @param root0.width
+	 * @param root0.loading
+	 * @param root0.loadingContent
+	 * @param root0.closeLabel
+	 * @param root0.ariaLabel
+	 * @param root0.className
+	 * @param root0.bodyClassName
+	 * @param root0.children
+	 */
+	function DrawerShell( {
+		isOpen,
+		onClose,
+		title,
+		subtitle,
+		icon,
+		headerActions,
+		footer,
+		side = 'right',
+		width = '860px',
+		loading = false,
+		loadingContent = null,
+		closeLabel = __( 'Close panel', 'mds-admin-ui' ),
+		ariaLabel = '',
+		className = '',
+		bodyClassName = '',
+		children,
+	} ) {
+		const panelRef = useRef( null );
+		const closeRef = useRef( null );
+		const previousFocusRef = useRef( null );
+		const previousOverflowRef = useRef( '' );
+		const onCloseRef = useRef( onClose );
+		onCloseRef.current = onClose;
+
+		useEffect( () => {
+			if ( ! isOpen ) {
+				return undefined;
+			}
+
+			previousFocusRef.current =
+				document.activeElement &&
+				document.activeElement !== document.body
+					? document.activeElement
+					: null;
+			previousOverflowRef.current = document.body.style.overflow;
+			document.body.style.overflow = 'hidden';
+
+			const focusTimer = window.setTimeout( () => {
+				if (
+					closeRef.current &&
+					typeof closeRef.current.focus === 'function'
+				) {
+					closeRef.current.focus();
+				}
+			}, 0 );
+
+			const onKeyDown = ( event ) => {
+				if ( event.key === 'Escape' ) {
+					event.preventDefault();
+					if ( onCloseRef.current ) {
+						onCloseRef.current();
+					}
+					return;
+				}
+				if ( event.key !== 'Tab' || ! panelRef.current ) {
+					return;
+				}
+				const focusable = Array.from(
+					panelRef.current.querySelectorAll(
+						'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+					)
+				).filter( ( node ) => node.offsetParent !== null );
+				if ( ! focusable.length ) {
+					return;
+				}
+				const first = focusable[ 0 ];
+				const last = focusable[ focusable.length - 1 ];
+				if ( event.shiftKey && document.activeElement === first ) {
+					event.preventDefault();
+					last.focus();
+				} else if (
+					! event.shiftKey &&
+					document.activeElement === last
+				) {
+					event.preventDefault();
+					first.focus();
+				}
+			};
+
+			document.addEventListener( 'keydown', onKeyDown );
+			return () => {
+				window.clearTimeout( focusTimer );
+				document.removeEventListener( 'keydown', onKeyDown );
+				document.body.style.overflow = previousOverflowRef.current;
+				const previousFocus = previousFocusRef.current;
+				if (
+					previousFocus &&
+					typeof previousFocus.focus === 'function'
+				) {
+					previousFocus.focus();
+				}
+			};
+		}, [ isOpen ] );
+
+		if ( ! isOpen ) {
+			return null;
+		}
+
+		const drawer = el(
+			'div',
+			{
+				className:
+					'mds-ui-drawer-backdrop' +
+					( className ? ' ' + className : '' ),
+				onClick: ( event ) => {
+					if (
+						event.target === event.currentTarget &&
+						typeof onClose === 'function'
+					) {
+						onClose();
+					}
+				},
+			},
+			el(
+				'aside',
+				{
+					ref: panelRef,
+					className:
+						'mds-ui-drawer is-' +
+						( side === 'left' ? 'left' : 'right' ),
+					style: { '--mds-ui-drawer-width': width },
+					role: 'dialog',
+					'aria-modal': 'true',
+					'aria-label': ariaLabel || title || closeLabel,
+					'aria-busy': loading ? 'true' : undefined,
+				},
+				el(
+					'header',
+					{ className: 'mds-ui-drawer__header' },
+					el(
+						'div',
+						{ className: 'mds-ui-drawer__heading' },
+						icon &&
+							el(
+								'span',
+								{
+									className: 'mds-ui-drawer__icon',
+									'aria-hidden': 'true',
+								},
+								icon
+							),
+						el(
+							'div',
+							{ className: 'mds-ui-drawer__titles' },
+							title &&
+								el(
+									'h2',
+									{ className: 'mds-ui-drawer__title' },
+									title
+								),
+							subtitle &&
+								el(
+									'p',
+									{ className: 'mds-ui-drawer__subtitle' },
+									subtitle
+								)
+						)
+					),
+					el(
+						'div',
+						{ className: 'mds-ui-drawer__header-actions' },
+						headerActions,
+						el(
+							'button',
+							{
+								ref: closeRef,
+								type: 'button',
+								className: 'mds-ui-drawer__close',
+								onClick: onClose,
+								'aria-label': closeLabel,
+							},
+							'×'
+						)
+					)
+				),
+				el(
+					'div',
+					{
+						className:
+							'mds-ui-drawer__body' +
+							( loading ? ' is-loading' : '' ) +
+							( bodyClassName ? ' ' + bodyClassName : '' ),
+					},
+					loading ? loadingContent : children
+				),
+				footer &&
+					el(
+						'footer',
+						{ className: 'mds-ui-drawer__footer' },
+						footer
+					)
+			)
+		);
+
+		return createPortal && document.body
+			? createPortal( drawer, document.body )
+			: drawer;
+	}
+
+	function resolveUiVariant( registry, kind, family ) {
+		const normalized = String( kind || '' ).toLowerCase();
+		const Component = registry[ normalized ];
+		if ( Component ) {
+			return Component;
+		}
+		/* eslint-disable no-console */
+		if ( 'undefined' !== typeof console && console.warn ) {
+			console.warn(
+				'MdsAdminUi.' +
+					family +
+					' received unsupported kind "' +
+					kind +
+					'".'
+			);
+		}
+		/* eslint-enable no-console */
+		return null;
+	}
+
+	function Shell( { kind = 'page', ...props } ) {
+		const registry = {
+			page:
+				props.extensionCore || props.extensions
+					? ExtensionPageShell
+					: PageShell,
+			settings: SettingsShell,
+			workspace: WorkspaceShell,
+			drawer: DrawerShell,
+			studio: StudioModalShell,
+		};
+		const Component = resolveUiVariant( registry, kind, 'Shell' );
+		return Component ? el( Component, props ) : null;
+	}
+
+	function Card( { kind = 'standard', ...props } ) {
+		const registry = {
+			standard: StandardCard,
+			deck: DeckSectionCard,
+			accordion: AccordionCard,
+			dashboard: DashboardWidgetCard,
+			provider: IntegrationProviderCard,
+		};
+		const Component = resolveUiVariant( registry, kind, 'Card' );
+		return Component ? el( Component, props ) : null;
+	}
+
+	function Deck( { kind = 'dashboard', ...props } ) {
+		const registry = {
+			dashboard: DashboardDeck,
+			settings: SettingsDeck,
+		};
+		const Component = resolveUiVariant( registry, kind, 'Deck' );
+		return Component ? el( Component, props ) : null;
 	}
 
 	function StudioModalShell( {
@@ -10959,7 +11254,7 @@
 	}
 
 	window.MdsAdminUi = {
-		version: '2.26.0',
+		version: '2.30.0',
 		ScreenMetaTray,
 		screenMetaTrays,
 		registerScreenMetaTray: screenMetaTrays.registerImperative,
@@ -10984,11 +11279,21 @@
 		NextActionCard,
 		PortalQueue,
 		HealthyCompletedSection,
+		Shell,
+		ExtensionPageShell,
 		PageShell,
 		BackplanePageShell,
 		SubTabs,
 		NavRail,
+		DrawerShell,
 		StudioModalShell,
+		Deck,
+		Card,
+		uiPatterns: {
+			shells: [ 'page', 'settings', 'workspace', 'drawer', 'studio' ],
+			decks: [ 'dashboard', 'settings' ],
+			cards: [ 'standard', 'deck', 'accordion', 'dashboard', 'provider' ],
+		},
 		ToolkitNavigation,
 		ToolkitOverview,
 		RecordToolkit,

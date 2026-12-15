@@ -969,7 +969,11 @@
 	}
 
 	function ReleaseStudioApp() {
-		const [ data, setData ] = useState( null );
+		const initialData =
+			cfg && cfg.initialData && typeof cfg.initialData === 'object'
+				? cfg.initialData
+				: null;
+		const [ data, setData ] = useState( initialData );
 		const [ onboarding, setOnboarding ] = useState( null );
 		const [ artistId, setArtistId ] = useState( 0 );
 		const [ mode, setMode ] = useState( 'artist' );
@@ -1016,7 +1020,7 @@
 					}
 				} )
 				.catch( ( e ) => {
-					if ( active ) {
+					if ( active && ! initialData ) {
 						setError(
 							( e && e.message ) ||
 								'Could not load Release Studio.'

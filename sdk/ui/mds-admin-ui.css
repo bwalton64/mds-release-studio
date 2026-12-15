@@ -48,6 +48,10 @@
 	--mds-ui-focus: var(--mds-ui-accent);
 	--mds-ui-page-max: 1280px;
 	--mds-ui-content-gap: var(--mds-ui-space-4);
+	--mds-ui-badge-min-height: 20px;
+	--mds-ui-badge-padding: 2px 8px;
+	--mds-ui-badge-font-size: 11px;
+	--mds-ui-badge-line-height: 1.25;
 }
 
 .mds-ui-wrap {
@@ -823,15 +827,18 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	flex: 0 0 24px;
-	width: 24px;
-	height: 24px;
+	flex: 0 0 16px;
+	width: 16px;
+	height: 16px;
+	min-width: 16px;
+	min-height: 16px;
+	margin: 0;
 	border-radius: 50%;
 	border: 1px solid #8c8f94;
 	background: var(--mds-ui-surface-alt);
 	color: var(--mds-ui-muted);
 	font-family: inherit;
-	font-size: 11px;
+	font-size: 10.5px;
 	font-weight: 700;
 	line-height: 1;
 	padding: 0;
@@ -854,7 +861,7 @@
 	transform: translateX(-50%);
 	width: min(240px, calc(100vw - 32px));
 	max-width: calc(100vw - 32px);
-	padding: 8px 10px;
+	padding: 4px 5px;
 	background: #1d2327;
 	color: #fff;
 	font-size: 11.5px;
@@ -1874,11 +1881,16 @@
 
 /* Badges & Locked Banner */
 .mds-ui-badge {
-	display: inline-block;
-	padding: 2px 8px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--mds-ui-badge-min-height);
+	padding: var(--mds-ui-badge-padding);
 	border-radius: 999px;
-	font-size: 11px;
+	font-size: var(--mds-ui-badge-font-size);
 	font-weight: 700;
+	line-height: var(--mds-ui-badge-line-height);
+	white-space: nowrap;
 	text-transform: uppercase;
 	background: #f0f0f1;
 	color: #2c3338;
@@ -1958,11 +1970,15 @@
 .mds-ui-wcag-badge {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 5px;
-	padding: 3px 9px;
+	min-height: var(--mds-ui-badge-min-height);
+	padding: var(--mds-ui-badge-padding);
 	border-radius: 999px;
-	font-size: 11.5px;
+	font-size: var(--mds-ui-badge-font-size);
 	font-weight: 700;
+	line-height: var(--mds-ui-badge-line-height);
+	white-space: nowrap;
 	border: 1px solid transparent;
 }
 
@@ -2251,10 +2267,14 @@
 .mds-ui-header-pill {
 	display: inline-flex;
 	align-items: center;
-	padding: 4px 11px;
+	justify-content: center;
+	min-height: var(--mds-ui-badge-min-height);
+	padding: var(--mds-ui-badge-padding);
 	border-radius: 999px;
-	font-size: 11.5px;
+	font-size: var(--mds-ui-badge-font-size);
 	font-weight: 700;
+	line-height: var(--mds-ui-badge-line-height);
+	white-space: nowrap;
 	letter-spacing: 0.04em;
 	background: color-mix(in srgb, var(--mds-ui-header-text, #fff) 12%, transparent);
 	border: 1px solid color-mix(in srgb, var(--mds-ui-header-text, #fff) 25%, transparent);
@@ -2288,8 +2308,8 @@
 .mds-ui-header-pill.is-ver {
 	background: rgba(255, 255, 255, 0.16);
 	border-color: rgba(255, 255, 255, 0.3);
-	font-size: 11px;
-	padding: 2px 8px;
+	font-size: var(--mds-ui-badge-font-size);
+	padding: var(--mds-ui-badge-padding);
 }
 
 .mds-ui-header-pill.is-tier-pro {
@@ -2356,6 +2376,194 @@ button.mds-ui-ghost-btn:focus-visible {
 .mds-ui-ghost-btn:focus-visible {
 	color: var(--mds-ui-header-text, #fff);
 	background: color-mix(in srgb, var(--mds-ui-header-text, #fff) 22%, transparent);
+}
+
+.mds-ui-drawer-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 100050;
+	display: flex;
+	justify-content: flex-end;
+	background: rgba(15, 23, 42, 0.42);
+}
+
+.mds-ui-drawer {
+	--mds-ui-drawer-width: 860px;
+	display: flex;
+	flex-direction: column;
+	width: min(var(--mds-ui-drawer-width), calc(100vw - 36px));
+	height: 100%;
+	max-height: 100dvh;
+	background: var(--mds-ui-surface, var(--mds-admin-surface, #fff));
+	color: var(--mds-ui-text, #1d2327);
+	box-shadow: -12px 0 32px rgba(0, 0, 0, 0.22);
+	animation: mds-ui-drawer-in-right 160ms ease-out;
+}
+
+.mds-ui-drawer.is-left {
+	margin-right: auto;
+	box-shadow: 12px 0 32px rgba(0, 0, 0, 0.22);
+	animation-name: mds-ui-drawer-in-left;
+}
+
+.mds-ui-drawer__header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	flex: 0 0 auto;
+	padding: 18px 20px;
+	background: var(--mds-ui-header-bg, var(--mds-admin-header-bg, #1d2327));
+	color: var(--mds-ui-header-text, var(--mds-admin-header-text, #fff));
+}
+
+.mds-ui-drawer__heading,
+.mds-ui-drawer__header-actions {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+
+.mds-ui-drawer__heading {
+	align-items: flex-start;
+	flex: 1 1 auto;
+}
+
+.mds-ui-drawer__header-actions {
+	justify-content: flex-end;
+	flex: 0 0 auto;
+}
+
+.mds-ui-drawer__titles {
+	min-width: 0;
+}
+
+.mds-ui-drawer__icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 24px;
+	height: 24px;
+}
+
+.mds-ui-drawer__title,
+.mds-ui-drawer__subtitle {
+	margin: 0;
+	color: inherit;
+	overflow-wrap: anywhere;
+}
+
+.mds-ui-drawer__title {
+	font-size: 1.3em;
+	line-height: 1.35;
+}
+
+.mds-ui-drawer__subtitle {
+	margin-top: 2px;
+	opacity: 0.78;
+}
+
+.mds-ui-drawer__close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	border-radius: 4px;
+	background: rgba(255, 255, 255, 0.08);
+	color: inherit;
+	font-size: 22px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.mds-ui-drawer__close:hover,
+.mds-ui-drawer__close:focus-visible {
+	background: rgba(255, 255, 255, 0.18);
+	outline: 2px solid currentcolor;
+	outline-offset: 2px;
+}
+
+.mds-ui-drawer__body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 20px;
+	overscroll-behavior: contain;
+}
+
+.mds-ui-drawer__body.is-loading {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.mds-ui-drawer__body.is-flush {
+	padding: 0;
+}
+
+.mds-ui-drawer__footer {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	flex: 0 0 auto;
+	padding: 12px 20px;
+	border-top: 1px solid var(--mds-ui-border, #dcdcde);
+	background: var(--mds-ui-surface, #fff);
+}
+
+@keyframes mds-ui-drawer-in-right {
+
+	from {
+		transform: translateX(28px);
+		opacity: 0.7;
+	}
+
+	to {
+		transform: translateX(0);
+		opacity: 1;
+	}
+}
+
+@keyframes mds-ui-drawer-in-left {
+
+	from {
+		transform: translateX(-28px);
+		opacity: 0.7;
+	}
+
+	to {
+		transform: translateX(0);
+		opacity: 1;
+	}
+}
+
+@media (max-width: 782px) {
+
+	.mds-ui-drawer {
+		width: 100vw;
+	}
+
+	.mds-ui-drawer__header {
+		padding: 16px;
+	}
+
+	.mds-ui-drawer__body {
+		padding: 16px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.mds-ui-drawer {
+		animation: none;
+	}
 }
 
 /* Canonical 92vw x 86vh CPT App-Modal Shell (sdk/ui v2.2.0) */
@@ -2792,10 +3000,14 @@ body.post-type-artist .wrap > a.page-title-action {
 .mds-ui-ai-credit-pill {
 	display: inline-flex;
 	align-items: center;
-	padding: 2px 8px;
+	justify-content: center;
+	min-height: var(--mds-ui-badge-min-height);
+	padding: var(--mds-ui-badge-padding);
 	border-radius: 999px;
-	font-size: 11px;
+	font-size: var(--mds-ui-badge-font-size);
 	font-weight: 700;
+	line-height: var(--mds-ui-badge-line-height);
+	white-space: nowrap;
 	background: #ede9fe;
 	color: #4c1d95;
 	border: 1px solid #c4b5fd;
@@ -3205,10 +3417,16 @@ body.post-type-artist .wrap > a.page-title-action {
 }
 
 .mds-ui-sync-pill {
-	font-size: 11.5px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--mds-ui-badge-min-height);
+	font-size: var(--mds-ui-badge-font-size);
 	font-weight: 600;
-	padding: 3px 10px;
+	line-height: var(--mds-ui-badge-line-height);
+	padding: var(--mds-ui-badge-padding);
 	border-radius: 999px;
+	white-space: nowrap;
 	background: #f0f6fc;
 	color: #0a4b78;
 	border: 1px solid #c5d9ed;
@@ -4238,6 +4456,31 @@ body.post-type-artist .wrap > a.page-title-action {
 .mds-ui-ai-ghost-btn:focus-visible {
 	outline: 2px solid #6b46c1;
 	outline-offset: 2px;
+}
+
+/* Canonical badge geometry. Semantic modifiers control color only. */
+.mds-ui-badge,
+.mds-ui-wcag-badge,
+.mds-ui-header-pill,
+.mds-ui-ai-credit-pill,
+.mds-ui-sync-pill,
+.mds-ai-context-chip,
+.mds-ai-provider-pill,
+.mds-ui-ai-precheck-pill,
+.mds-ui-ai-step-pill,
+.mds-ui-ai-cost-pill,
+.mds-ui-ai-duration-pill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--mds-ui-badge-min-height);
+	padding: var(--mds-ui-badge-padding);
+	border-radius: 999px;
+	font-size: var(--mds-ui-badge-font-size);
+	font-weight: 700;
+	line-height: var(--mds-ui-badge-line-height);
+	white-space: nowrap;
+	vertical-align: middle;
 }
 
 .mds-ui-ai-undo-toast {

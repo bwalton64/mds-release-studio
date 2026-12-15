@@ -153,9 +153,9 @@ final class HelpTrayClient {
 	 * @return void
 	 */
 	public static function render_topics_tab(): void {
-		$plugin = (string) ( self::$active_context['plugin'] ?? '' );
-		$label  = (string) ( self::$active_context['screen_label'] ?? '' );
-		$topics = array(
+		$plugin       = (string) ( self::$active_context['plugin'] ?? '' );
+		$label        = (string) ( self::$active_context['screen_label'] ?? '' );
+		$topics       = array(
 			'overview-getting-started' => __( 'Overview & Getting Started', 'mds-system-manager' ),
 			'core-workflows'           => __( 'Core Workflows', 'mds-system-manager' ),
 			'settings-customization'   => __( 'Settings & Customization', 'mds-system-manager' ),

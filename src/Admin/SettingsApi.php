@@ -483,6 +483,8 @@ final class SettingsApi {
 		);
 
 		if ( $is_dashboard ) {
+			$shared_config['initialData'] = Dashboard::get_cached_data();
+
 			$css = MDS_RS_PATH . 'css/rs-dashboard.css';
 			if ( file_exists( $css ) ) {
 				wp_enqueue_style(

@@ -30,6 +30,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @since 2.2.0
  */
 final class Dashboard {
+	private const MAX_RELEASE_SCAN = 5000;
+	private const MAX_ARTIST_SCAN  = 2000;
 
 	/**
 	 * Top-level admin menu & Dashboard page slug.
@@ -37,6 +39,20 @@ final class Dashboard {
 	 * @var string
 	 */
 	public const MENU_SLUG = 'mds-release-studio';
+
+	/**
+	 * Cached initial dashboard payload.
+	 *
+	 * @var string
+	 */
+	private const DATA_TRANSIENT = 'mds_rs_dashboard_data';
+
+	/**
+	 * Initial dashboard cache lifetime.
+	 *
+	 * @var int
+	 */
+	private const DATA_CACHE_TTL = 300;
 
 	/**
 	 * Registers admin menu, highlighting, and legacy redirect hooks.
@@ -48,6 +64,37 @@ final class Dashboard {
 		add_action( 'admin_init', array( self::class, 'redirect_legacy_submenu_urls' ) );
 		add_filter( 'parent_file', array( self::class, 'filter_parent_file' ) );
 		add_filter( 'submenu_file', array( self::class, 'filter_submenu_file' ), 10, 2 );
+		add_action( 'save_post_release', array( self::class, 'invalidate_data_cache' ) );
+		add_action( 'save_post_artist', array( self::class, 'invalidate_data_cache' ) );
+		add_action( 'deleted_post', array( self::class, 'invalidate_data_cache' ) );
+		add_action( 'trashed_post', array( self::class, 'invalidate_data_cache' ) );
+		add_action( 'untrashed_post', array( self::class, 'invalidate_data_cache' ) );
+	}
+
+	/**
+	 * Return a short-lived payload for immediate SPA hydration.
+	 *
+	 * @return array<string, mixed> Dashboard payload.
+	 */
+	public static function get_cached_data(): array {
+		$cached = get_transient( self::DATA_TRANSIENT );
+		if ( is_array( $cached ) ) {
+			$cached['canManage'] = current_user_can( 'manage_options' );
+			return $cached;
+		}
+
+		$data = self::get_data();
+		set_transient( self::DATA_TRANSIENT, $data, self::DATA_CACHE_TTL );
+		return $data;
+	}
+
+	/**
+	 * Invalidate hydrated dashboard data after catalog mutations.
+	 *
+	 * @return void
+	 */
+	public static function invalidate_data_cache(): void {
+		delete_transient( self::DATA_TRANSIENT );
 	}
 
 	/**
@@ -213,7 +260,7 @@ final class Dashboard {
 			array(
 				'post_type'              => 'release',
 				'post_status'            => $post_statuses,
-				'posts_per_page'         => -1,
+				'posts_per_page'         => self::MAX_RELEASE_SCAN,
 				'orderby'                => 'modified',
 				'order'                  => 'DESC',
 				'no_found_rows'          => true,
@@ -226,7 +273,7 @@ final class Dashboard {
 			array(
 				'post_type'      => 'artist',
 				'post_status'    => $post_statuses,
-				'posts_per_page' => -1,
+				'posts_per_page' => self::MAX_ARTIST_SCAN,
 				'orderby'        => 'title',
 				'fields'         => 'ids',
 				'order'          => 'DESC',
@@ -353,6 +400,7 @@ final class Dashboard {
 				'missingCover'  => $missing_cover,
 				'missingUpc'    => $missing_upc,
 				'missingArtist' => $missing_artist,
+				'scanTruncated' => count( $all_releases ) >= self::MAX_RELEASE_SCAN || count( $artist_posts ) >= self::MAX_ARTIST_SCAN,
 			),
 			'recentReleases' => $recent,
 			'artists'        => $artists,

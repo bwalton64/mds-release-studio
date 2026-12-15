@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+- Release Studio is the single owner of Release picker routes and baseline presentation/theme contracts; Frontstage contributes enhancements without duplicate registrations.
+- Dashboard and Label pipeline scans are bounded and report when a result set was truncated.
+- Release workflows now pin actions, audit dependency lockfiles, generate an SPDX SBOM, and attest release artifacts.
+
 ## [3.2.4] - 2026-12-13
 
 ### Fixed
