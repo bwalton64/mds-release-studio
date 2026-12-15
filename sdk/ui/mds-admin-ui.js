@@ -6362,6 +6362,9 @@
 	STUDIO_ICONS.globe = STUDIO_ICONS.frontstage;
 	STUDIO_ICONS.display = STUDIO_ICONS.frontstage;
 	STUDIO_ICONS.settings = STUDIO_ICONS.sliders;
+	STUDIO_ICONS.tools = STUDIO_ICONS.sliders;
+	STUDIO_ICONS.package = STUDIO_ICONS.pod;
+	STUDIO_ICONS.shield = STUDIO_ICONS.rights;
 	STUDIO_ICONS.artist = STUDIO_ICONS.frontstage;
 	STUDIO_ICONS.release = STUDIO_ICONS.catalog;
 	STUDIO_ICONS.transfer = STUDIO_ICONS.import_export;
