@@ -22,8 +22,15 @@
 		useRef,
 		createPortal,
 	} = wp.element;
-	const { Button, ToggleControl, ColorPicker, Dropdown } =
-		wp.components || {};
+	const {
+		Button,
+		TextControl,
+		SelectControl,
+		ToggleControl,
+		ColorPicker,
+		Dropdown,
+		Spinner,
+	} = wp.components || {};
 	const { __ } = wp.i18n || { __: ( s ) => s };
 
 	function hexLuminance( hex ) {
@@ -1670,6 +1677,441 @@
 					)
 				)
 			)
+		);
+	}
+
+	function CollectionView( {
+		collectionId = 'collection',
+		ariaLabel = '',
+		items = [],
+		fields = [],
+		filters = [],
+		query = {},
+		onQueryChange,
+		selected = [],
+		onSelectionChange,
+		getItemId = ( item ) => item.id,
+		bulkActions = [],
+		selectedLabel = 'items selected',
+		loading = false,
+		emptyState = null,
+		sortBy = '',
+		sortDirection = 'asc',
+		onSortChange,
+		pagination = null,
+		search = null,
+		className = '',
+	} ) {
+		const list = Array.isArray( items ) ? items : [];
+		const [ extensionRevision, setExtensionRevision ] = useState( 0 );
+		useEffect( () => {
+			if (
+				! window.MdsExtensionRegistry ||
+				'function' !== typeof window.MdsExtensionRegistry.subscribe
+			) {
+				return undefined;
+			}
+			return window.MdsExtensionRegistry.subscribe( () =>
+				setExtensionRevision( ( current ) => current + 1 )
+			);
+		}, [ collectionId ] );
+		void extensionRevision;
+		const extension =
+			window.MdsExtensionRegistry &&
+			typeof window.MdsExtensionRegistry.getCollectionExtensions ===
+				'function'
+				? window.MdsExtensionRegistry.getCollectionExtensions(
+						collectionId
+				  )
+				: {};
+		const mergeItems = ( core, contributed ) => {
+			const seen = new Set();
+			return ( Array.isArray( core ) ? core : [] )
+				.concat( Array.isArray( contributed ) ? contributed : [] )
+				.filter( ( item ) => {
+					if ( ! item || ! item.id || seen.has( item.id ) ) {
+						return false;
+					}
+					seen.add( item.id );
+					return true;
+				} );
+		};
+		const fieldList = mergeItems( fields, extension.fields );
+		const filterList = mergeItems( filters, extension.filters );
+		const bulkActionList = mergeItems( bulkActions, extension.bulkActions );
+		const selection = Array.isArray( selected ) ? selected : [];
+		const visibleIds = list.map( getItemId ).map( String );
+		const allSelected =
+			visibleIds.length > 0 &&
+			visibleIds.every( ( id ) =>
+				selection.map( String ).includes( id )
+			);
+		const Text = TextControl || 'input';
+		const Select = SelectControl || 'select';
+		const Loading = Spinner || 'span';
+
+		const updateQuery = ( key, value ) => {
+			if ( onQueryChange ) {
+				onQueryChange( Object.assign( {}, query, { [ key ]: value } ) );
+			}
+		};
+
+		const updateSelection = ( id ) => {
+			const value = String( id );
+			const next = selection.map( String );
+			if ( onSelectionChange ) {
+				onSelectionChange(
+					next.includes( value )
+						? next.filter( ( current ) => current !== value )
+						: next.concat( [ value ] )
+				);
+			}
+		};
+
+		const setSort = ( field ) => {
+			const nextDirection =
+				sortBy === field.id && sortDirection === 'asc' ? 'desc' : 'asc';
+			if ( onSortChange ) {
+				onSortChange( field.id, nextDirection );
+			}
+		};
+
+		return el(
+			'div',
+			{
+				className:
+					'mds-ui-collection' + ( className ? ' ' + className : '' ),
+				'data-collection-id': collectionId,
+			},
+			( search || filterList.length > 0 ) &&
+				el(
+					'div',
+					{ className: 'mds-ui-collection-filters' },
+					search &&
+						el(
+							Text,
+							TextControl
+								? {
+										label: search.label || __( 'Search' ),
+										placeholder: search.placeholder || '',
+										value:
+											query[ search.id || 'search' ] ||
+											'',
+										onChange: ( value ) =>
+											updateQuery(
+												search.id || 'search',
+												value
+											),
+										__nextHasNoMarginBottom: true,
+								  }
+								: {
+										type: 'search',
+										'aria-label':
+											search.label || __( 'Search' ),
+										value:
+											query[ search.id || 'search' ] ||
+											'',
+										onChange: ( event ) =>
+											updateQuery(
+												search.id || 'search',
+												event.target.value
+											),
+								  }
+						),
+					filterList.map( ( filter ) =>
+						el(
+							Select,
+							SelectControl
+								? {
+										key: filter.id,
+										label: filter.label,
+										value: query[ filter.id ] || '',
+										options: filter.options || [],
+										onChange: ( value ) =>
+											updateQuery( filter.id, value ),
+								  }
+								: {
+										key: filter.id,
+										'aria-label': filter.label,
+										value: query[ filter.id ] || '',
+										onChange: ( event ) =>
+											updateQuery(
+												filter.id,
+												event.target.value
+											),
+								  },
+							! SelectControl &&
+								( filter.options || [] ).map( ( option ) =>
+									el(
+										'option',
+										{
+											key: option.value,
+											value: option.value,
+										},
+										option.label
+									)
+								)
+						)
+					)
+				),
+			selection.length > 0 &&
+				el(
+					'div',
+					{
+						className: 'mds-ui-collection-bulk',
+						role: 'region',
+						'aria-label': __( 'Bulk actions', 'mds-admin-ui' ),
+					},
+					el(
+						'strong',
+						null,
+						selection.length + ' ' + selectedLabel
+					),
+					bulkActionList.map( ( action ) =>
+						el(
+							'action' === action.type
+								? Button || 'button'
+								: Fragment,
+							'action' === action.type
+								? {
+										key: action.id,
+										type: Button ? undefined : 'button',
+										variant: action.variant || 'secondary',
+										disabled: action.disabled,
+										onClick: () =>
+											action.onAction &&
+											action.onAction(
+												selection.slice()
+											),
+								  }
+								: { key: action.id },
+							'action' === action.type
+								? action.label
+								: 'function' === typeof action.render
+								? action.render( {
+										selected: selection.slice(),
+										clear: () =>
+											onSelectionChange &&
+											onSelectionChange( [] ),
+								  } )
+								: null
+						)
+					),
+					el(
+						Button || 'button',
+						{
+							type: Button ? undefined : 'button',
+							variant: 'tertiary',
+							onClick: () =>
+								onSelectionChange && onSelectionChange( [] ),
+						},
+						__( 'Clear selection', 'mds-admin-ui' )
+					)
+				),
+			loading
+				? el(
+						'div',
+						{
+							className: 'mds-ui-collection-loading',
+							role: 'status',
+						},
+						el( Loading, null )
+				  )
+				: list.length === 0
+				? emptyState || null
+				: el(
+						'div',
+						{ className: 'mds-ui-collection-scroll' },
+						el(
+							'table',
+							{
+								className: 'mds-ui-collection-table',
+								'aria-label':
+									ariaLabel ||
+									__( 'Collection', 'mds-admin-ui' ),
+							},
+							el(
+								'thead',
+								null,
+								el(
+									'tr',
+									null,
+									onSelectionChange &&
+										el(
+											'th',
+											{
+												scope: 'col',
+												className: 'is-selection',
+											},
+											el( 'input', {
+												type: 'checkbox',
+												checked: allSelected,
+												'aria-label': __(
+													'Select all visible items',
+													'mds-admin-ui'
+												),
+												onChange: () =>
+													onSelectionChange(
+														allSelected
+															? []
+															: visibleIds
+													),
+											} )
+										),
+									fieldList.map( ( field ) =>
+										el(
+											'th',
+											{
+												key: field.id,
+												scope: 'col',
+												style: field.width
+													? { width: field.width }
+													: undefined,
+												'aria-sort':
+													sortBy === field.id
+														? 'asc' ===
+														  sortDirection
+															? 'ascending'
+															: 'descending'
+														: undefined,
+											},
+											field.sortable
+												? el(
+														'button',
+														{
+															type: 'button',
+															className:
+																'button-link mds-ui-collection-sort',
+															onClick: () =>
+																setSort(
+																	field
+																),
+														},
+														field.label,
+														sortBy === field.id
+															? sortDirection ===
+															  'asc'
+																? ' ↑'
+																: ' ↓'
+															: ''
+												  )
+												: field.label
+										)
+									)
+								)
+							),
+							el(
+								'tbody',
+								null,
+								list.map( ( item ) => {
+									const id = String( getItemId( item ) );
+									return el(
+										'tr',
+										{
+											key: id,
+											className: selection
+												.map( String )
+												.includes( id )
+												? 'is-selected'
+												: '',
+										},
+										onSelectionChange &&
+											el(
+												'td',
+												{ className: 'is-selection' },
+												el( 'input', {
+													type: 'checkbox',
+													checked: selection
+														.map( String )
+														.includes( id ),
+													'aria-label':
+														__(
+															'Select item',
+															'mds-admin-ui'
+														) +
+														' ' +
+														( fieldList[ 0 ] &&
+														'function' ===
+															typeof fieldList[ 0 ]
+																.getValue
+															? fieldList[ 0 ].getValue(
+																	item
+															  )
+															: id ),
+													onChange: () =>
+														updateSelection( id ),
+												} )
+											),
+										fieldList.map( ( field ) =>
+											el(
+												'td',
+												{
+													key: field.id,
+													'data-label': field.label,
+												},
+												'function' ===
+													typeof field.render
+													? field.render( {
+															item,
+															field,
+															selected: selection
+																.map( String )
+																.includes( id ),
+													  } )
+													: 'function' ===
+													  typeof field.getValue
+													? field.getValue( item )
+													: ''
+											)
+										)
+									);
+								} )
+							)
+						)
+				  ),
+			pagination &&
+				el(
+					'nav',
+					{
+						className: 'mds-ui-collection-pagination',
+						'aria-label':
+							pagination.ariaLabel ||
+							__( 'Collection pagination', 'mds-admin-ui' ),
+					},
+					el(
+						Button || 'button',
+						{
+							type: Button ? undefined : 'button',
+							variant: 'secondary',
+							disabled: pagination.page <= 1,
+							onClick: () =>
+								pagination.onPageChange( pagination.page - 1 ),
+						},
+						pagination.previousLabel ||
+							__( 'Previous', 'mds-admin-ui' )
+					),
+					el(
+						'span',
+						null,
+						pagination.summary ||
+							__( 'Page', 'mds-admin-ui' ) +
+								' ' +
+								pagination.page +
+								' / ' +
+								pagination.totalPages
+					),
+					el(
+						Button || 'button',
+						{
+							type: Button ? undefined : 'button',
+							variant: 'secondary',
+							disabled: pagination.page >= pagination.totalPages,
+							onClick: () =>
+								pagination.onPageChange( pagination.page + 1 ),
+						},
+						pagination.nextLabel || __( 'Next', 'mds-admin-ui' )
+					)
+				)
 		);
 	}
 
@@ -5667,6 +6109,7 @@
 		notices: {},
 		contributions: {},
 		toolkit: {},
+		collections: {},
 	};
 	const extListeners = new Set();
 	function notifyExt() {
@@ -5890,6 +6333,33 @@
 		getDashboardNotices,
 		subscribeDashboardNotices,
 		registerPortalContribution: registerContribution,
+		registerCollectionExtension: ( collection, extension ) => {
+			if ( ! collection || ! extension || ! extension.id ) {
+				return () => undefined;
+			}
+			upsertExt( 'collections', collection, extension );
+			return () => {
+				const list = extStore.collections[ collection ] || [];
+				extStore.collections[ collection ] = list.filter(
+					( item ) => item.id !== extension.id
+				);
+				notifyExt();
+			};
+		},
+		getCollectionExtensions: ( collection ) => {
+			const contributions = readExt( 'collections', collection );
+			return {
+				fields: contributions.flatMap( ( item ) =>
+					Array.isArray( item.fields ) ? item.fields : []
+				),
+				filters: contributions.flatMap( ( item ) =>
+					Array.isArray( item.filters ) ? item.filters : []
+				),
+				bulkActions: contributions.flatMap( ( item ) =>
+					Array.isArray( item.bulkActions ) ? item.bulkActions : []
+				),
+			};
+		},
 		getPortalContributions: ( core, filters ) => {
 			const list = readExt( 'contributions', core );
 			if ( ! filters ) {
@@ -11251,7 +11721,7 @@
 	}
 
 	window.MdsAdminUi = {
-		version: '2.30.0',
+		version: '2.31.0',
 		ScreenMetaTray,
 		screenMetaTrays,
 		registerScreenMetaTray: screenMetaTrays.registerImperative,
@@ -11307,6 +11777,7 @@
 		WorkspaceShell,
 		StandardCard,
 		DataViewWorkspace,
+		CollectionView,
 		DataViewActionMenu,
 		IntegrationProviderCard,
 		IntegrationProviderModal,
