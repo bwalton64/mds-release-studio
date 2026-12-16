@@ -4,12 +4,17 @@ window.jQuery( document ).ready( function ( $ ) {
 		Reflect.apply( window.alert, window, [ message ] );
 	const confirmAction = ( message ) =>
 		Reflect.apply( window.confirm, window, [ message ] );
+	const apiFetch = window.wp && window.wp.apiFetch;
 	let changes = 0;
 	let savedChanges = 0;
+	let syncController = null;
 	$( '#mds-settings-form' ).on( 'input change', ':input', function () {
 		changes++;
 	} );
 	$( window ).on( 'beforeunload', function ( event ) {
+		if ( syncController ) {
+			syncController.abort();
+		}
 		if ( changes !== savedChanges ) {
 			event.preventDefault();
 			event.originalEvent.returnValue = '';
@@ -22,16 +27,12 @@ window.jQuery( document ).ready( function ( $ ) {
 		const $btn = $( this ).find( '.mds-save-settings-btn' );
 		const submittedChanges = changes;
 		$btn.prop( 'disabled', true ).text( settingsData.saving );
-		$.ajax( {
+		apiFetch( {
 			url: settingsData.rest_url,
 			method: 'POST',
-			beforeSend( xhr ) {
-				xhr.setRequestHeader( 'X-WP-Nonce', settingsData.nonce );
-			},
-			data: new FormData( $( '#mds-settings-form' )[ 0 ] ),
-			processData: false,
-			contentType: false,
-			success( res ) {
+			body: new FormData( $( '#mds-settings-form' )[ 0 ] ),
+		} )
+			.then( ( res ) => {
 				$btn.prop( 'disabled', false ).text(
 					settingsData.save_settings
 				);
@@ -47,18 +48,17 @@ window.jQuery( document ).ready( function ( $ ) {
 				} else {
 					showAlert( settingsData.save_error );
 				}
-			},
-			error( xhr ) {
+			} )
+			.catch( ( error ) => {
 				$btn.prop( 'disabled', false ).text(
 					settingsData.save_settings
 				);
 				showAlert(
-					xhr.responseJSON && xhr.responseJSON.message
-						? xhr.responseJSON.message
+					error && error.message
+						? error.message
 						: settingsData.save_error
 				);
-			},
-		} );
+			} );
 	} );
 
 	// Manual Purge Cache / Object Cache / Reset Cache Settings Handlers
@@ -72,14 +72,12 @@ window.jQuery( document ).ready( function ( $ ) {
 			'/settings',
 			'/purge-cache'
 		);
-		$.ajax( {
+		apiFetch( {
 			url: purgeUrl,
 			method: 'POST',
 			data: { mode },
-			beforeSend( xhr ) {
-				xhr.setRequestHeader( 'X-WP-Nonce', settingsData.nonce );
-			},
-			success( res ) {
+		} )
+			.then( ( res ) => {
 				$btn.prop( 'disabled', false ).text( originalText );
 				const msg =
 					res && res.message
@@ -98,16 +96,15 @@ window.jQuery( document ).ready( function ( $ ) {
 						window.location.reload();
 					}, 600 );
 				}
-			},
-			error( xhr ) {
+			} )
+			.catch( ( error ) => {
 				$btn.prop( 'disabled', false ).text( originalText );
 				const msg =
-					xhr.responseJSON && xhr.responseJSON.message
-						? xhr.responseJSON.message
+					error && error.message
+						? error.message
 						: 'Failed to execute cache action.';
 				$status.css( 'color', '#d63638' ).text( msg ).fadeIn();
-			},
-		} );
+			} );
 	}
 
 	$( '#mds-purge-cache-now-btn' ).on( 'click', function ( e ) {
@@ -147,14 +144,14 @@ window.jQuery( document ).ready( function ( $ ) {
 		let jobId = '';
 
 		function runSyncBatch() {
-			$.ajax( {
+			syncController = new AbortController();
+			apiFetch( {
 				url: syncUrl,
 				method: 'POST',
 				data: { job_id: jobId },
-				beforeSend( xhr ) {
-					xhr.setRequestHeader( 'X-WP-Nonce', settingsData.nonce );
-				},
-				success( res ) {
+				signal: syncController.signal,
+			} )
+				.then( ( res ) => {
 					if ( res.done === false && res.job_id ) {
 						jobId = res.job_id;
 						$status.text( res.message ).show();
@@ -168,19 +165,21 @@ window.jQuery( document ).ready( function ( $ ) {
 						message += ' ' + res.errors.slice( 0, 3 ).join( ' ' );
 					}
 					$status.text( message ).fadeIn();
-				},
-				error( xhr ) {
+				} )
+				.catch( ( error ) => {
 					$btn.prop( 'disabled', false ).text( 'Run Manual Sync' );
 					const msg =
-						xhr.responseJSON && xhr.responseJSON.message
-							? xhr.responseJSON.message
+						error && error.message
+							? error.message
 							: 'Sync encountered an error. Check if you are on the Hub site.';
 					$status
 						.text( 'Sync stopped. Run it again to resume.' )
 						.show();
 					showAlert( msg );
-				},
-			} );
+				} )
+				.finally( () => {
+					syncController = null;
+				} );
 		}
 
 		runSyncBatch();

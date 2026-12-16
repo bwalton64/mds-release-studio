@@ -1,6 +1,6 @@
 {
     "schema_version":  1,
-    "sdk_version":  "1.9.0",
+    "sdk_version":  "1.10.0",
     "files":  [
                   {
                       "path":  "assets/help-tray.css",
@@ -21,6 +21,11 @@
                       "path":  "assets/presentation/release-player.js",
                       "sha256":  "cda4b22ee187a52ed7abdf6d2e4835a7f3e82524de133d67f57f7f3343d6f7a6",
                       "bytes":  1180
+                  },
+                  {
+                      "path":  "src/Admin/AdminBootState.php",
+                      "sha256":  "9addf0897ea571c7c7d5d66e74d0cc30e43b776714cdba14c4d04d925acf1135",
+                      "bytes":  2962
                   },
                   {
                       "path":  "src/Ai/AiClient.php",
@@ -64,13 +69,18 @@
                   },
                   {
                       "path":  "src/Diagnostics/AdminBarTray.php",
-                      "sha256":  "da2cdd0fedc176f89aead4d97dfd3052d49510da1464304d425d82a2a2763b7b",
-                      "bytes":  27981
+                      "sha256":  "4ee52188ee0e2055e87d882dc6e0c283b11efeabd3f253e8919db663b0ebce00",
+                      "bytes":  33855
                   },
                   {
                       "path":  "src/Diagnostics/DebugFlags.php",
                       "sha256":  "ce2e267ac03d20c9cb6a04c477fb3e8dcaedc4b3ad06aee41a5c902ea50a521c",
                       "bytes":  17991
+                  },
+                  {
+                      "path":  "src/Diagnostics/DiagnosticEvent.php",
+                      "sha256":  "346a36e64163597fad62b104db261de2e52f508cfd8d363ede6bc2248b2732de",
+                      "bytes":  8555
                   },
                   {
                       "path":  "src/Diagnostics/DiagnosticsEngine.php",
@@ -79,8 +89,8 @@
                   },
                   {
                       "path":  "src/Diagnostics/MdsLogger.php",
-                      "sha256":  "1d825b467cae9570b80bee023ee4497dbf5113888fb426974f7d92add5bcbf08",
-                      "bytes":  7453
+                      "sha256":  "29b47994bf0957c1cf175cbe6c462828d370197e36cf86fdc20b95d0cff389a1",
+                      "bytes":  8775
                   },
                   {
                       "path":  "src/Diagnostics/QueryMonitorBridge.php",
@@ -199,13 +209,13 @@
                   },
                   {
                       "path":  "SuiteSdkLoader.php",
-                      "sha256":  "0a5fe3c4837ce466e39005fa0e829182d7f0607080876ce917bfab7ad878fd0c",
-                      "bytes":  4374
+                      "sha256":  "effc360fcd4252902cf1191c0960968feb307b723389d96543dc698218070668",
+                      "bytes":  4375
                   },
                   {
                       "path":  "version.php",
-                      "sha256":  "efa608c7a01ad57e782c8e215d185014d75241585a97906035e112138ff444dc",
-                      "bytes":  262
+                      "sha256":  "22f735cc22d8f50c2fadfffdfb8bafcdf12bf40d15a5a25e69517d0c854d301c",
+                      "bytes":  263
                   }
               ]
 }

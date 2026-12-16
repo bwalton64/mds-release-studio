@@ -22,6 +22,7 @@ use MDS\AdminUi\AdminUiLoader;
 use MDS\ReleaseStudio\Core\BrandIcon;
 use MDS\ReleaseStudio\Frontend\Assets;
 use MDS\ReleaseStudio\Frontend\TemplateDefaults;
+use MDS\SuiteSdk\Admin\AdminBootState;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -483,7 +484,25 @@ final class SettingsApi {
 		);
 
 		if ( $is_dashboard ) {
-			$shared_config['initialData'] = Dashboard::get_cached_data();
+			$shared_config['initialData']       = Dashboard::get_cached_data();
+			$shared_config['initialOnboarding'] = ArtistOnboarding::get_progress()->get_data();
+			$shared_config['bootState']         = AdminBootState::build(
+				'release-studio.dashboard',
+				array(
+					'dashboard'  => AdminBootState::resource(
+						$shared_config['initialData'],
+						array( 'release-studio-dashboard' ),
+						'mds-release-studio',
+						'local'
+					),
+					'onboarding' => AdminBootState::resource(
+						$shared_config['initialOnboarding'],
+						array( 'release-studio-onboarding' ),
+						'mds-release-studio',
+						'local'
+					),
+				)
+			);
 
 			$css = MDS_RS_PATH . 'css/rs-dashboard.css';
 			if ( file_exists( $css ) ) {
@@ -510,13 +529,26 @@ final class SettingsApi {
 					(string) filemtime( $js ),
 					true
 				);
-				wp_localize_script( 'mds-rs-dashboard-app', 'mdsRsDashboardConfig', $shared_config );
+				AdminBootState::inline( 'mds-rs-dashboard-app', 'mdsRsDashboardConfig', $shared_config );
 				do_action( 'mds_rs_dashboard_enqueue', 'mds-rs-dashboard-app' );
 			}
 		}
 
 		if ( $is_settings ) {
-			$js = MDS_RS_PATH . 'js/rs-settings-app.js';
+			$settings_payload                 = self::get_settings_payload();
+			$shared_config['initialSettings'] = $settings_payload;
+			$shared_config['bootState']       = AdminBootState::build(
+				'release-studio.settings',
+				array(
+					'settings' => AdminBootState::resource(
+						$settings_payload,
+						array( 'release-studio-settings' ),
+						'mds-release-studio',
+						'local'
+					),
+				)
+			);
+			$js                               = MDS_RS_PATH . 'js/rs-settings-app.js';
 			if ( file_exists( $js ) ) {
 				wp_enqueue_script(
 					'mds-rs-settings-app',
@@ -525,7 +557,7 @@ final class SettingsApi {
 					(string) filemtime( $js ),
 					true
 				);
-				wp_localize_script( 'mds-rs-settings-app', 'mdsRsSettingsConfig', $shared_config );
+				AdminBootState::inline( 'mds-rs-settings-app', 'mdsRsSettingsConfig', $shared_config );
 				do_action( 'mds_rs_settings_enqueue', 'mds-rs-settings-app' );
 			}
 		}

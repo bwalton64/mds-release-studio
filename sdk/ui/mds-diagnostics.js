@@ -50,6 +50,7 @@
 		syncPath,
 		relayPath,
 		title,
+		autoRun = false,
 	} ) {
 		const slug = pluginSlug || 'mds-backstage';
 		const probeEndpoint =
@@ -63,36 +64,56 @@
 		const runProbes = useCallback( () => {
 			setLoading( true );
 			setNotice( '' );
-			apiFetch( { path: probeEndpoint } )
+			const controller = new AbortController();
+			const timer = window.setTimeout( () => controller.abort(), 15000 );
+			apiFetch( { path: probeEndpoint, signal: controller.signal } )
 				.then( ( res ) => setData( res ) )
 				.catch( ( err ) =>
 					setNotice(
-						( err && err.message ) || 'Diagnostics probe failed.'
+						'AbortError' === ( err && err.name )
+							? 'Diagnostics timed out after 15 seconds. Cached and local status remains available.'
+							: ( err && err.message ) ||
+									'Diagnostics probe failed.'
 					)
 				)
-				.finally( () => setLoading( false ) );
+				.finally( () => {
+					window.clearTimeout( timer );
+					setLoading( false );
+				} );
 		}, [ probeEndpoint ] );
 
 		useEffect( () => {
-			runProbes();
-		}, [ runProbes ] );
+			if ( autoRun ) {
+				runProbes();
+			}
+		}, [ autoRun, runProbes ] );
 
 		const forceSync = () => {
 			setLoading( true );
 			setNotice( '' );
+			const controller = new AbortController();
+			const timer = window.setTimeout( () => controller.abort(), 15000 );
 			apiFetch( {
 				path: syncPath || '/mds-backstage/v1/diagnostics/sync',
 				method: 'POST',
 				data: { plugin: slug },
+				signal: controller.signal,
 			} )
 				.then( ( res ) => {
 					setData( res );
 					setNotice( 'Forced fresh Gateway sync completed.' );
 				} )
 				.catch( ( err ) =>
-					setNotice( ( err && err.message ) || 'Sync failed.' )
+					setNotice(
+						'AbortError' === ( err && err.name )
+							? 'Gateway sync timed out after 15 seconds.'
+							: ( err && err.message ) || 'Sync failed.'
+					)
 				)
-				.finally( () => setLoading( false ) );
+				.finally( () => {
+					window.clearTimeout( timer );
+					setLoading( false );
+				} );
 		};
 
 		const copyJson = () => {

@@ -120,12 +120,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 					filter_type: parseInt((form.querySelector('#mds_filter_type') || {}).value || '0', 10) || 0,
 					filter_status: (form.querySelector('#mds_filter_status') || {}).value || 'any'
 				};
-				fetch(form.dataset.restUrl, {
+				window.wp.apiFetch({
+					url: form.dataset.restUrl,
 					method: 'POST',
-					headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': form.dataset.restNonce || '' },
-					credentials: 'same-origin',
-					body: JSON.stringify(payload)
-				}).then(function(r){ return r.json(); }).then(function(res){
+					data: payload
+				}).then(function(res){
 					if (!res || !res.ok) {
 						if (status) status.textContent = (res && res.error) ? res.error : 'Export failed.';
 						return;

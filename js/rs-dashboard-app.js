@@ -29,6 +29,29 @@
 		ArtistHomeView,
 	} = window.MdsAdminUi;
 	const cfg = window.mdsRsDashboardConfig;
+	const transport = window.MdsAdminTransport;
+	if ( transport ) {
+		transport.register( '/mds/v1/dashboard', {
+			cacheTtl: 30000,
+			tags: [ 'release-studio-dashboard' ],
+			resource: 'release-studio-dashboard',
+			latestWins: true,
+		} );
+		transport.register( '/mds/v1/release-studio/onboarding', {
+			cacheTtl: 30000,
+			tags: [ 'release-studio-onboarding' ],
+			resource: 'release-studio-onboarding',
+		} );
+		transport.register( '/mds/v1/release-studio/pipeline/views', {
+			cacheTtl: 30000,
+			tags: [ 'release-studio-pipeline-views' ],
+			resource: 'release-studio-pipeline-views',
+		} );
+		transport.register( '/mds/v1/release-studio/pipeline', {
+			resource: 'release-studio-pipeline',
+			latestWins: true,
+		} );
+	}
 
 	function getAriaSort( isActive, order ) {
 		if ( ! isActive ) {
@@ -474,7 +497,11 @@
 
 		useEffect( () => {
 			let active = true;
-			wp.apiFetch( { path: '/mds/v1/release-studio/pipeline/views' } )
+			const controller = new AbortController();
+			wp.apiFetch( {
+				path: '/mds/v1/release-studio/pipeline/views',
+				signal: controller.signal,
+			} )
 				.then( ( saved ) => {
 					if ( active ) {
 						setViewState( saved );
@@ -501,11 +528,13 @@
 				} );
 			return () => {
 				active = false;
+				controller.abort();
 			};
 		}, [] );
 
 		useEffect( () => {
 			let active = true;
+			const controller = new AbortController();
 			const timer = window.setTimeout(
 				() => {
 					setLoading( true );
@@ -520,6 +549,7 @@
 						path:
 							'/mds/v1/release-studio/pipeline?' +
 							params.toString(),
+						signal: controller.signal,
 					} )
 						.then( ( next ) => {
 							if ( active ) {
@@ -545,6 +575,7 @@
 			return () => {
 				active = false;
 				window.clearTimeout( timer );
+				controller.abort();
 			};
 		}, [ query ] );
 
@@ -973,8 +1004,14 @@
 			cfg && cfg.initialData && typeof cfg.initialData === 'object'
 				? cfg.initialData
 				: null;
+		const initialOnboarding =
+			cfg &&
+			cfg.initialOnboarding &&
+			typeof cfg.initialOnboarding === 'object'
+				? cfg.initialOnboarding
+				: null;
 		const [ data, setData ] = useState( initialData );
-		const [ onboarding, setOnboarding ] = useState( null );
+		const [ onboarding, setOnboarding ] = useState( initialOnboarding );
 		const [ artistId, setArtistId ] = useState( 0 );
 		const [ mode, setMode ] = useState( 'artist' );
 		const [ addonWidgets, setAddonWidgets ] = useState( () =>
@@ -1010,36 +1047,52 @@
 
 		useEffect( () => {
 			let active = true;
-			wp.apiFetch( { path: '/mds/v1/dashboard' } )
-				.then( ( res ) => {
-					if ( active ) {
-						setData( res );
-						setMode(
-							res && res.canManage ? getStoredMode() : 'artist'
-						);
-					}
+			const dashboardController = new AbortController();
+			const onboardingController = new AbortController();
+			if ( ! initialData ) {
+				wp.apiFetch( {
+					path: '/mds/v1/dashboard',
+					signal: dashboardController.signal,
 				} )
-				.catch( ( e ) => {
-					if ( active && ! initialData ) {
-						setError(
-							( e && e.message ) ||
-								'Could not load Release Studio.'
-						);
-					}
-				} );
-			wp.apiFetch( { path: '/mds/v1/release-studio/onboarding' } )
-				.then( ( res ) => {
-					if ( active ) {
-						setOnboarding( res );
-					}
+					.then( ( res ) => {
+						if ( active ) {
+							setData( res );
+							setMode(
+								res && res.canManage
+									? getStoredMode()
+									: 'artist'
+							);
+						}
+					} )
+					.catch( ( e ) => {
+						if ( active ) {
+							setError(
+								( e && e.message ) ||
+									'Could not load Release Studio.'
+							);
+						}
+					} );
+			}
+			if ( ! initialOnboarding ) {
+				wp.apiFetch( {
+					path: '/mds/v1/release-studio/onboarding',
+					signal: onboardingController.signal,
 				} )
-				.catch( () => {
-					// The existing dashboard remains usable if onboarding is temporarily unavailable.
-				} );
+					.then( ( res ) => {
+						if ( active ) {
+							setOnboarding( res );
+						}
+					} )
+					.catch( () => {
+						// The existing dashboard remains usable if onboarding is temporarily unavailable.
+					} );
+			}
 			return () => {
 				active = false;
+				dashboardController.abort();
+				onboardingController.abort();
 			};
-		}, [] );
+		}, [ initialData, initialOnboarding ] );
 
 		const counts = ( data && data.counts ) || {};
 		const portal = ( data && data.portal ) || {};

@@ -31,6 +31,17 @@
 	} = window.MdsAdminUi;
 	const ToggleControl = wp.components && wp.components.ToggleControl;
 	const cfg = window.mdsRsSettingsConfig;
+	const initialSettings =
+		cfg && cfg.initialSettings && 'object' === typeof cfg.initialSettings
+			? cfg.initialSettings
+			: null;
+	if ( window.MdsAdminTransport ) {
+		window.MdsAdminTransport.register( '/mds/v1/settings', {
+			cacheTtl: 30000,
+			tags: [ 'release-studio-settings' ],
+			resource: 'release-studio-settings',
+		} );
+	}
 
 	function ToggleRow( { label, tip, checked, onChange, help } ) {
 		return el(
@@ -89,7 +100,7 @@
 				? 'general'
 				: requestedTab
 		);
-		const [ settings, setSettings ] = useState( null );
+		const [ settings, setSettings ] = useState( initialSettings );
 		const [ saving, setSaving ] = useState( false );
 		const [ notice, setNotice ] = useState( null );
 		const registry = window.MdsExtensionRegistry;
@@ -98,8 +109,15 @@
 		);
 
 		useEffect( () => {
+			if ( initialSettings ) {
+				return undefined;
+			}
 			let active = true;
-			wp.apiFetch( { path: '/mds/v1/settings' } )
+			const controller = new AbortController();
+			wp.apiFetch( {
+				path: '/mds/v1/settings',
+				signal: controller.signal,
+			} )
 				.then( ( res ) => {
 					if ( active ) {
 						setSettings( res );
@@ -115,6 +133,7 @@
 				} );
 			return () => {
 				active = false;
+				controller.abort();
 			};
 		}, [] );
 

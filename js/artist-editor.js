@@ -445,6 +445,7 @@
 			if ( ! previewOpen ) {
 				return;
 			}
+			const controller = new AbortController();
 			setPreviewLoading( true );
 			setPreviewError( '' );
 			setPreviewRes( null );
@@ -489,15 +490,11 @@
 				? parseInt( postIdEl.value, 10 ) || data.postId
 				: data.postId;
 
-			window
-				.fetch( `${ data.restBase }artists/${ postId }/preview`, {
+			window.wp
+				.apiFetch( {
+					url: `${ data.restBase }artists/${ postId }/preview`,
 					method: 'POST',
-					credentials: 'same-origin',
-					headers: {
-						'Content-Type': 'application/json',
-						'X-WP-Nonce': data.nonce,
-					},
-					body: JSON.stringify( {
+					data: {
 						title,
 						content,
 						thumbnail_id: thumbnailId,
@@ -506,13 +503,8 @@
 							previewFieldsRef.current.homepageUrl,
 						artist_homepage_routing:
 							previewFieldsRef.current.homepageRouting,
-					} ),
-				} )
-				.then( ( r ) => {
-					if ( ! r.ok ) {
-						throw new Error( 'Preview request failed' );
-					}
-					return r.json();
+					},
+					signal: controller.signal,
 				} )
 				.then( ( res ) => {
 					setPreviewRes( res );
@@ -526,6 +518,9 @@
 					);
 				} )
 				.catch( () => {
+					if ( controller.signal.aborted ) {
+						return;
+					}
 					setPreviewError(
 						__(
 							'Could not render preview. Please save draft once or try again.',
@@ -534,6 +529,7 @@
 					);
 					setPreviewLoading( false );
 				} );
+			return () => controller.abort();
 		}, [ previewOpen, previewTick ] );
 
 		const filteredReleases = useMemo( () => {
@@ -638,32 +634,22 @@
 				? parseInt( postIdEl.value, 10 ) || data.postId
 				: data.postId;
 
-			window
-				.fetch(
-					`${ data.restBase }artists/${ postId }/release-routing`,
-					{
-						method: 'POST',
-						credentials: 'same-origin',
-						headers: {
-							'Content-Type': 'application/json',
-							'X-WP-Nonce': data.nonce,
-						},
-						body: JSON.stringify( {
-							artist_releases_routing_mode: artistPolicy,
-							releases: releases.map( ( r ) => ( {
-								id: r.id,
-								mode: r.ownMode,
-								custom_url: r.customUrl,
-							} ) ),
-						} ),
-					}
-				)
-				.then( ( r ) =>
-					r.json().then( ( body ) => ( { ok: r.ok, body } ) )
-				)
-				.then( ( { ok, body } ) => {
+			window.wp
+				.apiFetch( {
+					url: `${ data.restBase }artists/${ postId }/release-routing`,
+					method: 'POST',
+					data: {
+						artist_releases_routing_mode: artistPolicy,
+						releases: releases.map( ( r ) => ( {
+							id: r.id,
+							mode: r.ownMode,
+							custom_url: r.customUrl,
+						} ) ),
+					},
+				} )
+				.then( ( body ) => {
 					setRoutingSaving( false );
-					if ( ! ok || ! body.success ) {
+					if ( ! body.success ) {
 						const errMsg =
 							( body && body.message ) ||
 							__(

@@ -30,7 +30,6 @@
 
 	const config = window.mdsCsvWizardData || {};
 	const restBase = String( config.restBase || '' ).replace( /\/+$/, '' );
-	const restNonce = String( config.nonce || '' );
 	const isHub = Boolean( config.isHub );
 	const isMultisite = Boolean( config.isMultisite );
 	const targetFields = config.targetFields || {};
@@ -134,29 +133,20 @@
 	 * @return {Promise<Object>} Parsed JSON response.
 	 */
 	function postCsvApi( endpoint, payload ) {
-		return window
-			.fetch( restBase + endpoint, {
+		return window.wp
+			.apiFetch( {
+				url: restBase + endpoint,
 				method: 'POST',
-				credentials: 'same-origin',
-				headers: {
-					'Content-Type': 'application/json',
-					'X-WP-Nonce': restNonce,
-				},
-				body: JSON.stringify( payload || {} ),
+				data: payload || {},
 			} )
-			.then( function ( response ) {
-				return response.json().then( function ( data ) {
-					if ( ! response.ok ) {
-						const message =
-							( data && data.message ) ||
-							__(
-								'Request failed. Please try again.',
-								'mds-release-studio'
-							);
-						throw new Error( message );
-					}
-					return data;
-				} );
+			.catch( function ( error ) {
+				throw new Error(
+					( error && error.message ) ||
+						__(
+							'Request failed. Please try again.',
+							'mds-release-studio'
+						)
+				);
 			} );
 	}
 

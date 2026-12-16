@@ -357,6 +357,7 @@
 		const [ activeTab, setActiveTab ] = useState( initialTab );
 
 		const searchTimerRef = useRef( null );
+		const searchControllerRef = useRef( null );
 		const audioUploaderRef = useRef( null );
 
 		// Bridge for companion plugins (e.g. MDS Audio Providers "Use Bandcamp URL") to add a Buy Now row into React state.
@@ -767,6 +768,7 @@
 			if ( ! previewOpen ) {
 				return;
 			}
+			const controller = new AbortController();
 			setPreviewLoading( true );
 			setPreviewError( '' );
 			setPreviewRes( null );
@@ -797,15 +799,11 @@
 				? parseInt( postIdEl.value, 10 ) || data.postId
 				: data.postId;
 
-			window
-				.fetch( `${ data.restBase }releases/${ postId }/preview`, {
+			window.wp
+				.apiFetch( {
+					url: `${ data.restBase }releases/${ postId }/preview`,
 					method: 'POST',
-					credentials: 'same-origin',
-					headers: {
-						'Content-Type': 'application/json',
-						'X-WP-Nonce': data.nonce,
-					},
-					body: JSON.stringify( {
+					data: {
 						title,
 						content,
 						thumbnail_id: thumbnailId,
@@ -833,13 +831,8 @@
 							previewFieldsRef.current.buyNowLinks.filter(
 								( r ) => r.url
 							),
-					} ),
-				} )
-				.then( ( r ) => {
-					if ( ! r.ok ) {
-						throw new Error( 'Preview request failed' );
-					}
-					return r.json();
+					},
+					signal: controller.signal,
 				} )
 				.then( ( res ) => {
 					setPreviewRes( res );
@@ -853,6 +846,9 @@
 					);
 				} )
 				.catch( () => {
+					if ( controller.signal.aborted ) {
+						return;
+					}
 					setPreviewError(
 						__(
 							'Could not render preview. Please save draft once or try again.',
@@ -861,35 +857,56 @@
 					);
 					setPreviewLoading( false );
 				} );
+			return () => controller.abort();
 		}, [ previewOpen, previewTick ] );
 
 		useEffect(
 			() => () => {
 				window.clearTimeout( searchTimerRef.current );
+				if ( searchControllerRef.current ) {
+					searchControllerRef.current.abort();
+				}
 			},
 			[]
 		);
 
 		function handleArtistFilter( inputValue ) {
 			window.clearTimeout( searchTimerRef.current );
+			if ( searchControllerRef.current ) {
+				searchControllerRef.current.abort();
+			}
 			const term = String( inputValue || '' ).trim();
 			if ( term.length < 2 ) {
 				return;
 			}
 			searchTimerRef.current = window.setTimeout( () => {
+				const controller = new AbortController();
+				searchControllerRef.current = controller;
 				const url = new URL(
 					`${ data.restBase }artists`,
 					window.location.origin
 				);
 				url.searchParams.set( 'search', term );
 				url.searchParams.set( 'page', '1' );
-				window
-					.fetch( url.toString(), {
-						credentials: 'same-origin',
-						headers: { 'X-WP-Nonce': data.nonce },
+				window.wp
+					.apiFetch( {
+						url: url.toString(),
+						signal: controller.signal,
+						mdsTransport: {
+							resource: 'release-studio-artist-search',
+							latestWins: true,
+						},
 					} )
-					.then( ( r ) => ( r.ok ? r.json() : { items: [] } ) )
+					.catch( ( error ) => {
+						if ( controller.signal.aborted ) {
+							throw error;
+						}
+						return { items: [] };
+					} )
 					.then( ( payload ) => {
+						if ( controller.signal.aborted ) {
+							return;
+						}
 						const opts = ( payload.items || [] ).map(
 							( item ) => ( {
 								value: item.uuid,

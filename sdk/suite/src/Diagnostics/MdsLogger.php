@@ -113,9 +113,10 @@ if ( ! class_exists( __NAMESPACE__ . '\MdsLogger', false ) ) {
 			$qm_active        = class_exists( 'QM_Collectors', false ) || defined( 'QM_VERSION' );
 			$verbose_enabled  = class_exists( __NAMESPACE__ . '\DebugFlags', false )
 				&& ( DebugFlags::is_enabled( 'verbose_php_logging', 'backstage' ) || DebugFlags::is_enabled( 'verbose_php_logging', 'gateway' ) );
+			$event_listener   = function_exists( 'has_action' ) && has_action( 'mds_suite_diagnostic_event' );
 
 			// Fast-path short-circuit in production when nothing is listening.
-			if ( ! $is_high_severity && ! $qm_active && ! $verbose_enabled ) {
+			if ( ! $is_high_severity && ! $qm_active && ! $verbose_enabled && ! $event_listener ) {
 				return;
 			}
 
@@ -135,6 +136,22 @@ if ( ! class_exists( __NAMESPACE__ . '\MdsLogger', false ) ) {
 				'message' => $message,
 				'context' => $safe_context,
 			);
+			$event = class_exists( __NAMESPACE__ . '\DiagnosticEvent' )
+				? DiagnosticEvent::normalize(
+					array(
+						'kind'           => 'audit' === (string) ( $safe_context['event_kind'] ?? '' ) ? 'audit' : 'diagnostic',
+						'level'          => $level,
+						'channel'        => $safe_channel,
+						'message'        => $message,
+						'context'        => $safe_context,
+						'event_id'       => $safe_context['event_id'] ?? '',
+						'correlation_id' => $safe_context['correlation_id'] ?? '',
+						'trace_id'       => $safe_context['trace_id'] ?? '',
+						'node_id'        => $safe_context['node_id'] ?? '',
+						'occurred_at'    => $entry['ts'],
+					)
+				)
+				: null;
 
 			self::$request_buffer[] = $entry;
 			if ( count( self::$request_buffer ) > self::MAX_BUFFER ) {
@@ -164,7 +181,20 @@ if ( ! class_exists( __NAMESPACE__ . '\MdsLogger', false ) ) {
 				}
 			}
 
-			// 2. Structured JSON line to PHP error_log when verbose logging or error severity.
+			// 2. Durable, versioned event contract for optional storage and audit subscribers.
+			if ( is_array( $event ) && function_exists( 'do_action' ) ) {
+				/**
+				 * Fires after a diagnostic event has been bounded, redacted, and validated.
+				 *
+				 * Subscribers are responsible for durable storage; this hook remains no-op in production
+				 * unless one is registered.
+				 *
+				 * @param array<string, mixed> $event DiagnosticEvent v1 payload.
+				 */
+				do_action( 'mds_suite_diagnostic_event', $event );
+			}
+
+			// 3. Structured JSON line to PHP error_log when verbose logging or error severity.
 			$wp_debug_log = defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG;
 			if ( 'error' === $level || ( $verbose_enabled && $wp_debug_log ) ) {
 				$encoded = wp_json_encode( $entry );
@@ -174,7 +204,7 @@ if ( ! class_exists( __NAMESPACE__ . '\MdsLogger', false ) ) {
 				}
 			}
 
-			// 3. Optional staging/production external error-monitoring hook (e.g. Sentry / GlitchTip).
+			// 4. Optional staging/production external error-monitoring hook (e.g. Sentry / GlitchTip).
 			if ( 'error' === $level && function_exists( 'do_action' ) ) {
 				do_action( 'mds_suite_error_reported', $safe_channel, $message, $safe_context );
 			}

@@ -71,9 +71,10 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 		 * @return void
 		 */
 		public static function register_admin_bar_node( \WP_Admin_Bar $wp_admin_bar ): void {
-			if ( ! self::can_view() ) {
+			if ( ! self::can_admin() ) {
 				return;
 			}
+			$enabled = self::is_enabled();
 
 			$wp_admin_bar->add_node(
 				array(
@@ -83,6 +84,7 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 					'parent' => 'top-secondary',
 					'meta'   => array(
 						'title' => esc_attr__( 'Open MDS Diagnostics', 'mds-backstage' ),
+						'class' => $enabled ? '' : 'mds-diagnostics-launcher-hidden',
 					),
 				)
 			);
@@ -94,16 +96,34 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 		 * @return void
 		 */
 		public static function enqueue_assets(): void {
-			if ( ! self::can_view() ) {
+			if ( ! self::can_admin() ) {
 				return;
 			}
 
-			$version = class_exists( '\MDS\SuiteSdk\SuiteSdkLoader' ) ? \MDS\SuiteSdk\SuiteSdkLoader::active_version() : '1.0.0';
+			$version   = class_exists( '\MDS\SuiteSdk\SuiteSdkLoader' ) ? \MDS\SuiteSdk\SuiteSdkLoader::active_version() : '1.0.0';
+			$ui_loader = (string) ( self::$config['ui_loader_file'] ?? '' );
+			if ( '' !== $ui_loader && file_exists( $ui_loader ) ) {
+				require_once $ui_loader;
+				if ( class_exists( '\MDS\AdminUi\AdminUiLoader' ) ) {
+					\MDS\AdminUi\AdminUiLoader::register(
+						\MDS\AdminUi\AdminUiLoader::VERSION,
+						(string) ( self::$config['ui_loader_url'] ?? '' ),
+						(string) ( self::$config['ui_loader_path'] ?? '' )
+					);
+				}
+			}
+			if ( class_exists( '\MDS\AdminUi\AdminUiLoader' ) ) {
+				\MDS\AdminUi\AdminUiLoader::enqueue();
+			}
 			wp_register_style( self::STYLE_HANDLE, false, array( 'admin-bar' ), $version );
 			wp_enqueue_style( self::STYLE_HANDLE );
 			wp_add_inline_style( self::STYLE_HANDLE, self::styles() );
 
-			wp_register_script( self::SCRIPT_HANDLE, false, array( 'wp-api-fetch' ), $version, true );
+			$deps = array( 'wp-api-fetch', 'wp-element' );
+			if ( wp_script_is( 'mds-admin-ui-js', 'enqueued' ) ) {
+				$deps[] = 'mds-admin-ui-js';
+			}
+			wp_register_script( self::SCRIPT_HANDLE, false, $deps, $version, true );
 			wp_enqueue_script( self::SCRIPT_HANDLE );
 			wp_add_inline_script( self::SCRIPT_HANDLE, self::script(), 'after' );
 		}
@@ -114,14 +134,13 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 		 * @return void
 		 */
 		public static function render_tray(): void {
-			if ( ! self::can_view() ) {
+			if ( ! self::can_admin() ) {
 				return;
 			}
 
 			$overview = self::overview();
 			?>
-			<div id="mds-diagnostics-backdrop" class="mds-diagnostics-backdrop" hidden></div>
-			<aside id="mds-diagnostics-panel" class="mds-diagnostics-tray" role="dialog" aria-modal="true" aria-labelledby="mds-diagnostics-title" tabindex="-1" data-ssot-endpoint="<?php echo esc_attr( (string) ( self::$config['ssot_endpoint'] ?? '' ) ); ?>" hidden>
+			<aside id="mds-diagnostics-panel" class="mds-diagnostics-tray" role="region" aria-labelledby="mds-diagnostics-title" data-ssot-endpoint="<?php echo esc_attr( (string) ( self::$config['ssot_endpoint'] ?? '' ) ); ?>" data-logs-endpoint="<?php echo esc_attr( (string) ( self::$config['logs_endpoint'] ?? '' ) ); ?>" data-tools-endpoint="<?php echo esc_attr( (string) ( self::$config['tools_endpoint'] ?? '' ) ); ?>" data-status-endpoint="<?php echo esc_attr( (string) ( self::$config['status_endpoint'] ?? '' ) ); ?>" data-enabled="<?php echo self::is_enabled() ? '1' : '0'; ?>" hidden>
 				<header class="mds-diagnostics-header">
 					<div>
 						<p class="mds-diagnostics-eyebrow"><?php esc_html_e( 'MDS Suite', 'mds-backstage' ); ?></p>
@@ -130,12 +149,18 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 					<button type="button" class="mds-diagnostics-close" aria-label="<?php esc_attr_e( 'Close Diagnostics', 'mds-backstage' ); ?>">&times;</button>
 				</header>
 				<nav class="mds-diagnostics-tabs" aria-label="<?php esc_attr_e( 'Diagnostics sections', 'mds-backstage' ); ?>">
-					<button type="button" class="is-active" data-mds-diagnostics-tab="overview" aria-current="page"><?php esc_html_e( 'Overview', 'mds-backstage' ); ?></button>
+					<button type="button" class="is-active" data-mds-diagnostics-tab="tools" aria-current="page"><?php esc_html_e( 'Tools', 'mds-backstage' ); ?></button>
+					<button type="button" data-mds-diagnostics-tab="logs" <?php disabled( empty( self::$config['logs_endpoint'] ) ); ?>><?php esc_html_e( 'Logs', 'mds-backstage' ); ?></button>
 					<button type="button" data-mds-diagnostics-tab="ssot" <?php disabled( empty( self::$config['ssot_endpoint'] ) ); ?>><?php esc_html_e( 'SSOT Compare', 'mds-backstage' ); ?></button>
-					<button type="button" data-mds-diagnostics-tab="spy"><?php esc_html_e( 'Function Spy', 'mds-backstage' ); ?></button>
+					<button type="button" data-mds-diagnostics-tab="about"><?php esc_html_e( 'About', 'mds-backstage' ); ?></button>
 				</nav>
-				<div class="mds-diagnostics-body" data-mds-diagnostics-pane="overview">
-					<p class="mds-diagnostics-intro"><?php esc_html_e( 'Safe health and connection context for this site. Use SSOT Compare for read-only value and storage mapping, or Function Spy for explicitly started page-session call tracing.', 'mds-backstage' ); ?></p>
+				<div class="mds-diagnostics-body" data-mds-diagnostics-pane="tools">
+					<p class="mds-diagnostics-intro"><?php esc_html_e( 'Run bounded connectivity, synchronization, and repair checks without leaving the current admin page.', 'mds-backstage' ); ?></p>
+					<div id="mds-diagnostics-tools" class="mds-diagnostics-tools" role="list"></div>
+					<div id="mds-diagnostics-tools-status" class="mds-diagnostics-compare-status" role="status" aria-live="polite"></div>
+				</div>
+				<div class="mds-diagnostics-body" data-mds-diagnostics-pane="about" hidden>
+					<p class="mds-diagnostics-intro"><?php esc_html_e( 'Reference information for this site and its active diagnostics runtime.', 'mds-backstage' ); ?></p>
 					<div class="mds-diagnostics-grid">
 						<?php foreach ( $overview as $item ) : ?>
 							<div class="mds-diagnostics-card">
@@ -149,8 +174,12 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 					</div>
 					<div class="mds-diagnostics-note">
 						<strong><?php esc_html_e( 'Privacy by default', 'mds-backstage' ); ?></strong>
-						<p><?php esc_html_e( 'This view does not store recordings, post values, credentials, or raw payloads. SSOT Compare exposes value names and sizes; Function Spy requires an explicit start action and clears on navigation.', 'mds-backstage' ); ?></p>
+						<p><?php esc_html_e( 'The toolkit does not expose credentials, raw request bodies, or unrestricted log files. Detailed logs remain local unless an active support workflow requests a bounded bundle.', 'mds-backstage' ); ?></p>
 					</div>
+				</div>
+				<div class="mds-diagnostics-body" data-mds-diagnostics-pane="logs" hidden>
+					<p class="mds-diagnostics-intro"><?php esc_html_e( 'Recent bounded MDS and WordPress/PHP events. Secrets and request payloads are removed before display.', 'mds-backstage' ); ?></p>
+					<div id="mds-diagnostics-log-collection"></div>
 				</div>
 				<div class="mds-diagnostics-body" data-mds-diagnostics-pane="ssot" hidden>
 					<p class="mds-diagnostics-intro"><?php esc_html_e( 'Compare the Distributor field across the current Release, Catalog Lookup request, Hub/Gateway SSOT, WooCommerce, and Spoke snapshots. This tool is read-only.', 'mds-backstage' ); ?></p>
@@ -167,16 +196,6 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 					<div id="mds-diagnostics-compare-status" class="mds-diagnostics-compare-status" role="status" aria-live="polite"></div>
 					<div id="mds-diagnostics-compare-results" class="mds-diagnostics-compare-results"></div>
 					<div id="mds-diagnostics-meta-audit" class="mds-diagnostics-meta-audit"></div>
-				</div>
-				<div class="mds-diagnostics-body" data-mds-diagnostics-pane="spy" hidden>
-					<p class="mds-diagnostics-intro"><?php esc_html_e( 'Record MDS-owned browser requests and server call boundaries for this page only. Payloads are redacted, capped, and discarded on navigation. Start recording before reproducing a Catalog Studio save.', 'mds-backstage' ); ?></p>
-					<div class="mds-diagnostics-spy-controls">
-						<button type="button" class="button button-primary" id="mds-diagnostics-spy-start"><?php esc_html_e( 'Start Recording', 'mds-backstage' ); ?></button>
-						<button type="button" class="button" id="mds-diagnostics-spy-stop" disabled><?php esc_html_e( 'Stop Recording', 'mds-backstage' ); ?></button>
-						<button type="button" class="button" id="mds-diagnostics-spy-clear"><?php esc_html_e( 'Clear', 'mds-backstage' ); ?></button>
-						<span id="mds-diagnostics-spy-status" role="status" aria-live="polite"><?php esc_html_e( 'Not recording', 'mds-backstage' ); ?></span>
-					</div>
-					<ol id="mds-diagnostics-spy-events" class="mds-diagnostics-spy-events"></ol>
 				</div>
 			</aside>
 			<?php
@@ -254,8 +273,23 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 		 *
 		 * @return bool
 		 */
-		private static function can_view(): bool {
+		private static function can_admin(): bool {
 			return is_user_logged_in() && current_user_can( 'manage_options' ) && is_admin_bar_showing();
+		}
+
+		/**
+		 * Check the currently effective diagnostics activation.
+		 *
+		 * @return bool
+		 */
+		private static function is_enabled(): bool {
+			$provider = self::$config['enabled_provider'] ?? null;
+			if ( is_callable( $provider ) ) {
+				return (bool) call_user_func( $provider );
+			}
+			return class_exists( DiagnosticsEngine::class )
+				? DiagnosticsEngine::is_debug_enabled()
+				: false;
 		}
 
 		/**
@@ -266,8 +300,8 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 		private static function styles(): string {
 			return <<<'CSS'
 #wpadminbar #wp-admin-bar-mds-diagnostics-tray > .ab-item{display:flex!important;align-items:center;gap:3px}
-.mds-diagnostics-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:99998}
-.mds-diagnostics-tray{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);z-index:99999;background:#f0f0f1;color:#1d2327;box-shadow:-12px 0 32px rgba(0,0,0,.25);overflow:auto;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#wpadminbar #wp-admin-bar-mds-diagnostics-tray.mds-diagnostics-launcher-hidden{display:none!important}
+.mds-diagnostics-tray{position:fixed;top:40px;right:12px;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 52px);z-index:99999;background:#f0f0f1;color:#1d2327;border:1px solid #8c8f94;border-radius:4px;box-shadow:0 8px 28px rgba(0,0,0,.25);overflow:auto;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .mds-diagnostics-header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;background:#1d2327;color:#fff;border-bottom:1px solid #3c434a}
 .mds-diagnostics-header h2{margin:0;color:#fff;font-size:22px;line-height:1.2}
 .mds-diagnostics-eyebrow{margin:0 0 3px;color:#c3c4c7;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
@@ -287,6 +321,13 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminBarTray', false ) ) {
 .mds-diagnostics-detail{color:#646970;font-size:12px}
 .mds-diagnostics-note{margin-top:16px;padding:14px;background:#f0f6fc;border-left:4px solid #2271b1;border-radius:4px}
 .mds-diagnostics-note p{margin:4px 0 0}
+.mds-diagnostics-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.mds-diagnostics-tool{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:13px;background:#fff;border:1px solid #dcdcde;border-left:4px solid #2271b1;border-radius:6px}
+.mds-diagnostics-tool.is-danger{border-left-color:#b32d2e}
+.mds-diagnostics-tool h3{margin:0;font-size:14px}
+.mds-diagnostics-tool p{flex:1;margin:0;color:#50575e;font-size:12px}
+.mds-diagnostics-tool .button{margin-top:4px}
+.mds-diagnostics-log-collection .mds-ui-collection{max-width:none}
 .mds-diagnostics-compare-controls{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .mds-diagnostics-compare-controls label{display:flex;flex-direction:column;gap:3px;font-weight:600}
 .mds-diagnostics-compare-controls input{width:110px;padding:6px 8px}
@@ -329,38 +370,39 @@ CSS;
 	'use strict';
 	var launcher = document.querySelector('#wp-admin-bar-mds-diagnostics-tray .ab-item');
 	var panel = document.getElementById('mds-diagnostics-panel');
-	var backdrop = document.getElementById('mds-diagnostics-backdrop');
-	if (!launcher || !panel || !backdrop) { return; }
+	if (!launcher || !panel) { return; }
 	var lastFocus = null;
-	var previousOverflow = '';
 	var endpoint = panel.dataset.ssotEndpoint || '';
-	var spyRecording = false;
-	var spyEvents = [];
-	function focusables() {
-		return Array.prototype.slice.call(panel.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'));
-	}
+	var logsEndpoint = panel.dataset.logsEndpoint || '';
+	var toolsEndpoint = panel.dataset.toolsEndpoint || '';
+	var statusEndpoint = panel.dataset.statusEndpoint || '';
+	var toolkitEnabled = panel.dataset.enabled === '1';
+	var logRoot = null;
+	var toolsLoaded = false;
 	function openPanel(event) {
 		if (event) { event.preventDefault(); }
+		if (!toolkitEnabled) { refreshToolkitAvailability(); return; }
+		if (!panel.hidden) { closePanel(); return; }
 		lastFocus = document.activeElement;
-		previousOverflow = document.body.style.overflow;
 		panel.hidden = false;
-		backdrop.hidden = false;
-		document.body.style.overflow = 'hidden';
 		launcher.setAttribute('aria-expanded', 'true');
-		panel.focus();
+		panel.querySelector('.mds-diagnostics-close').focus();
+		loadTools();
 	}
 	function closePanel() {
 		panel.hidden = true;
-		backdrop.hidden = true;
-		document.body.style.overflow = previousOverflow;
 		launcher.setAttribute('aria-expanded', 'false');
 		if (lastFocus && typeof lastFocus.focus === 'function') { lastFocus.focus(); }
 	}
 	launcher.setAttribute('aria-controls', 'mds-diagnostics-panel');
 	launcher.setAttribute('aria-expanded', 'false');
+	launcher.setAttribute('aria-haspopup', 'true');
 	launcher.addEventListener('click', openPanel);
 	panel.querySelector('.mds-diagnostics-close').addEventListener('click', closePanel);
-	backdrop.addEventListener('click', closePanel);
+	document.addEventListener('click', function(event){
+		if (panel.hidden || panel.contains(event.target) || launcher.contains(event.target)) { return; }
+		closePanel();
+	});
 	panel.querySelectorAll('[data-mds-diagnostics-tab]').forEach(function(button){
 		button.addEventListener('click', function(){
 			var target = button.dataset.mdsDiagnosticsTab;
@@ -369,11 +411,158 @@ CSS;
 				if (tab === button) { tab.setAttribute('aria-current', 'page'); }
 				else { tab.removeAttribute('aria-current'); }
 			});
+			function refreshToolkitAvailability() {
+				if (!statusEndpoint || !window.wp || !window.wp.apiFetch) { return; }
+				window.wp.apiFetch({ path: statusEndpoint }).then(function(data){
+					var policy = data.policy || data;
+					toolkitEnabled = !!(policy.active || policy.enabled);
+					var launcherNode = document.getElementById('wp-admin-bar-mds-diagnostics-tray');
+					if (launcherNode) { launcherNode.classList.toggle('mds-diagnostics-launcher-hidden', !toolkitEnabled); }
+					if (!toolkitEnabled && !panel.hidden) { closePanel(); }
+				}).catch(function(){});
+			}
+			window.setInterval(refreshToolkitAvailability, 10000);
+			refreshToolkitAvailability();
 			panel.querySelectorAll('[data-mds-diagnostics-pane]').forEach(function(pane){
 				pane.hidden = pane.dataset.mdsDiagnosticsPane !== target;
 			});
+			if (target === 'tools') { loadTools(); }
+			if (target === 'logs') { mountLogCollection(); }
 		});
 	});
+	function loadTools() {
+		var host = document.getElementById('mds-diagnostics-tools');
+		var status = document.getElementById('mds-diagnostics-tools-status');
+		if (!host || !status || toolsLoaded || !toolsEndpoint || !window.wp || !window.wp.apiFetch) {
+			return;
+		}
+		toolsLoaded = true;
+		status.textContent = 'Loading available tools…';
+		window.wp.apiFetch({ path: toolsEndpoint }).then(function(data){
+			host.textContent = '';
+			(data.tools || []).forEach(function(tool){
+				var card = document.createElement('article');
+				card.className = 'mds-diagnostics-tool' + (tool.dangerous ? ' is-danger' : '');
+				var title = document.createElement('h3');
+				title.textContent = tool.title || tool.id;
+				var description = document.createElement('p');
+				description.textContent = tool.description || '';
+				var button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'button ' + (tool.dangerous ? 'button-secondary' : 'button-primary');
+				button.textContent = tool.label || 'Run';
+				button.addEventListener('click', function(){
+					if (tool.confirm && ! window.confirm(tool.confirm)) { return; }
+					button.disabled = true;
+					status.textContent = 'Running ' + title.textContent + '…';
+					window.wp.apiFetch({ path: toolsEndpoint, method: 'POST', data: { action: tool.id } }).then(function(result){
+						status.textContent = (result.message || title.textContent + ' completed.');
+					}).catch(function(error){
+						status.textContent = (error && error.message) || title.textContent + ' failed.';
+					}).finally(function(){ button.disabled = false; });
+				});
+				card.appendChild(title);
+				card.appendChild(description);
+				card.appendChild(button);
+				host.appendChild(card);
+			});
+			status.textContent = host.children.length ? 'Select a tool to run a bounded check or repair.' : 'No tools are available for this site role.';
+		}).catch(function(error){
+			toolsLoaded = false;
+			status.textContent = (error && error.message) || 'Diagnostic tools could not be loaded.';
+		});
+	}
+	function mountLogCollection() {
+		var host = document.getElementById('mds-diagnostics-log-collection');
+		if (!host || logRoot || !logsEndpoint || !window.wp || !window.wp.element || !window.wp.apiFetch) { return; }
+		var CollectionView = window.MdsAdminUi && window.MdsAdminUi.CollectionView;
+		if (!CollectionView) {
+			host.textContent = 'The shared CollectionView is unavailable. Reload or update the MDS Admin UI SDK.';
+			return;
+		}
+		var el = window.wp.element.createElement;
+		function LogsCollection() {
+			var state = window.wp.element.useState([]);
+			var items = state[0];
+			var setItems = state[1];
+			var queryState = window.wp.element.useState({ search: '', level: 'error', source: '', event_type: '' });
+			var query = queryState[0];
+			var setQuery = queryState[1];
+			var loadingState = window.wp.element.useState(true);
+			var loading = loadingState[0];
+			var setLoading = loadingState[1];
+			var errorState = window.wp.element.useState('');
+			var error = errorState[0];
+			var setError = errorState[1];
+			function refresh() {
+				setLoading(true);
+				setError('');
+				window.wp.apiFetch({ path: logsEndpoint + (logsEndpoint.indexOf('?') === -1 ? '?' : '&') + 'limit=200' }).then(function(data){
+					var next = data.events || data.incidents || [];
+					setItems(next.map(function(item,index){ return Object.assign({
+						id: item.event_uuid || item.fingerprint || String(index),
+						level: item.level || item.severity || 'info',
+						source: item.source || item.actor_type || 'gateway',
+						event_type: item.event_type || item.action || item.code || 'event',
+						summary: item.summary || item.message || item.action || 'No summary.'
+					}, item); }));
+				}).catch(function(err){ setError((err && err.message) || 'Logs could not be loaded.'); }).finally(function(){ setLoading(false); });
+			}
+			window.wp.element.useEffect(function(){ refresh(); }, []);
+			var sourceOptions = Array.from(new Set(items.map(function(item){ return item.source || ''; }).filter(Boolean))).sort();
+			var typeOptions = Array.from(new Set(items.map(function(item){ return item.event_type || item.code || ''; }).filter(Boolean))).sort();
+			var filtered = items.filter(function(item){
+				var term = String(query.search || '').toLowerCase();
+				var haystack = JSON.stringify([item.summary, item.message, item.code, item.event_type, item.source, item.context]).toLowerCase();
+				return (!query.level || (item.level || '').toLowerCase() === query.level) &&
+					(!query.source || item.source === query.source) &&
+					(!query.event_type || (item.event_type || item.code) === query.event_type) &&
+					(!term || haystack.indexOf(term) !== -1);
+			});
+			function dateValue(value) {
+				if (!value) { return '—'; }
+				var time = typeof value === 'number' ? value * 1000 : value;
+				var date = new Date(time);
+				return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+			}
+			return el('div', { className: 'mds-diagnostics-log-collection' },
+				el('div', { className: 'mds-diagnostics-compare-controls' },
+					el('button', { type: 'button', className: 'button button-primary', disabled: loading, onClick: refresh }, loading ? 'Loading…' : 'Refresh Logs')
+				),
+				error ? el('div', { className: 'notice notice-error inline' }, el('p', null, error)) : null,
+				el(CollectionView, {
+					collectionId: 'diagnostics-logs',
+					ariaLabel: 'Diagnostic logs',
+					items: filtered,
+					fields: [
+						{ id: 'occurred_at', label: 'Time', render: function(props){ return dateValue(props.item.occurred_at || props.item.created_at || props.item.last_seen); }, getValue: function(item){ return dateValue(item.occurred_at || item.created_at || item.last_seen); } },
+						{ id: 'level', label: 'Level', getValue: function(item){ return String(item.level || 'info').toUpperCase(); } },
+						{ id: 'source', label: 'Source', getValue: function(item){ return item.source || 'wordpress-php'; } },
+						{ id: 'event_type', label: 'Event', getValue: function(item){ return item.event_type || item.code || 'event'; } },
+						{ id: 'summary', label: 'Summary', getValue: function(item){ return item.summary || item.message || 'No summary.'; } }
+					],
+					search: { id: 'search', label: 'Search logs', placeholder: 'Message, event, source, or detail…' },
+					filters: [
+						{ id: 'level', label: 'Level', options: [{label:'All levels',value:''},{label:'Critical',value:'critical'},{label:'Error',value:'error'},{label:'Warning',value:'warning'},{label:'Info',value:'info'},{label:'Debug',value:'debug'}] },
+						{ id: 'source', label: 'Source', options: [{label:'All sources',value:''}].concat(sourceOptions.map(function(value){ return {label:value,value:value}; })) },
+						{ id: 'event_type', label: 'Event type', options: [{label:'All event types',value:''}].concat(typeOptions.map(function(value){ return {label:value,value:value}; })) }
+					],
+					query: query,
+					onQueryChange: setQuery,
+					loading: loading,
+					emptyState: el('p', { className: 'description' }, query.level === 'error' ? 'No error logs match the active filters.' : 'No logs match the active filters.')
+				})
+			);
+		}
+		if (window.wp.element.createRoot) {
+			var root = window.wp.element.createRoot(host);
+			logRoot = root;
+			root.render(el(LogsCollection));
+		} else {
+			logRoot = host;
+			window.wp.element.render(el(LogsCollection), host);
+		}
+	}
 	function addRow(group, row) {
 		var item = document.createElement('div');
 		item.className = 'mds-diagnostics-compare-row' + (row.tone ? ' is-' + row.tone : '');
@@ -463,89 +652,9 @@ CSS;
 	var compareSpokesButton = document.getElementById('mds-diagnostics-compare-spokes');
 	if (compareButton) { compareButton.addEventListener('click', function(){ compare(false); }); }
 	if (compareSpokesButton) { compareSpokesButton.addEventListener('click', function(){ compare(true); }); }
-	function renderSpy() {
-		var list = document.getElementById('mds-diagnostics-spy-events');
-		var start = document.getElementById('mds-diagnostics-spy-start');
-		var stop = document.getElementById('mds-diagnostics-spy-stop');
-		var status = document.getElementById('mds-diagnostics-spy-status');
-		start.disabled = spyRecording;
-		stop.disabled = !spyRecording;
-		status.textContent = spyRecording ? 'Recording (' + spyEvents.length + ' events)' : 'Not recording';
-		list.textContent = '';
-		var counts = {};
-		spyEvents.forEach(function(event){
-			if (event.phase === 'begin' || event.phase === 'event') {
-				counts[event.name] = (counts[event.name] || 0) + 1;
-			}
-		});
-		spyEvents.slice().reverse().forEach(function(event){
-			var item = document.createElement('li');
-			item.className = 'mds-diagnostics-spy-event is-' + (event.outcome === 'error' ? 'error' : (event.phase || 'event'));
-			var head = document.createElement('div');
-			head.className = 'mds-diagnostics-spy-event-head';
-			var name = document.createElement('span');
-			name.textContent = (event.name || 'event') + (counts[event.name] > 1 && (event.phase === 'begin' || event.phase === 'event') ? ' ×' + counts[event.name] : '');
-			var timing = document.createElement('span');
-			timing.textContent = event.duration_ms !== undefined ? event.duration_ms + ' ms' : (event.at ? new Date(event.at).toLocaleTimeString() : '');
-			head.appendChild(name);
-			head.appendChild(timing);
-			item.appendChild(head);
-			var detail = event.detail;
-			if (detail && Object.keys(detail).length) {
-				var pre = document.createElement('pre');
-				pre.textContent = JSON.stringify(detail, null, 2);
-				item.appendChild(pre);
-			}
-			list.appendChild(item);
-		});
-	}
-	document.getElementById('mds-diagnostics-spy-start').addEventListener('click', function(){ spyRecording = true; spyEvents = []; renderSpy(); });
-	document.getElementById('mds-diagnostics-spy-stop').addEventListener('click', function(){ spyRecording = false; renderSpy(); });
-	document.getElementById('mds-diagnostics-spy-clear').addEventListener('click', function(){ spyEvents = []; renderSpy(); });
-	if (window.wp && window.wp.apiFetch && typeof window.wp.apiFetch.use === 'function') {
-		window.wp.apiFetch.use(function(options, next){
-			if (!spyRecording) { return next(options); }
-			var traceId = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now());
-			var started = window.performance ? performance.now() : Date.now();
-			options.headers = Object.assign({}, options.headers || {}, { 'X-MDS-Diagnostics-Trace': traceId });
-			var requestName = (options.method || 'GET') + ' ' + (options.path || options.url || '');
-			return next(options).then(function(response){
-				var duration = Math.round((window.performance ? performance.now() : Date.now()) - started);
-				spyEvents.push({ phase: 'finish', name: requestName, at: Date.now(), duration_ms: duration, outcome: 'success', detail: {} });
-				var trace = response && response._mds_diagnostics_trace;
-				if (trace && Array.isArray(trace.events)) {
-					trace.events.forEach(function(event){
-						spyEvents.push({
-							phase: event.phase || 'event',
-							name: event.name || 'Server call',
-							at: event.timestamp ? event.timestamp * 1000 : Date.now(),
-							duration_ms: event.duration_ms,
-							outcome: event.outcome,
-							detail: event.detail || {},
-						});
-					});
-				}
-				spyEvents = spyEvents.slice(-150);
-				renderSpy();
-				return response;
-			}).catch(function(error){
-				spyEvents.push({ phase: 'finish', name: requestName, at: Date.now(), duration_ms: Math.round((window.performance ? performance.now() : Date.now()) - started), outcome: 'error', detail: { message: (error && error.message) || 'Request failed' } });
-				renderSpy();
-				throw error;
-			});
-		});
-	}
-	renderSpy();
 	document.addEventListener('keydown', function(event){
 		if (panel.hidden) { return; }
-		if (event.key === 'Escape') { closePanel(); return; }
-		if (event.key !== 'Tab') { return; }
-		var items = focusables();
-		if (!items.length) { return; }
-		var first = items[0];
-		var last = items[items.length - 1];
-		if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-		else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+		if (event.key === 'Escape') { closePanel(); }
 	});
 })();
 JS;

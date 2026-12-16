@@ -29,9 +29,10 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminUiLoader', false ) ) {
 	 */
 	final class AdminUiLoader {
 
-		public const VERSION             = '2.30.0';
+		public const VERSION             = '2.32.0';
 		public const STYLE_HANDLE        = 'mds-admin-ui-css';
 		public const SCRIPT_HANDLE       = 'mds-admin-ui-js';
+		public const TRANSPORT_HANDLE    = 'mds-admin-transport-js';
 		public const ENTITLEMENTS_HANDLE = 'mds-entitlements-js';
 		public const DIAGNOSTICS_HANDLE  = 'mds-diagnostics-js';
 
@@ -105,6 +106,10 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminUiLoader', false ) ) {
 				$ui_deps[] = self::ENTITLEMENTS_HANDLE;
 			}
 
+			if ( self::enqueue_transport() ) {
+				$ui_deps[] = self::TRANSPORT_HANDLE;
+			}
+
 			$js_file = self::$best_path . 'mds-admin-ui.js';
 			if ( file_exists( $js_file ) ) {
 				wp_enqueue_script(
@@ -166,6 +171,29 @@ if ( ! class_exists( __NAMESPACE__ . '\AdminUiLoader', false ) ) {
 				}
 			}
 
+			return true;
+		}
+
+		/**
+		 * Enqueue the transport without loading presentation components.
+		 *
+		 * @return bool
+		 */
+		public static function enqueue_transport(): bool {
+			if ( '' === self::$best_url || '' === self::$best_path ) {
+				return false;
+			}
+			$transport_file = self::$best_path . 'mds-admin-transport.js';
+			if ( ! file_exists( $transport_file ) ) {
+				return false;
+			}
+			wp_enqueue_script(
+				self::TRANSPORT_HANDLE,
+				self::$best_url . 'mds-admin-transport.js',
+				array( 'wp-api-fetch' ),
+				self::$best_version . '.' . (string) filemtime( $transport_file ),
+				true
+			);
 			return true;
 		}
 
