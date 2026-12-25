@@ -9,8 +9,6 @@
 	} = wp.element;
 	const {
 		Button,
-		Card,
-		CardBody,
 		Modal,
 		Notice,
 		SearchControl,
@@ -21,8 +19,10 @@
 		ToggleControl,
 	} = wp.components;
 	const { __, sprintf } = wp.i18n;
-	const SettingsDeck = window.MdsAdminUi && window.MdsAdminUi.SettingsDeck;
+	const SettingsSection =
+		window.MdsAdminUi && window.MdsAdminUi.SettingsSection;
 	const EditorTabs = window.MdsAdminUi && window.MdsAdminUi.EditorTabs;
+	const EditorSlot = window.MdsAdminUi && window.MdsAdminUi.EditorSlot;
 	const FieldLabel = window.MdsAdminUi && window.MdsAdminUi.FieldLabel;
 	const fieldLabel = ( label, tooltip ) =>
 		FieldLabel ? el( FieldLabel, { label, tooltip } ) : label;
@@ -124,33 +124,26 @@
 		);
 	}
 
-	function EditorSettingsDeck( { screenId, sections, columns = 2 } ) {
-		if ( SettingsDeck ) {
-			return el( SettingsDeck, {
-				screenId,
-				preferencePath: '/mds/v1/settings-layout',
-				columns,
-				sections,
-			} );
+	function EditorSectionStack( { sections } ) {
+		if ( ! SettingsSection ) {
+			return null;
 		}
 		return el(
-			Fragment,
-			null,
+			'div',
+			{ className: 'mds-ui-settings-content mds-artist-section-stack' },
 			sections.map( ( section ) =>
 				el(
-					Card,
-					{ key: section.id, className: 'mds-editor-card' },
-					el(
-						CardBody,
-						null,
-						section.title &&
-							el(
-								'h3',
-								{ className: 'mds-card-subheading' },
-								section.title
-							),
-						section.render()
-					)
+					SettingsSection,
+					{
+						key: section.id,
+						title: section.title,
+						description: section.description || '',
+						className:
+							'mds-artist-section mds-artist-section-' +
+							section.id,
+						columns: section.columns || 1,
+					},
+					section.render()
 				)
 			)
 		);
@@ -181,10 +174,78 @@
 		} );
 	}
 
+	const artistIdentifiersRegistry =
+		window.MdsAdminUi && window.MdsAdminUi.ExtensionRegistry;
+	const artistIdentifiersFilters = { postType: 'artist', context: 'edit' };
+	const canSubscribeArtistIdentifiers =
+		EditorSlot &&
+		artistIdentifiersRegistry &&
+		typeof artistIdentifiersRegistry.getEditorContributions ===
+			'function' &&
+		typeof artistIdentifiersRegistry.subscribeEditorContributions ===
+			'function';
+	const readArtistIdentifierContributions = () =>
+		canSubscribeArtistIdentifiers
+			? artistIdentifiersRegistry.getEditorContributions(
+					'release-studio',
+					'artist.identifiers-royalties',
+					artistIdentifiersFilters
+			  )
+			: [];
+
+	function ArtistIdentifiersSection() {
+		const [ contributions, setContributions ] = useState(
+			readArtistIdentifierContributions
+		);
+		useEffect( () => {
+			if ( ! canSubscribeArtistIdentifiers ) {
+				return undefined;
+			}
+			const unsubscribe =
+				artistIdentifiersRegistry.subscribeEditorContributions(
+					'release-studio',
+					'artist.identifiers-royalties',
+					artistIdentifiersFilters,
+					setContributions
+				);
+			setContributions( readArtistIdentifierContributions() );
+			return unsubscribe;
+		}, [] );
+
+		if ( ! canSubscribeArtistIdentifiers || ! contributions.length ) {
+			return null;
+		}
+
+		return el( EditorSectionStack, {
+			sections: [
+				{
+					id: 'artist-identifiers-royalties',
+					title: __(
+						'Identifiers & Royalties',
+						'mds-release-studio'
+					),
+					render: () =>
+						el( EditorSlot, {
+							core: 'release-studio',
+							slot: 'artist.identifiers-royalties',
+							postType: 'artist',
+							context: 'edit',
+							renderContext: { postId: data.postId },
+						} ),
+				},
+			],
+		} );
+	}
+
 	function ArtistWorkspace() {
+		const requestedTab = new URLSearchParams(
+			window.location.search || ''
+		).get( 'mds_rs_tab' );
 		const initialTab =
 			window.location.hash === '#mds_artist_release_routing'
 				? 'routing'
+				: [ 'about', 'routing' ].includes( requestedTab )
+				? requestedTab
 				: data.defaultTab || 'about';
 		const [ activeTab, setActiveTab ] = useState( initialTab );
 
@@ -203,6 +264,10 @@
 		);
 		const [ contactNotes, setContactNotes ] = useState(
 			data.contactNotes || ''
+		);
+		const [ labelOptions, setLabelOptions ] = useState( [] );
+		const [ artistLabelId, setArtistLabelId ] = useState(
+			String( data.artistLabelId || '' )
 		);
 		const [ homepageRouting, setHomepageRouting ] = useState(
 			Boolean( data.homepageRouting )
@@ -239,6 +304,21 @@
 		const [ previewRes, setPreviewRes ] = useState( null );
 		const [ previewTick, setPreviewTick ] = useState( 0 );
 		const [ viewport, setViewport ] = useState( 'desktop' );
+
+		useEffect( () => {
+			wp.apiFetch( {
+				path: '/mds/v1/labels',
+				mdsTransport: { cache: 'boot', tag: 'mds-labels' },
+			} )
+				.then( ( response ) =>
+					setLabelOptions(
+						Array.isArray( response && response.labels )
+							? response.labels
+							: []
+					)
+				)
+				.catch( () => setLabelOptions( [] ) );
+		}, [] );
 
 		// Bridge for companion plugins (e.g. MDS Metadata) to update Artist profile fields.
 		useEffect( () => {
@@ -754,6 +834,11 @@
 					name: 'artist_contact',
 					value: contactNotes,
 				} ),
+				el( 'input', {
+					type: 'hidden',
+					name: 'artist_label_id',
+					value: artistLabelId,
+				} ),
 				homepageRouting &&
 					el( 'input', {
 						type: 'hidden',
@@ -766,6 +851,15 @@
 					value: artistPolicy,
 				} )
 			),
+
+			EditorSlot &&
+				el( EditorSlot, {
+					core: 'release-studio',
+					slot: 'artist.context-actions',
+					postType: 'artist',
+					context: 'edit',
+					renderContext: { postId: data.postId },
+				} ),
 
 			el(
 				EditorTabs || TabPanel,
@@ -793,9 +887,7 @@
 								className: 'mds-release-tab-body',
 								hidden: currentTab !== 'about',
 							},
-							el( EditorSettingsDeck, {
-								screenId: 'artist-about',
-								columns: 2,
+							el( EditorSectionStack, {
 								sections: [
 									{
 										id: 'artist-biography',
@@ -803,8 +895,48 @@
 											'Biography',
 											'mds-release-studio'
 										),
-										span: 'full',
 										render: () => el( BioEditorSlot ),
+									},
+									{
+										id: 'active-label',
+										title: __(
+											'Label',
+											'mds-release-studio'
+										),
+										render: () =>
+											el( SelectControl, {
+												...fieldLabelProps(
+													__(
+														'Active Label',
+														'mds-release-studio'
+													),
+													__(
+														'Changing this Label updates the Artist roster only. Existing Releases keep their original Label ownership.',
+														'mds-release-studio'
+													)
+												),
+												value: artistLabelId,
+												options: [
+													{
+														label: __(
+															'No active Label',
+															'mds-release-studio'
+														),
+														value: '',
+													},
+													...labelOptions.map(
+														( label ) => ( {
+															label: label.name,
+															value: String(
+																label.id
+															),
+														} )
+													),
+												],
+												onChange: setArtistLabelId,
+												__next40pxDefaultSize: true,
+												__nextHasNoMarginBottom: true,
+											} ),
 									},
 									{
 										id: 'official-website-store',
@@ -1031,7 +1163,8 @@
 											),
 									},
 								],
-							} )
+							} ),
+							el( ArtistIdentifiersSection )
 						),
 						el(
 							'div',
@@ -1039,9 +1172,7 @@
 								className: 'mds-release-tab-body',
 								hidden: currentTab !== 'routing',
 							},
-							el( EditorSettingsDeck, {
-								screenId: 'artist-discography-routing',
-								columns: 1,
+							el( EditorSectionStack, {
 								sections: [
 									{
 										id: 'default-routing-policy',
@@ -1049,7 +1180,6 @@
 											'Default Routing Policy',
 											'mds-release-studio'
 										),
-										span: 'full',
 										render: () =>
 											el(
 												'div',
@@ -1084,7 +1214,6 @@
 											'Bulk Routing Action',
 											'mds-release-studio'
 										),
-										span: 'full',
 										render: () =>
 											releases.length === 0
 												? el(

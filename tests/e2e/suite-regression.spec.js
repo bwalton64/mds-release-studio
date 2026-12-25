@@ -165,14 +165,11 @@ test( 'Full 7-Plugin UI E2E Regression (Agency -> Pro -> Free)', async ( {
 					page,
 					'http://bgw-dev.local/wp-admin/options-general.php?page=mds-system-manager',
 					tier,
-					'Backstage SPA (6 tabs)',
+					'System Manager SPA (3 tabs)',
 					[
-						'Dashboard',
-						'Topology & Sync',
-						'Spoke Management',
-						'Catalog & Rights',
-						'White-Label Studio',
-						'Settings',
+						'Overview',
+						'Sites & Sync',
+						'Plugins',
 					]
 				)
 			);

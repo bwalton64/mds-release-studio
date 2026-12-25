@@ -88,7 +88,7 @@ final class ComponentRegistry {
 				}
 				$namespace         = explode( '/', $name, 2 )[0];
 				$title             = isset( $block_type->title ) ? (string) $block_type->title : self::humanize( $name );
-				$excluded          = 'mds-docs' === $namespace;
+				$excluded          = in_array( $namespace, array( 'mds-backstage', 'mds-catalog', 'mds-docs', 'mds-rights' ), true );
 				$components[ $id ] = array(
 					'id'           => $id,
 					'block_name'   => $name,
@@ -100,7 +100,9 @@ final class ComponentRegistry {
 					'discovered'   => true,
 					'excluded'     => $excluded,
 					'availability' => $excluded ? 'excluded' : 'pending',
-					'description'  => 'Discovered from an active MDS companion block.',
+					'description'  => $excluded
+						? 'This block belongs to a business workflow and is intentionally excluded from Design Studio.'
+						: 'Discovered from an active MDS companion block.',
 					'fields'       => array(),
 				);
 			}

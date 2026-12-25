@@ -23,6 +23,7 @@
 	} = wp.components;
 	const SettingsDeck = window.MdsAdminUi && window.MdsAdminUi.SettingsDeck;
 	const EditorTabs = window.MdsAdminUi && window.MdsAdminUi.EditorTabs;
+	const EditorSlot = window.MdsAdminUi && window.MdsAdminUi.EditorSlot;
 	const FieldLabel = window.MdsAdminUi && window.MdsAdminUi.FieldLabel;
 	const fieldLabel = ( label, tooltip ) =>
 		FieldLabel ? el( FieldLabel, { label, tooltip } ) : label;
@@ -83,6 +84,14 @@
 	const mountTarget = document.getElementById( 'mds-release-editor-root' );
 	if ( ! data || ! mountTarget ) {
 		return;
+	}
+
+	const coverBox = document.getElementById( 'postimagediv' );
+	const artworkTarget =
+		EditorSlot && coverBox ? document.createElement( 'div' ) : null;
+	if ( artworkTarget ) {
+		artworkTarget.id = 'mds-release-artwork-slot';
+		coverBox.insertAdjacentElement( 'afterend', artworkTarget );
 	}
 
 	function escapeHtml( str ) {
@@ -212,8 +221,53 @@
 		return el( 'span', { ref: hostRef, className: 'mds-woo-slot-host' } );
 	}
 
+	function streamingLinkIssue( row, existing ) {
+		if ( ! row || typeof row !== 'object' ) {
+			return 'invalid';
+		}
+		const provider = String( row.provider || '' ).toLowerCase().replace( /[\s_-]+/g, '' );
+		const url = String( row.url || '' ).trim().toLowerCase();
+		if ( ! provider ) {
+			return 'invalid';
+		}
+		try {
+			const parsed = new URL( url );
+			if ( ! [ 'http:', 'https:' ].includes( parsed.protocol ) || ! parsed.hostname ) {
+				return 'invalid';
+			}
+		} catch ( error ) {
+			return 'invalid';
+		}
+		if ( existing.some( ( item ) => String( item.url || '' ).trim().toLowerCase() === url ) ) {
+			return 'existing-url';
+		}
+		// Older records use compact provider IDs such as "applemusic".
+		if ( existing.some( ( item ) => String( item.provider || '' ).toLowerCase().replace( /[\s_-]+/g, '' ) === provider ) ) {
+			return 'existing-platform';
+		}
+		return '';
+	}
+
 	function ReleaseWorkspace() {
 		const [ upcEan, setUpcEan ] = useState( data.upcEan || '' );
+		const upcEanRef = useRef( upcEan );
+		function setUpcEanDraft( value ) {
+			upcEanRef.current = value;
+			setUpcEan( value );
+		}
+		function applyReservedUpc( value ) {
+			if (
+				! Number.isSafeInteger( Number( data.postId ) ) ||
+				Number( data.postId ) < 1 ||
+				String( upcEanRef.current || '' ) !== '' ||
+				typeof value !== 'string' ||
+				! /^\d{12,13}$/.test( value )
+			) {
+				return false;
+			}
+			setUpcEanDraft( value );
+			return true;
+		}
 		const [ releaseType, setReleaseType ] = useState(
 			String( data.releaseType || '' )
 		);
@@ -229,6 +283,10 @@
 		);
 		const [ recordLabel, setRecordLabel ] = useState(
 			data.recordLabel || ''
+		);
+		const [ labelOptions, setLabelOptions ] = useState( [] );
+		const [ releaseLabelId, setReleaseLabelId ] = useState(
+			String( data.releaseLabelId || '' )
 		);
 		const [ distributor, setDistributor ] = useState(
 			data.distributor || ''
@@ -353,8 +411,30 @@
 		const [ previewRes, setPreviewRes ] = useState( null );
 		const [ previewTick, setPreviewTick ] = useState( 0 );
 		const [ viewport, setViewport ] = useState( 'desktop' );
-		const initialTab = data.defaultTab || 'about';
+		const requestedTab = new URLSearchParams(
+			( window.location && window.location.search ) || ''
+		).get( 'mds_rs_tab' );
+		const initialTab = [ 'about', 'streaming', 'commerce' ].includes(
+			requestedTab
+		)
+			? requestedTab
+			: data.defaultTab || 'about';
 		const [ activeTab, setActiveTab ] = useState( initialTab );
+
+		useEffect( () => {
+			wp.apiFetch( {
+				path: '/mds/v1/labels',
+				mdsTransport: { cache: 'boot', tag: 'mds-labels' },
+			} )
+				.then( ( response ) =>
+					setLabelOptions(
+						Array.isArray( response && response.labels )
+							? response.labels
+							: []
+					)
+				)
+				.catch( () => setLabelOptions( [] ) );
+		}, [] );
 
 		const searchTimerRef = useRef( null );
 		const searchControllerRef = useRef( null );
@@ -476,7 +556,7 @@
 					return;
 				}
 				if ( typeof detail.upc_ean === 'string' ) {
-					setUpcEan( detail.upc_ean );
+					setUpcEanDraft( detail.upc_ean );
 				}
 				if (
 					typeof detail.release_type === 'string' ||
@@ -1092,10 +1172,7 @@
 			return [
 				{
 					id: 'legal-notices',
-					title: __(
-						'Copyright & Legal Notices',
-						'mds-release-studio'
-					),
+					title: __( 'Rights & Ownership', 'mds-release-studio' ),
 					span: 'full',
 					render: () =>
 						el(
@@ -1195,7 +1272,16 @@
 									} ),
 								__next40pxDefaultSize: true,
 								__nextHasNoMarginBottom: true,
-							} )
+							} ),
+							EditorSlot &&
+								el( EditorSlot, {
+									core: 'release-studio',
+									slot: 'release.rights-ownership',
+									postType: 'release',
+									context: 'edit',
+									renderContext: { postId: data.postId },
+									className: 'mds-editor-field--full',
+								} )
 						),
 				},
 			];
@@ -1324,7 +1410,15 @@
 										__nextHasNoMarginBottom: true,
 									} );
 								} )
-							)
+							),
+							EditorSlot &&
+								el( EditorSlot, {
+									core: 'release-studio',
+									slot: 'release.research',
+									postType: 'release',
+									context: 'edit',
+									renderContext: { postId: data.postId },
+								} )
 						),
 				},
 			];
@@ -1360,6 +1454,11 @@
 					type: 'hidden',
 					name: 'record_label',
 					value: recordLabel,
+				} ),
+				el( 'input', {
+					type: 'hidden',
+					name: 'release_label_id',
+					value: releaseLabelId,
 				} ),
 				el( 'input', {
 					type: 'hidden',
@@ -1473,6 +1572,43 @@
 				)
 			),
 
+			EditorSlot &&
+				el( EditorSlot, {
+					core: 'release-studio',
+					slot: 'release.context-actions',
+					postType: 'release',
+					context: 'edit',
+					renderContext: { postId: data.postId },
+				} ),
+
+			EditorSlot &&
+				el( EditorSlot, {
+					core: 'release-studio',
+					slot: 'release.readiness',
+					postType: 'release',
+					context: 'edit',
+					renderContext: { postId: data.postId },
+				} ),
+
+			EditorSlot &&
+				el( EditorSlot, {
+					core: 'release-studio',
+					slot: 'release.tracklist',
+					postType: 'release',
+					context: 'edit',
+					renderContext: { postId: data.postId },
+				} ),
+
+			EditorSlot &&
+				! artworkTarget &&
+				el( EditorSlot, {
+					core: 'release-studio',
+					slot: 'release.artwork',
+					postType: 'release',
+					context: 'edit',
+					renderContext: { postId: data.postId },
+				} ),
+
 			el(
 				EditorTabs || TabPanel,
 				{
@@ -1557,10 +1693,22 @@
 																'mds-release-studio'
 															),
 															value: upcEan,
-															onChange: setUpcEan,
+															onChange: setUpcEanDraft,
 															__next40pxDefaultSize: true,
 															__nextHasNoMarginBottom: true,
 														} ),
+														EditorSlot &&
+															el( EditorSlot, {
+																core: 'release-studio',
+																slot: 'release.identifiers',
+																postType: 'release',
+																context: 'edit',
+																renderContext: {
+																	postId: data.postId,
+																	upc: upcEan,
+																	applyReservedUpc,
+																},
+															} ),
 														el(
 															'div',
 															{
@@ -1803,23 +1951,55 @@
 													className:
 														'mds-editor-grid mds-editor-grid--2col',
 												},
-												el( TextControl, {
+												el( SelectControl, {
 													...fieldLabelProps(
 														__(
 															'Record Label',
 															'mds-release-studio'
 														),
 														__(
-															'The label or independent imprint associated with this release.',
+															'The label or imprint that owns this release. This historical relationship does not change when an Artist moves Labels.',
 															'mds-release-studio'
 														)
 													),
-													placeholder: __(
-														'e.g. Independent / Label Name',
-														'mds-release-studio'
-													),
-													value: recordLabel,
-													onChange: setRecordLabel,
+													value: releaseLabelId,
+													options: [
+														{
+															label: __(
+																'No Label selected',
+																'mds-release-studio'
+															),
+															value: '',
+														},
+														...labelOptions.map(
+															( label ) => ( {
+																label: label.name,
+																value: String(
+																	label.id
+																),
+															} )
+														),
+													],
+													onChange: ( value ) => {
+														setReleaseLabelId(
+															value
+														);
+														const match =
+															labelOptions.find(
+																( label ) =>
+																	String(
+																		label.id
+																	) ===
+																	String(
+																		value
+																	)
+															);
+														setRecordLabel(
+															match
+																? match.name
+																: ''
+														);
+													},
 													__next40pxDefaultSize: true,
 													__nextHasNoMarginBottom: true,
 												} ),
@@ -2106,7 +2286,39 @@
 															'mds-release-studio'
 														)
 													)
-												)
+												),
+												EditorSlot &&
+													el( EditorSlot, {
+														core: 'release-studio',
+														slot: 'release.streaming-platforms',
+														postType: 'release',
+														context: 'edit',
+														renderContext: {
+															postId: data.postId,
+															upc: upcEan,
+															artist: artistTitle,
+															streamingLinks,
+															getStreamingLinkIssue: ( row ) =>
+																streamingLinkIssue( row, streamingLinks ),
+															addStreamingLinks: ( links ) => {
+																const next = streamingLinks.slice();
+																let added = 0;
+																links.forEach( ( row ) => {
+																	if ( streamingLinkIssue( row, next ) ) {
+																		return;
+																	}
+																	const provider = String( row.provider || '' ).trim();
+																	const url = String( row.url || '' ).trim();
+																	next.push( { provider, url } );
+																	added++;
+																} );
+																if ( added ) {
+																	setStreamingLinks( next );
+																}
+																return added;
+															},
+														},
+													} )
 											),
 									},
 									{
@@ -2515,7 +2727,17 @@
 																setBuyNowLinks,
 															},
 														} )
-												)
+												),
+												EditorSlot &&
+													el( EditorSlot, {
+														core: 'release-studio',
+														slot: 'release.store-buy-links',
+														postType: 'release',
+														context: 'edit',
+														renderContext: {
+															postId: data.postId,
+														},
+													} )
 											),
 									},
 									{
@@ -2894,5 +3116,19 @@
 		wp.element.createRoot( mountTarget ).render( app );
 	} else {
 		wp.element.render( app, mountTarget );
+	}
+	if ( artworkTarget ) {
+		const artworkSlot = el( EditorSlot, {
+			core: 'release-studio',
+			slot: 'release.artwork',
+			postType: 'release',
+			context: 'edit',
+			renderContext: { postId: data.postId },
+		} );
+		if ( wp.element.createRoot ) {
+			wp.element.createRoot( artworkTarget ).render( artworkSlot );
+		} else {
+			wp.element.render( artworkSlot, artworkTarget );
+		}
 	}
 } )( window.wp );

@@ -98,7 +98,6 @@
 	} ) {
 		const Picker = ColorPicker;
 		const DropdownControl = Dropdown;
-		const ButtonControl = Button || 'button';
 		if ( ! Picker || ! DropdownControl ) {
 			return el( 'input', {
 				type: 'color',
@@ -131,30 +130,23 @@
 				'mds-ui-color-field' + ( className ? ' ' + className : '' ),
 			renderToggle: ( { isOpen, onToggle } ) =>
 				el(
-					ButtonControl,
-					Button
-						? {
-								variant: 'secondary',
-								className: 'mds-ui-color-trigger',
-								disabled,
-								'aria-expanded': isOpen ? 'true' : 'false',
-								'aria-label': label
-									? __( 'Choose color for', 'mds-admin-ui' ) +
-									  ' ' +
-									  label
-									: __( 'Choose color', 'mds-admin-ui' ),
-								onClick: onToggle,
-						  }
-						: {
-								type: 'button',
-								className: 'button mds-ui-color-trigger',
-								disabled,
-								'aria-expanded': isOpen ? 'true' : 'false',
-								'aria-label':
-									label ||
-									__( 'Choose color', 'mds-admin-ui' ),
-								onClick: onToggle,
-						  },
+					ActionButton,
+					{
+						intent: 'secondary',
+						className: 'mds-ui-color-trigger',
+						disabled,
+						'aria-expanded': isOpen ? 'true' : 'false',
+						ariaLabel: label
+							? __( 'Choose color for', 'mds-admin-ui' ) +
+							  ' ' +
+							  label +
+							  ': ' +
+							  displayValue
+							: __( 'Choose color', 'mds-admin-ui' ) +
+							  ': ' +
+							  displayValue,
+						onClick: onToggle,
+					},
 					el( 'span', {
 						className:
 							'mds-ui-color-trigger-swatch' +
@@ -960,53 +952,6 @@
 	}
 
 	/**
-	 * Unified AI Action Card (`.mds-ui-ai-card`) — canonical container for every AI action
-	  /**
-	 * Live Screen AI Actions Registry (`MdsScreenAiActions`) so legacy `AiActionCard` instances
-	 * automatically declutter from admin forms into the native `#screen-meta` AI Studio drawer
-	 * without breaking any plugin's local state or `onAction` callbacks.
-	 */
-	const MdsScreenAiActions = ( function () {
-		const actions = new Map();
-		let drawerCount = 0;
-		const listeners = new Set();
-		const notify = () =>
-			listeners.forEach( ( fn ) => {
-				try {
-					fn();
-				} catch ( e ) {}
-			} );
-		return {
-			registerDrawer: () => {
-				drawerCount += 1;
-				notify();
-				return () => {
-					drawerCount = Math.max( 0, drawerCount - 1 );
-					notify();
-				};
-			},
-			hasDrawer: () => drawerCount > 0,
-			upsert: ( id, item ) => {
-				actions.set( id, item );
-				notify();
-			},
-			remove: ( id ) => {
-				if ( actions.delete( id ) ) {
-					notify();
-				}
-			},
-			list: () => Array.from( actions.values() ),
-			subscribe: ( fn ) => {
-				if ( 'function' !== typeof fn ) {
-					return () => {};
-				}
-				listeners.add( fn );
-				return () => listeners.delete( fn );
-			},
-		};
-	} )();
-
-	/**
 	 * Standardized AI Feature Card (`AiActionCard`).
 	 *
 	 * - Simple cards (short description, no `impactText`, no extra `children` or `secondaryActions`)
@@ -1014,7 +959,7 @@
 	 * - Rich cards (with `children`, `impactText`, `secondaryActions`, or long description)
 	 *   render as a collapsed-by-default accordion (`mds-ui-ai-card--collapsible`) with the
 	 *   description right in the header row, auto-expanding when `result` is populated.
-	 * - Coexists with the `#screen-meta` `AI Studio` global launcher without hiding inline cards.
+	 * - Remains in its owning workflow; the empty AI Studio tray does not duplicate it.
 	 */
 	let aiActionCardSeq = 0;
 	function AiActionCard( {
@@ -1051,44 +996,6 @@
 				setExpanded( true );
 			}
 		}, [ result ] );
-
-		useEffect( () => {
-			const id = idRef.current;
-			if ( 'function' !== typeof onAction || children ) {
-				MdsScreenAiActions.remove( id );
-				return;
-			}
-			MdsScreenAiActions.upsert( id, {
-				id,
-				title: title || 'AI Assistant',
-				actionLabel: actionLabel || title || 'Run AI',
-				busyLabel: busyLabel || 'Running…',
-				description: infoText || impactText || '',
-				creditLabel: creditLabel || '',
-				tier: tier || '',
-				unlocked: !! unlocked,
-				busy: !! busy,
-				disabled: !! disabled,
-				onAction,
-				secondaryActions: Array.isArray( secondaryActions )
-					? secondaryActions
-					: [],
-			} );
-			return () => MdsScreenAiActions.remove( id );
-		}, [
-			title,
-			actionLabel,
-			busyLabel,
-			infoText,
-			impactText,
-			creditLabel,
-			tier,
-			unlocked,
-			busy,
-			disabled,
-			onAction,
-			children,
-		] );
 
 		const cleanSecondary = Array.isArray( secondaryActions )
 			? secondaryActions.filter( Boolean )
@@ -1467,6 +1374,33 @@
 		);
 	}
 
+	function HelpTooltip( { text, label = '' } ) {
+		if ( ! text ) {
+			return null;
+		}
+		const accessibleLabel =
+			( 'string' === typeof label && label.trim()
+				? label
+				: __( 'Help', 'mds-admin-ui' ) ) +
+			': ' +
+			text;
+		return el(
+			'span',
+			{ className: 'mds-ui-tip-wrap' },
+			el(
+				'span',
+				{
+					className: 'mds-ui-tip-trigger mds-ui-tip-btn',
+					role: 'img',
+					tabIndex: 0,
+					'aria-label': accessibleLabel,
+				},
+				'?'
+			),
+			el( 'span', { className: 'mds-ui-tip-pop', role: 'tooltip' }, text )
+		);
+	}
+
 	function FieldLabel( textOrProps, tipArg ) {
 		let text = textOrProps;
 		let tip = tipArg;
@@ -1485,25 +1419,368 @@
 			'span',
 			{ className: 'mds-ui-label-tip' },
 			el( 'span', null, text ),
-			el(
-				'span',
-				{ className: 'mds-ui-tip-wrap' },
-				el(
-					'button',
-					{
-						type: 'button',
-						className: 'mds-ui-tip-btn',
-						'aria-label': text + ': ' + tip,
-						onClick: ( e ) => e.preventDefault(),
-					},
-					'?'
-				),
+			HelpTooltip( { text: tip, label: text } )
+		);
+	}
+
+	const actionIntent = ( intent ) =>
+		[ 'primary', 'secondary', 'quiet', 'ghost', 'link', 'destructive', 'ai' ].includes(
+			intent
+		)
+			? intent
+			: 'secondary';
+	const actionDensity = ( density ) =>
+		[ 'comfortable', 'compact', 'condensed' ].includes( density )
+			? density
+			: 'compact';
+
+	function ActionButton( {
+		intent = 'secondary',
+		density = 'compact',
+		icon = null,
+		iconPosition = 'before',
+		loading = false,
+		loadingLabel = '',
+		disabled = false,
+		destructive = false,
+		ariaLabel = '',
+		responsiveLabel = false,
+		label = '',
+		children,
+		className = '',
+		onClick,
+		type = 'button',
+		...rest
+	} ) {
+		const Btn = Button || 'button';
+		const resolvedIntent = destructive ? 'destructive' : actionIntent( intent );
+		const resolvedIcon =
+			'string' === typeof icon
+				? STUDIO_ICONS[ icon ]
+					? el( StudioIcon, { name: icon, size: 14 } )
+					: null
+				: icon;
+		const content = children || label;
+		const buttonLabel =
+			loading && loadingLabel ? loadingLabel : content || __( 'Action', 'mds-admin-ui' );
+		const visibleContent =
+			responsiveLabel &&
+			resolvedIcon &&
+			'string' === typeof content
+				? el(
+						'span',
+						{ className: 'mds-ui-action-button-label' },
+						content
+				  )
+				: content;
+		const props = {
+			...rest,
+			type,
+			className:
+				'mds-ui-action-button is-' +
+				resolvedIntent +
+				' is-' +
+				actionDensity( density ) +
+				( className ? ' ' + className : '' ),
+			disabled: Boolean( disabled || loading ),
+			'aria-busy': loading ? 'true' : undefined,
+			'aria-label':
+				'string' === typeof ariaLabel && ariaLabel.trim()
+					? ariaLabel
+					: responsiveLabel && 'string' === typeof content
+					? content
+					: undefined,
+			onClick,
+		};
+		if ( Button ) {
+			props.variant =
+				'primary' === resolvedIntent || 'ai' === resolvedIntent
+					? 'primary'
+					: 'link' === resolvedIntent || 'quiet' === resolvedIntent
+					? 'tertiary'
+					: 'secondary';
+			props.isBusy = Boolean( loading );
+			props.isDestructive = 'destructive' === resolvedIntent;
+		}
+		return el(
+			Btn,
+			props,
+			loading && el( 'span', { className: 'mds-ui-action-spinner', 'aria-hidden': 'true' } ),
+			resolvedIcon &&
+				'before' === iconPosition &&
+				! loading &&
+				el( 'span', { className: 'mds-ui-action-icon', 'aria-hidden': 'true' }, resolvedIcon ),
+			responsiveLabel && resolvedIcon ? visibleContent : buttonLabel,
+			resolvedIcon &&
+				'after' === iconPosition &&
+				! loading &&
+				el( 'span', { className: 'mds-ui-action-icon', 'aria-hidden': 'true' }, resolvedIcon )
+		);
+	}
+
+	function LinkButton( {
+		intent = 'secondary',
+		density = 'compact',
+		href = '#',
+		target = '',
+		download = undefined,
+		icon = null,
+		iconPosition = 'before',
+		responsiveLabel = false,
+		ariaLabel = '',
+		label = '',
+		children,
+		className = '',
+		...rest
+	} ) {
+		const external = '_blank' === target;
+		const resolvedIcon =
+			'string' === typeof icon
+				? STUDIO_ICONS[ icon ]
+					? el( StudioIcon, { name: icon, size: 14 } )
+					: null
+				: icon;
+		return el(
+			'a',
+			{
+				...rest,
+				href,
+				target: target || undefined,
+				download,
+				rel: external ? 'noopener noreferrer' : undefined,
+				'aria-label':
+					'string' === typeof ariaLabel && ariaLabel.trim()
+						? ariaLabel
+						: responsiveLabel && 'string' === typeof label
+						? label
+						: undefined,
+				className:
+					'mds-ui-action-button mds-ui-link-button is-' +
+					actionIntent( intent ) +
+					' is-' +
+					actionDensity( density ) +
+					( className ? ' ' + className : '' ),
+			},
+			resolvedIcon &&
+				'before' === iconPosition &&
 				el(
 					'span',
-					{ className: 'mds-ui-tip-pop', role: 'tooltip' },
-					tip
+					{ className: 'mds-ui-action-icon', 'aria-hidden': 'true' },
+					resolvedIcon
+				),
+			responsiveLabel && resolvedIcon
+				? el(
+						'span',
+						{ className: 'mds-ui-action-button-label' },
+						children || label
+				  )
+				: children || label,
+			resolvedIcon &&
+				'after' === iconPosition &&
+				el(
+					'span',
+					{ className: 'mds-ui-action-icon', 'aria-hidden': 'true' },
+					resolvedIcon
 				)
+		);
+	}
+
+	function IconButton( {
+		intent = 'quiet',
+		density = 'compact',
+		ariaLabel,
+		tooltip = '',
+		icon,
+		...props
+	} ) {
+		const safeLabel =
+			'string' === typeof ariaLabel ? ariaLabel.trim() : '';
+		const resolvedIcon =
+			'string' === typeof icon
+				? STUDIO_ICONS[ icon ]
+					? el( StudioIcon, { name: icon, size: 14 } )
+					: null
+				: icon;
+		return el(
+			ActionButton,
+			{
+				...props,
+				intent,
+				density,
+				ariaLabel: safeLabel || __( 'Action', 'mds-admin-ui' ),
+				className:
+					'mds-ui-icon-button' +
+					( props.className ? ' ' + props.className : '' ),
+				title: tooltip || safeLabel,
+			},
+			resolvedIcon
+		);
+	}
+
+	function ButtonGroup( {
+		children,
+		actions = [],
+		renderAction = null,
+		placement = 'inline',
+		density = 'compact',
+		label = __( 'Actions', 'mds-admin-ui' ),
+		className = '',
+	} ) {
+		return el(
+			'div',
+			{
+				className:
+					'mds-ui-button-group is-' +
+					placement +
+					' is-' +
+					actionDensity( density ) +
+					( className ? ' ' + className : '' ),
+				role: 'group',
+				'aria-label': 'string' === typeof label ? label : undefined,
+			},
+			children,
+			( Array.isArray( actions ) ? actions : [] ).map( ( action, index ) =>
+				'function' === typeof renderAction
+					? renderAction( action, index )
+					: action && action.href
+					? el(
+							LinkButton,
+							{
+								...action,
+								key: action.id || index,
+								density: action.density || density,
+							},
+							action.label
+					  )
+					: el( ActionButton, {
+							...action,
+							key: action.id || index,
+							density: action.density || density,
+					  } )
 			)
+		);
+	}
+
+	function ActionBar( {
+		actions = [],
+		display = 'labeled',
+		overflowLabel = __( 'More actions', 'mds-admin-ui' ),
+		placement = 'toolbar',
+		density = 'compact',
+		label = __( 'Action bar', 'mds-admin-ui' ),
+		className = '',
+	} ) {
+		const list = Array.isArray( actions ) ? actions.filter( Boolean ) : [];
+		const inline = list.filter( ( action ) => ! action.overflow );
+		const overflow = list.filter( ( action ) => action.overflow );
+		const utilities = inline.filter(
+			( action ) =>
+				'quiet' === action.intent
+		);
+		const destructive = inline.filter(
+			( action ) =>
+				'destructive' === action.intent ||
+				true === action.destructive
+		);
+		const commands = inline.filter(
+			( action ) =>
+				! utilities.includes( action ) &&
+				! destructive.includes( action )
+		);
+		const withIcon = ( action ) =>
+			Object.assign( {}, action, {
+				icon:
+					'string' === typeof action.icon
+						? STUDIO_ICONS[ action.icon ]
+							? el( StudioIcon, {
+									name: action.icon,
+									size: 14,
+							  } )
+							: null
+						: action.icon ||
+						  ( action.faIcon
+								? el( StudioIcon, {
+										name: action.faIcon,
+										size: 14,
+								  } )
+								: null ),
+			} );
+		const renderAction = ( action, index ) =>
+			'icon' === display && ( action.icon || action.faIcon )
+				? el( IconButton, {
+						...withIcon( action ),
+						key: action.id || index,
+						density: action.density || density,
+						ariaLabel:
+							action.ariaLabel ||
+							action.label ||
+							overflowLabel,
+				  } )
+				: action.href
+				? el(
+						LinkButton,
+						{
+							...withIcon( action ),
+							key: action.id || index,
+							density: action.density || density,
+							responsiveLabel: 'auto' === display,
+						},
+						action.label
+				  )
+				: el( ActionButton, {
+						...withIcon( action ),
+						key: action.id || index,
+						density: action.density || density,
+						responsiveLabel: 'auto' === display,
+				  } );
+		return el(
+			'div',
+			{
+				className:
+					'mds-ui-action-bar is-' +
+					placement +
+					' is-' +
+					actionDensity( density ) +
+					' is-display-' +
+					( [ 'labeled', 'auto', 'icon' ].includes( display )
+						? display
+						: 'labeled' ) +
+					( className ? ' ' + className : '' ),
+				role: 'group',
+				'aria-label': label,
+			},
+			utilities.length > 0 &&
+				el( ButtonGroup, {
+					placement,
+					density,
+					label: __( 'Utility actions', 'mds-admin-ui' ),
+					actions: utilities,
+					renderAction,
+					className: 'mds-ui-action-bar-utilities',
+				} ),
+			commands.length > 0 &&
+				el( ButtonGroup, {
+					placement,
+					density,
+					label: __( 'Primary actions', 'mds-admin-ui' ),
+					actions: commands,
+					renderAction,
+					className: 'mds-ui-action-bar-commands',
+				} ),
+			overflow.length > 0 &&
+				el( DataViewActionMenu, {
+					label: overflowLabel,
+					actions: overflow.map( withIcon ),
+				} ),
+			destructive.length > 0 &&
+				el( ButtonGroup, {
+					placement,
+					density,
+					label: __( 'Destructive actions', 'mds-admin-ui' ),
+					actions: destructive,
+					renderAction,
+					className: 'mds-ui-action-bar-destructive',
+				} )
 		);
 	}
 
@@ -1649,6 +1926,10 @@
 					title: action.label,
 					onClick: action.onClick,
 					isDisabled: !! action.disabled,
+					isDestructive:
+						'destructive' === action.intent ||
+						!! action.destructive,
+					icon: action.icon || undefined,
 				} ) ),
 			} );
 		}
@@ -1665,15 +1946,18 @@
 				{ className: 'mds-ui-data-view-action-menu-popover' },
 				available.map( ( action, index ) =>
 					el(
-						'button',
+						ActionButton,
 						{
 							key: index,
-							type: 'button',
-							className: 'button button-small',
+							intent:
+								action.intent || action.variant || 'secondary',
+							density: 'condensed',
 							disabled: !! action.disabled,
 							onClick: action.onClick,
+							destructive: !! action.destructive,
+							label: action.label,
 						},
-						action.label
+						null
 					)
 				)
 			)
@@ -1691,6 +1975,8 @@
 		selected = [],
 		onSelectionChange,
 		getItemId = ( item ) => item.id,
+		isItemSelectable = () => true,
+		selectAllLabel = __( 'Select all visible items', 'mds-admin-ui' ),
 		bulkActions = [],
 		selectedLabel = 'items selected',
 		loading = false,
@@ -1700,9 +1986,16 @@
 		onSortChange,
 		pagination = null,
 		search = null,
+		toolbar = null,
+		toolbarActions = [],
+		toolbarDisplay = 'icon',
+		toolbarLabel = __( 'Collection actions', 'mds-admin-ui' ),
 		className = '',
 	} ) {
 		const list = Array.isArray( items ) ? items : [];
+		const toolbarActionList = Array.isArray( toolbarActions )
+			? toolbarActions
+			: [];
 		const [ extensionRevision, setExtensionRevision ] = useState( 0 );
 		useEffect( () => {
 			if (
@@ -1740,7 +2033,10 @@
 		const filterList = mergeItems( filters, extension.filters );
 		const bulkActionList = mergeItems( bulkActions, extension.bulkActions );
 		const selection = Array.isArray( selected ) ? selected : [];
-		const visibleIds = list.map( getItemId ).map( String );
+		const visibleIds = list
+			.filter( ( item ) => isItemSelectable( item ) )
+			.map( getItemId )
+			.map( String );
 		const allSelected =
 			visibleIds.length > 0 &&
 			visibleIds.every( ( id ) =>
@@ -1783,7 +2079,10 @@
 					'mds-ui-collection' + ( className ? ' ' + className : '' ),
 				'data-collection-id': collectionId,
 			},
-			( search || filterList.length > 0 ) &&
+			( search ||
+				filterList.length > 0 ||
+				toolbar ||
+				toolbarActionList.length > 0 ) &&
 				el(
 					'div',
 					{ className: 'mds-ui-collection-filters' },
@@ -1852,7 +2151,26 @@
 									)
 								)
 						)
-					)
+					),
+					( toolbar || toolbarActionList.length > 0 ) &&
+						el(
+							'div',
+							{
+								className:
+									'mds-ui-collection-toolbar-addon',
+							},
+							toolbar,
+							toolbarActionList.length > 0 &&
+								el( ActionBar, {
+									actions: toolbarActionList,
+									display: toolbarDisplay,
+									placement: 'toolbar',
+									density: 'compact',
+									label: toolbarLabel,
+									className:
+										'mds-ui-collection-toolbar-actions',
+								} )
+						)
 				),
 			selection.length > 0 &&
 				el(
@@ -1869,14 +2187,15 @@
 					),
 					bulkActionList.map( ( action ) =>
 						el(
-							'action' === action.type
-								? Button || 'button'
-								: Fragment,
+							'action' === action.type ? ActionButton : Fragment,
 							'action' === action.type
 								? {
 										key: action.id,
-										type: Button ? undefined : 'button',
-										variant: action.variant || 'secondary',
+										intent:
+											action.intent ||
+											action.variant ||
+											'secondary',
+										density: action.density || 'condensed',
 										disabled: action.disabled,
 										onClick: () =>
 											action.onAction &&
@@ -1898,10 +2217,10 @@
 						)
 					),
 					el(
-						Button || 'button',
+						ActionButton,
 						{
-							type: Button ? undefined : 'button',
-							variant: 'tertiary',
+							intent: 'quiet',
+							density: 'condensed',
 							onClick: () =>
 								onSelectionChange && onSelectionChange( [] ),
 						},
@@ -1946,10 +2265,8 @@
 											el( 'input', {
 												type: 'checkbox',
 												checked: allSelected,
-												'aria-label': __(
-													'Select all visible items',
-													'mds-admin-ui'
-												),
+												disabled: 0 === visibleIds.length,
+												'aria-label': selectAllLabel,
 												onChange: () =>
 													onSelectionChange(
 														allSelected
@@ -1977,11 +2294,12 @@
 											},
 											field.sortable
 												? el(
-														'button',
+														ActionButton,
 														{
-															type: 'button',
+															intent: 'link',
+															density: 'condensed',
 															className:
-																'button-link mds-ui-collection-sort',
+																'mds-ui-collection-sort',
 															onClick: () =>
 																setSort(
 																	field
@@ -2021,6 +2339,10 @@
 												{ className: 'is-selection' },
 												el( 'input', {
 													type: 'checkbox',
+													disabled:
+														! isItemSelectable(
+															item
+														),
 													checked: selection
 														.map( String )
 														.includes( id ),
@@ -2079,10 +2401,10 @@
 							__( 'Collection pagination', 'mds-admin-ui' ),
 					},
 					el(
-						Button || 'button',
+						ActionButton,
 						{
-							type: Button ? undefined : 'button',
-							variant: 'secondary',
+							intent: 'secondary',
+							density: 'compact',
 							disabled: pagination.page <= 1,
 							onClick: () =>
 								pagination.onPageChange( pagination.page - 1 ),
@@ -2101,10 +2423,10 @@
 								pagination.totalPages
 					),
 					el(
-						Button || 'button',
+						ActionButton,
 						{
-							type: Button ? undefined : 'button',
-							variant: 'secondary',
+							intent: 'secondary',
+							density: 'compact',
 							disabled: pagination.page >= pagination.totalPages,
 							onClick: () =>
 								pagination.onPageChange( pagination.page + 1 ),
@@ -2190,21 +2512,331 @@
 					'div',
 					{ className: 'mds-ui-integration-provider-actions' },
 					el(
-						'button',
+						ActionButton,
 						{
-							type: 'button',
-							className: 'button button-small',
+							intent: 'secondary',
+							density: 'condensed',
 							onClick: onAction,
+							label: actionLabel,
 						},
-						actionLabel
+						null
 					)
 				)
 		);
 	}
 
+	function OverlayTitle( {
+		title,
+		subtitle = '',
+		icon = null,
+		iconSvg = '',
+		iconUrl = '',
+		faIcon = '',
+		badges = null,
+		titleElement = 'span',
+		rootElement = 'span',
+	} ) {
+		const brand = window.mdsAdminBrand || {};
+		const brandIconUrl =
+			brand.compact_icon_url ||
+			brand.header_logo_url ||
+			brand.logo_url ||
+			'';
+		const resolvedIcon =
+			icon ||
+			( faIcon
+				? el( StudioIcon, {
+						name: faIcon,
+						size: 20,
+				  } )
+				: null );
+		return el(
+			rootElement,
+			{ className: 'mds-ui-overlay-title' },
+			( resolvedIcon || iconSvg || iconUrl || brandIconUrl ) &&
+				el(
+					'span',
+					{
+						className: 'mds-ui-overlay-title__icon',
+						'aria-hidden': 'true',
+					},
+					resolvedIcon ||
+						( iconSvg
+							? el( 'span', {
+									dangerouslySetInnerHTML: {
+										__html: iconSvg,
+									},
+							  } )
+							: el( 'img', {
+									src: iconUrl || brandIconUrl,
+									alt: '',
+							  } ) )
+				),
+			el(
+				'span',
+				{ className: 'mds-ui-overlay-title__copy' },
+				el(
+					titleElement,
+					{
+						className:
+							'mds-ui-overlay-title__text mds-ui-app-modal-title',
+					},
+					title
+				),
+				subtitle &&
+					el(
+						'span',
+						{
+							className:
+								'mds-ui-overlay-title__subtitle mds-ui-app-modal-record',
+						},
+						subtitle
+					)
+			),
+			badges &&
+				el(
+					'span',
+					{ className: 'mds-ui-overlay-title__badges' },
+					badges
+				)
+		);
+	}
+
+	function LoadingSkeleton( {
+		scope = 'inline',
+		label = __( 'Loading…', 'mds-admin-ui' ),
+		description = '',
+		rows = 3,
+		columns = 1,
+		className = '',
+	} ) {
+		const rowCount = Math.max(
+			1,
+			Math.min( 8, Number.parseInt( rows, 10 ) || 3 )
+		);
+		const columnCount = Math.max(
+			1,
+			Math.min( 4, Number.parseInt( columns, 10 ) || 1 )
+		);
+		const resolvedScope = [ 'modal', 'drawer', 'card', 'inline' ].includes(
+			scope
+		)
+			? scope
+			: 'inline';
+		return el(
+			'div',
+			{
+				className:
+					'mds-ui-loading-skeleton is-' +
+					resolvedScope +
+					( className ? ' ' + className : '' ),
+				role: 'status',
+				'aria-live': 'polite',
+				'aria-busy': 'true',
+				'aria-label': label,
+			},
+			el(
+				'div',
+				{ className: 'mds-ui-loading-skeleton-label' },
+				label
+			),
+			description &&
+				el(
+					'p',
+					{ className: 'mds-ui-loading-skeleton-description' },
+					description
+				),
+			el(
+				'div',
+				{
+					className: 'mds-ui-loading-skeleton-grid',
+					'aria-hidden': 'true',
+					style: {
+						'--mds-ui-skeleton-columns': columnCount,
+					},
+				},
+				Array.from( { length: rowCount } ).map( ( unused, row ) =>
+					el(
+						Fragment,
+						{ key: row },
+						Array.from( { length: columnCount } ).map(
+							( ignored, column ) =>
+								el( 'span', {
+									key: column,
+									className:
+										'mds-ui-loading-skeleton-cell is-' +
+										( ( row + column ) % 3 ),
+								} )
+						)
+					)
+				)
+			)
+		);
+	}
+
+	function ModalShell( {
+		isOpen = true,
+		title,
+		subtitle = '',
+		icon = null,
+		iconSvg = '',
+		iconUrl = '',
+		faIcon = '',
+		badges = null,
+		onClose = null,
+		size = 'medium',
+		variant = 'dialog',
+		className = '',
+		bodyClassName = '',
+		footer = null,
+		loading = false,
+		loadingContent = null,
+		loadingLabel = __( 'Loading…', 'mds-admin-ui' ),
+		loadingDescription = '',
+		children,
+	} ) {
+		const Modal = wp.components && wp.components.Modal;
+		const resolvedTitle = wp.element.isValidElement
+			? wp.element.isValidElement( title )
+				? title
+				: el( OverlayTitle, {
+						title,
+						subtitle,
+						icon,
+						iconSvg,
+						iconUrl,
+						faIcon,
+						badges,
+				  } )
+			: title;
+
+		useEffect( () => {
+			if ( ! isOpen || Modal ) {
+				return undefined;
+			}
+			const onKeyDown = ( event ) => {
+				if ( 'Escape' === event.key && onClose ) {
+					onClose();
+				}
+			};
+			document.addEventListener( 'keydown', onKeyDown );
+			return () => document.removeEventListener( 'keydown', onKeyDown );
+		}, [ isOpen, onClose ] );
+
+		if ( ! isOpen ) {
+			return null;
+		}
+
+		const body = el(
+			'div',
+			{
+				className:
+					'mds-ui-modal-shell-body' +
+					( bodyClassName ? ' ' + bodyClassName : '' ),
+			},
+			loading
+				? loadingContent ||
+						el( LoadingSkeleton, {
+							scope: 'modal',
+							label: loadingLabel,
+							description: loadingDescription,
+							columns: 2,
+							rows: 4,
+						} )
+				: children
+		);
+		const footerRegion =
+			footer &&
+			el(
+				'div',
+				{ className: 'mds-ui-modal-shell-footer' },
+				footer
+			);
+
+		if ( Modal ) {
+			return el(
+				Modal,
+				{
+					title: resolvedTitle,
+					onRequestClose: onClose,
+					className:
+						'mds-ui-modal-shell' +
+						' is-variant-' +
+						( [ 'dialog', 'wide', 'drawer' ].includes( variant )
+							? variant
+							: 'dialog' ) +
+						( className ? ' ' + className : '' ),
+					size: 'wide' === variant ? 'large' : size,
+				},
+				body,
+				footerRegion
+			);
+		}
+
+		return el(
+			'div',
+			{
+				className:
+					'mds-ui-modal-shell-fallback' +
+					' is-variant-' +
+					( [ 'dialog', 'wide', 'drawer' ].includes( variant )
+						? variant
+						: 'dialog' ) +
+					( className ? ' ' + className : '' ),
+				role: 'dialog',
+				'aria-modal': 'true',
+				'aria-label':
+					'string' === typeof title ? title : 'Modal',
+				onClick: ( event ) => {
+					if ( event.target === event.currentTarget && onClose ) {
+						onClose();
+					}
+				},
+			},
+			el(
+				'div',
+				{ className: 'mds-ui-modal-shell-fallback-dialog' },
+				el(
+					'header',
+					{ className: 'mds-ui-modal-shell-fallback-header' },
+					resolvedTitle,
+					onClose &&
+						el(
+							IconButton,
+							{
+								intent: 'quiet',
+								density: 'compact',
+								icon: '×',
+								ariaLabel: 'Close ' +
+									( 'string' === typeof title
+										? title
+										: 'dialog' ),
+								onClick: onClose,
+							}
+						)
+				),
+				body,
+				footerRegion
+			)
+		);
+	}
+
+	function WideDialog( props ) {
+		return el( ModalShell, {
+			...( props || {} ),
+			variant: 'wide',
+			size: 'large',
+		} );
+	}
+
 	function IntegrationProviderModal( {
 		provider = {},
 		title = '',
+		icon = null,
+		iconSvg = '',
+		iconUrl = '',
+		faIcon = '',
+		badges = null,
 		result = null,
 		onClose = null,
 		applyLabel = '',
@@ -2212,7 +2844,6 @@
 		children = null,
 		actions = null,
 	} ) {
-		const Modal = wp.components && wp.components.Modal;
 		const Notice = wp.components && wp.components.Notice;
 		const steps = Array.isArray( provider.steps ) ? provider.steps : [];
 		const appUrls = Array.isArray( provider.app_urls )
@@ -2223,28 +2854,34 @@
 			? result.message || result.text || result.error || ''
 			: '';
 		return el(
-			Modal || 'div',
-			Modal
-				? {
-						title:
-							title ||
-							( provider.label ||
-								provider.id ||
-								provider.slug ||
-								'Provider' ) +
-								' — Guided Setup & Connection Test',
-						onRequestClose: onClose,
-						className: 'mds-ui-integration-provider-modal',
-						size: 'medium',
-				  }
-				: {
-						role: 'dialog',
-						'aria-modal': 'true',
-						className: 'mds-ui-integration-provider-modal-fallback',
-				  },
+			ModalShell,
+			{
+				title:
+					title ||
+					( provider.label ||
+						provider.id ||
+						provider.slug ||
+						'Provider' ) +
+						' — Guided Setup & Connection Test',
+				icon,
+				iconSvg,
+				iconUrl,
+				faIcon,
+				badges,
+				onClose,
+				className: 'mds-ui-integration-provider-modal',
+				bodyClassName: 'mds-ui-integration-provider-modal-body',
+				footer:
+					actions &&
+					el(
+						'div',
+						{ className: 'mds-ui-integration-provider-modal-actions' },
+						actions
+					),
+			},
 			el(
-				'div',
-				{ className: 'mds-ui-integration-provider-modal-body' },
+				Fragment,
+				null,
 				provider.endpoint &&
 					el(
 						'p',
@@ -2308,12 +2945,11 @@
 						'p',
 						null,
 						el(
-							'a',
+							LinkButton,
 							{
-								className: 'button',
 								href: applyUrl,
 								target: '_blank',
-								rel: 'noopener noreferrer',
+								intent: 'secondary',
 							},
 							applyLabel || 'Open Provider Portal ↗'
 						)
@@ -2350,18 +2986,29 @@
 						resultMessage
 					),
 				children
-			),
-			actions &&
-				el(
-					'div',
-					{ className: 'mds-ui-integration-provider-modal-actions' },
-					actions
-				)
+			)
 		);
 	}
 
-	function SubTabs( { tabs, activeTab, onChange } ) {
+	function SubTabs( {
+		tabs,
+		activeTab,
+		onChange,
+		align = 'start',
+		divider = false,
+		className = '',
+	} ) {
 		const list = tabs || [];
+		const classes = [
+			'mds-ui-subtabs',
+			[ 'start', 'center', 'end' ].includes( align )
+				? 'is-' + align
+				: 'is-start',
+			divider ? 'has-divider' : 'is-no-divider',
+			className,
+		]
+			.filter( Boolean )
+			.join( ' ' );
 		const handleKeyDown = ( e, index ) => {
 			if ( ! list.length ) {
 				return;
@@ -2394,7 +3041,7 @@
 
 		return el(
 			'div',
-			{ className: 'mds-ui-subtabs', role: 'tablist' },
+			{ className: classes, role: 'tablist' },
 			list.map( ( t, index ) =>
 				el(
 					'button',
@@ -2403,6 +3050,8 @@
 						id: 'mds-subtab-' + t.id,
 						type: 'button',
 						role: 'tab',
+						'data-mds-context': t.id,
+						'data-mds-context': t.id,
 						tabIndex: activeTab === t.id ? 0 : -1,
 						'aria-selected': activeTab === t.id ? 'true' : 'false',
 						'aria-controls': t.panelId || undefined,
@@ -2419,6 +3068,21 @@
 		);
 	}
 
+	function SubmenuToolbar( props ) {
+		const classes = [ 'mds-ui-submenu-toolbar', props.className ]
+			.filter( Boolean )
+			.join( ' ' );
+		return el(
+			'div',
+			{ className: classes },
+			SubTabs(
+				Object.assign( {}, props, {
+					className: '',
+				} )
+			)
+		);
+	}
+
 	function SaveBar( {
 		label,
 		saving,
@@ -2428,21 +3092,6 @@
 		secondaryActions = [],
 		align = 'start',
 	} ) {
-		const Btn = Button || 'button';
-		const btnProps = Button
-			? {
-					variant: 'primary',
-					isBusy: Boolean( saving ),
-					disabled: Boolean( saving || disabled ),
-					onClick: onSave,
-			  }
-			: {
-					type: 'button',
-					className: 'button button-primary',
-					disabled: Boolean( saving || disabled ),
-					onClick: onSave,
-			  };
-
 		return el(
 			'div',
 			{
@@ -2450,33 +3099,28 @@
 					'mds-ui-save-row is-' +
 					( 'end' === align ? 'end' : 'start' ),
 			},
-			el( Btn, btnProps, label || __( 'Save Settings', 'mds-admin-ui' ) ),
-			( Array.isArray( secondaryActions ) ? secondaryActions : [] ).map(
-				( action, idx ) =>
-					action &&
-					el(
-						Btn,
-						Button
-							? {
-									key: action.id || idx,
-									variant: action.variant || 'secondary',
-									disabled: Boolean(
-										action.disabled || saving
-									),
-									onClick: action.onClick,
-							  }
-							: {
-									key: action.id || idx,
-									type: 'button',
-									className: 'button',
-									disabled: Boolean(
-										action.disabled || saving
-									),
-									onClick: action.onClick,
-							  },
-						action.label
-					)
-			),
+			el( ActionBar, {
+				placement: 'saveBar',
+				actions: (
+					Array.isArray( secondaryActions ) ? secondaryActions : []
+				)
+					.map( ( action ) => ( {
+						...action,
+						intent: action.intent || action.variant || 'secondary',
+						disabled: Boolean( action.disabled || saving ),
+					} ) )
+					.concat( [
+						{
+							id: 'save',
+							label:
+								label || __( 'Save Settings', 'mds-admin-ui' ),
+							intent: 'primary',
+							loading: Boolean( saving ),
+							disabled: Boolean( disabled ),
+							onClick: onSave,
+						},
+					] ),
+			} ),
 			status &&
 				status.text &&
 				el(
@@ -2634,6 +3278,117 @@
 		);
 	}
 
+	function SettingsTable( {
+		sections = [],
+		label = __( 'Settings', 'mds-admin-ui' ),
+		className = '',
+	} ) {
+		const list = Array.isArray( sections ) ? sections.filter( Boolean ) : [];
+		return el(
+			'div',
+			{
+				className:
+					'mds-ui-settings-table' +
+					( className ? ' ' + className : '' ),
+				role: 'table',
+				'aria-label': label,
+			},
+			list.map( ( section, sectionIndex ) =>
+				el(
+					'section',
+					{
+						key: section.id || sectionIndex,
+						className: 'mds-ui-settings-table-section',
+						'aria-labelledby':
+							'mds-settings-table-section-' +
+							String( section.id || sectionIndex ),
+					},
+					( section.title || section.description ) &&
+						el(
+							'header',
+							{
+								id:
+									'mds-settings-table-section-' +
+									String( section.id || sectionIndex ),
+								className:
+									'mds-ui-settings-table-section-head',
+							},
+							section.title &&
+								el(
+									'h2',
+									null,
+									section.title
+								),
+							section.description &&
+								el( 'p', null, section.description )
+						),
+					( Array.isArray( section.rows )
+						? section.rows
+						: []
+					).map( ( row, rowIndex ) =>
+						el(
+							'div',
+							{
+								key: row.id || rowIndex,
+								className:
+									'mds-ui-settings-table-row' +
+									( row.action
+										? ' has-action'
+										: '' ),
+								role: 'row',
+							},
+							el(
+								'div',
+								{
+									className:
+										'mds-ui-settings-table-label',
+									role: 'rowheader',
+								},
+								el( FieldLabel, {
+									label: row.label,
+									tooltip: row.tooltip || row.help || '',
+								} ),
+								row.description &&
+									el(
+										'p',
+										{ className: 'description' },
+										row.description
+									)
+							),
+							el(
+								'div',
+								{
+									className:
+										'mds-ui-settings-table-control',
+									role: 'cell',
+								},
+								'function' === typeof row.render
+									? row.render()
+									: row.control
+							),
+							row.action &&
+								el(
+									'div',
+									{
+										className:
+											'mds-ui-settings-table-action',
+										role: 'cell',
+									},
+									el( IconButton, {
+										...row.action,
+										density: 'compact',
+										ariaLabel:
+											row.action.ariaLabel ||
+											row.action.label,
+									} )
+								)
+						)
+					)
+				)
+			)
+		);
+	}
+
 	function SettingsNotice( {
 		status = 'info',
 		children,
@@ -2669,10 +3424,14 @@
 		meta = null,
 		children,
 		defaultOpen = false,
+		open = null,
 		className = '',
 		tone = 'default',
+		onOpenChange = null,
 	} ) {
-		const [ open, setOpen ] = useState( !! defaultOpen );
+		const [ internalOpen, setInternalOpen ] = useState( !! defaultOpen );
+		const controlled = 'boolean' === typeof open;
+		const isOpen = controlled ? open : internalOpen;
 		const bodyId = 'mds-ui-accordion-body-' + id;
 		const normalizedTone = [ 'success', 'warn', 'error' ].includes( tone )
 			? tone
@@ -2683,7 +3442,7 @@
 				className:
 					'mds-ui-accordion-card is-' +
 					normalizedTone +
-					( open ? ' is-open' : '' ) +
+					( isOpen ? ' is-open' : '' ) +
 					( className ? ' ' + className : '' ),
 			},
 			el(
@@ -2694,9 +3453,17 @@
 					{
 						type: 'button',
 						className: 'mds-ui-accordion-card-toggle',
-						'aria-expanded': open ? 'true' : 'false',
+						'aria-expanded': isOpen ? 'true' : 'false',
 						'aria-controls': bodyId,
-						onClick: () => setOpen( ( current ) => ! current ),
+						onClick: () => {
+							const next = ! isOpen;
+							if ( 'function' === typeof onOpenChange ) {
+								onOpenChange( next );
+							}
+							if ( ! controlled ) {
+								setInternalOpen( next );
+							}
+						},
 					},
 					el(
 						'span',
@@ -2728,11 +3495,11 @@
 							className: 'mds-ui-accordion-card-chevron',
 							'aria-hidden': 'true',
 						},
-						open ? '▴' : '▾'
+						isOpen ? '▴' : '▾'
 					)
 				)
 			),
-			open &&
+			isOpen &&
 				el(
 					'div',
 					{ id: bodyId, className: 'mds-ui-accordion-card-body' },
@@ -3151,7 +3918,11 @@
 				instances.forEach( ( $nodes ) =>
 					$nodes
 						.filter( function () {
-							return !! this;
+							return (
+								!! this &&
+								typeof $nodes.sortable === 'function' &&
+								!! this.classList.contains( 'ui-sortable' )
+							);
 						} )
 						.sortable( 'destroy' )
 				);
@@ -3295,57 +4066,61 @@
 					{ className: 'mds-ui-settings-section-controls' },
 					draggable &&
 						el(
-							'button',
+							IconButton,
 							{
-								type: 'button',
+								intent: 'quiet',
+								density: 'compact',
 								className:
 									'mds-ui-settings-section-order handle-order-higher',
 								disabled: ! canMoveUp,
 								'aria-disabled': canMoveUp ? 'false' : 'true',
-								'aria-label':
+								ariaLabel:
 									__( 'Move up', 'mds-admin-ui' ) +
 									': ' +
 									title,
 								title: __( 'Move up', 'mds-admin-ui' ),
 								onClick: onMoveUp,
-							},
-							el( 'span', {
-								className: 'dashicons dashicons-arrow-up-alt2',
-								'aria-hidden': 'true',
-							} )
+								icon: el( 'span', {
+									className:
+										'dashicons dashicons-arrow-up-alt2',
+									'aria-hidden': 'true',
+								} ),
+							}
 						),
 					draggable &&
 						el(
-							'button',
+							IconButton,
 							{
-								type: 'button',
+								intent: 'quiet',
+								density: 'compact',
 								className:
 									'mds-ui-settings-section-order handle-order-lower',
 								disabled: ! canMoveDown,
 								'aria-disabled': canMoveDown ? 'false' : 'true',
-								'aria-label':
+								ariaLabel:
 									__( 'Move down', 'mds-admin-ui' ) +
 									': ' +
 									title,
 								title: __( 'Move down', 'mds-admin-ui' ),
 								onClick: onMoveDown,
-							},
-							el( 'span', {
-								className:
-									'dashicons dashicons-arrow-down-alt2',
-								'aria-hidden': 'true',
-							} )
+								icon: el( 'span', {
+									className:
+										'dashicons dashicons-arrow-down-alt2',
+									'aria-hidden': 'true',
+								} ),
+							}
 						),
 					draggable &&
 						el(
-							'button',
+							IconButton,
 							{
-								type: 'button',
+								intent: 'quiet',
+								density: 'compact',
 								className: 'mds-ui-settings-section-grip',
 								draggable: false,
 								onDragStart,
 								onDragEnd,
-								'aria-label': reorderLabel,
+								ariaLabel: reorderLabel,
 								'aria-keyshortcuts': 'ArrowUp ArrowDown',
 								title: __(
 									'Drag or use the up and down arrow keys to reorder',
@@ -3370,8 +4145,8 @@
 										onMoveDown();
 									}
 								},
-							},
-							'⋮⋮'
+								icon: 'grip',
+							}
 						)
 				)
 			),
@@ -3392,32 +4167,61 @@
 	}
 
 	/**
-	 * Parent deck with native Screen Options controls and WordPress user preference persistence.
+	 * Settings preset for the shared movable deck engine.
+	 * @param {Object} props Deck properties.
+	 */
+	function SettingsDeck( props ) {
+		return el(
+			DeckEngine,
+			Object.assign( {}, props, {
+				variant: 'settings',
+				maxColumns: 2,
+				storageKey: '',
+			} )
+		);
+	}
+
+	/**
+	 * Shared movable deck engine. Public settings and dashboard components wrap this behavior.
 	 * @param {Object} root0
+	 * @param {*}      root0.variant
 	 * @param {*}      root0.screenId
 	 * @param {*}      root0.sections
 	 * @param {*}      root0.preferencePath
 	 * @param {*}      root0.preferenceGetPath
 	 * @param {*}      root0.preferenceSavePath
 	 * @param {*}      root0.columns
+	 * @param {*}      root0.maxColumns
+	 * @param {*}      root0.storageKey
 	 * @param {*}      root0.allowHide
 	 * @param {*}      root0.layoutAssistant
 	 * @param {*}      root0.children
 	 */
-	function SettingsDeck( {
+	function DeckEngine( {
+		variant = 'settings',
 		screenId,
 		sections = [],
 		preferencePath = '',
 		preferenceGetPath = '',
 		preferenceSavePath = '',
 		columns: defaultColumns = 2,
+		maxColumns = 2,
+		storageKey = '',
 		allowHide = true,
 		layoutAssistant = null,
 		children = null,
 	} ) {
 		const list = ( Array.isArray( sections ) ? sections : [] ).filter(
-			Boolean
+			( section ) => section && section.id
 		);
+		const isSettings = 'settings' === variant;
+		const max = isSettings
+			? 2
+			: Math.min( 4, Math.max( 1, Number( maxColumns ) || 4 ) );
+		const localKey = isSettings
+			? ''
+			: 'mds_dashboard_deck_' +
+			  ( storageKey || screenId || 'default' );
 		const defaultIds = list.map( ( section ) => section.id );
 		const fullIds = list
 			.filter( ( section ) => 'full' === section.span )
@@ -3427,7 +4231,13 @@
 		);
 		const normalizePrefs = ( input ) => {
 			const source = input && 'object' === typeof input ? input : {};
-			const columns = 1 === Number( source.columns ) ? 1 : 2;
+			const columns = Math.max(
+				1,
+				Math.min(
+					max,
+					Number( source.columns ) || Number( defaultColumns ) || 2
+				)
+			);
 			const collapsed = Array.isArray( source.collapsed )
 				? source.collapsed.filter( ( id ) => defaultIds.includes( id ) )
 				: [];
@@ -3484,19 +4294,24 @@
 		} );
 		const preferenceState = useDeckPreferences( {
 			screenId,
+			storageKey: localKey,
 			preferencePath,
 			preferenceGetPath,
 			preferenceSavePath,
 			normalize: normalizePrefs,
 			defaults: defaultPrefs,
-			loadError: __(
-				'Could not load layout preferences.',
-				'mds-admin-ui'
-			),
-			saveError: __(
-				'Could not save layout preferences.',
-				'mds-admin-ui'
-			),
+			loadError: isSettings
+				? __(
+						'Could not load layout preferences.',
+						'mds-admin-ui'
+				  )
+				: __( 'Could not load dashboard layout.', 'mds-admin-ui' ),
+			saveError: isSettings
+				? __(
+						'Could not save layout preferences.',
+						'mds-admin-ui'
+				  )
+				: __( 'Could not save dashboard layout.', 'mds-admin-ui' ),
 		} );
 		const {
 			prefs,
@@ -3506,6 +4321,8 @@
 			persist,
 			setCurrent,
 		} = preferenceState;
+		const preferenceActionsRef = useRef( { persist, prefsRef, setCurrent } );
+		preferenceActionsRef.current = { persist, prefsRef, setCurrent };
 		const deckRef = useRef( null );
 		const [ nativeScreenOptions, setNativeScreenOptions ] =
 			useState( null );
@@ -3536,13 +4353,15 @@
 				const target = document.getElementById( 'screen-options-wrap' );
 				if ( target ) {
 					setNativeScreenOptions( target );
-					const controls = Array.from(
-						target.querySelectorAll(
-							'input[name="screen_columns"]'
-						)
-					);
-					if ( controls.length ) {
-						setNativeColumnControl( controls );
+					if ( isSettings ) {
+						const controls = Array.from(
+							target.querySelectorAll(
+								'input[name="screen_columns"]'
+							)
+						);
+						if ( controls.length ) {
+							setNativeColumnControl( controls );
+						}
 					}
 					return true;
 				}
@@ -3561,10 +4380,14 @@
 				subtree: true,
 			} );
 			return () => observer.disconnect();
-		}, [] );
+		}, [ isSettings ] );
 
 		useEffect( () => {
+			if ( ! isSettings ) {
+				return undefined;
+			}
 			const updateColumns = ( persistChange, source = null ) => {
+				const actions = preferenceActionsRef.current;
 				const controls =
 					nativeColumnControl ||
 					Array.from(
@@ -3580,11 +4403,13 @@
 					: checked && 1 === Number( checked.value )
 					? 1
 					: 2;
-				const next = Object.assign( {}, prefsRef.current, { columns } );
+				const next = Object.assign( {}, actions.prefsRef.current, {
+					columns,
+				} );
 				if ( persistChange ) {
-					persist( next );
+					actions.persist( next );
 				} else {
-					setCurrent( next );
+					actions.setCurrent( next );
 				}
 			};
 			const onChange = ( event ) => {
@@ -3598,7 +4423,8 @@
 			};
 			( nativeColumnControl || [] ).forEach( ( control ) => {
 				control.checked =
-					Number( control.value ) === prefsRef.current.columns;
+					Number( control.value ) ===
+					preferenceActionsRef.current.prefsRef.current.columns;
 			} );
 			document.addEventListener( 'change', onChange );
 			const checked = ( nativeColumnControl || [] ).find(
@@ -3615,6 +4441,7 @@
 			}
 			return () => document.removeEventListener( 'change', onChange );
 		}, [
+			isSettings,
 			loaded,
 			nativeColumnControl,
 			preferenceGetPath,
@@ -3649,20 +4476,38 @@
 			);
 		};
 		const saveColumnOrder = ( columnOrder ) => {
+			const completeColumns = restoreDeckColumns(
+				columnOrder,
+				prefs.columnOrder,
+				prefs.hidden
+			);
 			const order = prefs.fullOrder.concat(
-				flattenDeckOrder( columnOrder )
+				flattenDeckOrder( completeColumns )
 			);
 			persist(
-				Object.assign( {}, prefs, { columnOrder, order } ),
+				Object.assign( {}, prefs, {
+					columnOrder: completeColumns,
+					order,
+				} ),
 				__( 'Section order saved.', 'mds-admin-ui' )
 			);
 		};
 		const saveFullOrder = ( fullOrder ) => {
-			const order = fullOrder.concat(
+			const completeFullOrder = fullOrder.concat(
+				prefs.fullOrder.filter(
+					( id ) =>
+						prefs.hidden.includes( id ) &&
+						! fullOrder.includes( id )
+				)
+			);
+			const order = completeFullOrder.concat(
 				flattenDeckOrder( prefs.columnOrder )
 			);
 			persist(
-				Object.assign( {}, prefs, { fullOrder, order } ),
+				Object.assign( {}, prefs, {
+					fullOrder: completeFullOrder,
+					order,
+				} ),
 				__( 'Full-width section order saved.', 'mds-admin-ui' )
 			);
 		};
@@ -3743,12 +4588,18 @@
 						prefs.hidden
 					),
 				} ),
-				__( 'Dashboard layout balanced.', 'mds-admin-ui' )
+				isSettings
+					? __( 'Settings layout balanced.', 'mds-admin-ui' )
+					: __( 'Dashboard layout balanced.', 'mds-admin-ui' )
 			);
 
 		const layoutPanel = el(
 			'div',
-			{ className: 'mds-ui-settings-layout-tray' },
+			{
+				className: isSettings
+					? 'mds-ui-settings-layout-tray'
+					: 'mds-ui-dashboard-layout-tray',
+			},
 			persistenceError &&
 				el( SettingsNotice, { status: 'error' }, persistenceError ),
 			allowHide &&
@@ -3793,43 +4644,65 @@
 						)
 					)
 				),
-			! nativeColumnControl &&
+			( ! isSettings || ! nativeColumnControl ) &&
 				el(
 					'fieldset',
-					null,
+					{ className: isSettings ? undefined : 'columns-prefs' },
 					el( 'legend', null, __( 'Layout', 'mds-admin-ui' ) ),
-					[ 1, 2 ].map( ( value ) =>
-						el(
-							'label',
-							{
-								key: value,
-								className: 'mds-ui-settings-layout-option',
-							},
-							el( 'input', {
-								type: 'radio',
-								name: 'mds-settings-layout-' + screenId,
-								checked: prefs.columns === value,
-								onChange: () =>
-									persist(
-										Object.assign( {}, prefs, {
-											columns: value,
-										} )
-									),
-							} ),
-							value === 1
-								? __( 'One Column', 'mds-admin-ui' )
-								: __( 'Two Columns', 'mds-admin-ui' )
+					el(
+						'div',
+						{
+							className: isSettings
+								? undefined
+								: 'mds-ui-dashboard-column-options',
+						},
+						Array.from(
+							{ length: max },
+							( unused, index ) => index + 1
+						).map( ( value ) =>
+							el(
+								'label',
+								{
+									key: value,
+									className: isSettings
+										? 'mds-ui-settings-layout-option'
+										: undefined,
+								},
+								el( 'input', {
+									type: 'radio',
+									name: isSettings
+										? 'mds-settings-layout-' + screenId
+										: 'mds-dashboard-columns-' +
+										  ( screenId || 'default' ),
+									checked: prefs.columns === value,
+									onChange: () =>
+										persist(
+											Object.assign( {}, prefs, {
+												columns: value,
+											} )
+										),
+								} ),
+								isSettings
+									? value === 1
+										? __( 'One Column', 'mds-admin-ui' )
+										: __( 'Two Columns', 'mds-admin-ui' )
+									: ' ' + value
+							)
 						)
 					)
 				),
 			el(
 				'div',
-				{ className: 'mds-ui-settings-layout-actions' },
+				{
+					className: isSettings
+						? 'mds-ui-settings-layout-actions'
+						: 'mds-ui-dashboard-column-options',
+				},
 				el(
 					'button',
 					{
 						type: 'button',
-						className: 'button',
+						className: isSettings ? 'button' : 'button button-small',
 						onClick: balanceLayout,
 					},
 					__( 'Balance Layout', 'mds-admin-ui' )
@@ -3838,7 +4711,7 @@
 					'button',
 					{
 						type: 'button',
-						className: 'button',
+						className: isSettings ? 'button' : 'button button-small',
 						onClick: saveMyLayout,
 					},
 					__( 'Save My Layout', 'mds-admin-ui' )
@@ -3848,7 +4721,9 @@
 						'button',
 						{
 							type: 'button',
-							className: 'button',
+							className: isSettings
+								? 'button'
+								: 'button button-small',
 							onClick: restoreMyLayout,
 						},
 						__( 'Restore My Layout', 'mds-admin-ui' )
@@ -3859,7 +4734,9 @@
 						'button',
 						{
 							type: 'button',
-							className: 'button mds-ui-ai-btn',
+							className: isSettings
+								? 'button mds-ui-ai-btn'
+								: 'button button-small mds-ui-ai-btn',
 							disabled: !! layoutAssistant.busy,
 							onClick: () =>
 								layoutAssistant.onSuggest &&
@@ -3891,7 +4768,7 @@
 										),
 								} ),
 						},
-						el( AiIcon, { size: 14 } ),
+						el( AiIcon, { size: isSettings ? 14 : 13 } ),
 						layoutAssistant.busy
 							? __( 'Suggesting…', 'mds-admin-ui' )
 							: __( 'Suggest with AI', 'mds-admin-ui' )
@@ -3900,7 +4777,7 @@
 					'button',
 					{
 						type: 'button',
-						className: 'button',
+						className: isSettings ? 'button' : 'button-link',
 						onClick: resetLayout,
 					},
 					__( 'Reset Layout', 'mds-admin-ui' )
@@ -3910,7 +4787,12 @@
 
 		return el(
 			'div',
-			{ className: 'mds-ui-settings-deck', ref: deckRef },
+			{
+				className: isSettings
+					? 'mds-ui-settings-deck'
+					: 'mds-ui-dashboard-deck',
+				ref: deckRef,
+			},
 			nativeScreenOptions && createPortal
 				? createPortal( layoutPanel, nativeScreenOptions )
 				: ! nativeScreenOptions &&
@@ -3918,12 +4800,17 @@
 							ScreenMetaTray,
 							{
 								id:
-									'screen-options-' +
-									( screenId || 'settings' ),
+									isSettings
+									? 'screen-options-' + ( screenId || 'settings' )
+									: 'dashboard-screen-options-' + ( screenId || 'default' ),
 								label: __( 'Screen Options', 'mds-admin-ui' ),
 								priority: 90,
-								linkWrapId: 'screen-options-link-wrap-settings',
-								panelId: 'screen-options-wrap-settings',
+								linkWrapId: isSettings
+									? 'screen-options-link-wrap-settings'
+									: 'screen-options-link-wrap-dashboard',
+								panelId: isSettings
+									? 'screen-options-wrap-settings'
+									: 'screen-options-wrap-dashboard',
 								buttonClassName: 'mds-ui-screen-options-btn',
 								panelClassName: 'mds-ui-wp-screen-options',
 								panelAriaLabel: __(
@@ -3937,7 +4824,11 @@
 				'div',
 				{
 					className:
-						'mds-ui-settings-deck-grid cols-' + prefs.columns,
+						( isSettings
+							? 'mds-ui-settings-deck-grid '
+							: 'mds-ui-dashboard-deck-grid ' ) +
+						'cols-' +
+						prefs.columns,
 					'aria-busy': loaded ? 'false' : 'true',
 				},
 				fullSections.length > 0 &&
@@ -3954,7 +4845,9 @@
 								{
 									key: section.id,
 									id: section.id,
-									icon: section.icon || 'backstage',
+									icon:
+										section.icon ||
+										( isSettings ? 'backstage' : 'dashboard' ),
 									title: section.title,
 									subtitle: section.subtitle,
 									tone: section.tone,
@@ -4004,7 +4897,11 @@
 									{
 										key: section.id,
 										id: section.id,
-										icon: section.icon || 'backstage',
+										icon:
+											section.icon ||
+											( isSettings
+												? 'backstage'
+												: 'dashboard' ),
 										title: section.title,
 										subtitle: section.subtitle,
 										tone: section.tone,
@@ -4053,629 +4950,20 @@
 	 * Dashboard preset of the shared MDS Deck visual system.
 	 * Hosts provide neutral section definitions; the deck owns responsive layout,
 	 * collapse, visibility, ordering, Screen Options, and per-user preferences.
-	 * @param {Object} root0
-	 * @param {*}      root0.screenId
-	 * @param {*}      root0.sections
-	 * @param {*}      root0.columns
-	 * @param {*}      root0.maxColumns
-	 * @param {*}      root0.storageKey
-	 * @param {*}      root0.preferencePath
-	 * @param {*}      root0.preferenceGetPath
-	 * @param {*}      root0.preferenceSavePath
-	 * @param {*}      root0.allowHide
-	 * @param {*}      root0.layoutAssistant
-	 * @param {*}      root0.children
+	 * @param {Object} props Deck properties.
 	 */
-	function DashboardDeck( {
-		screenId,
-		sections = [],
-		columns: defaultColumns = 2,
-		maxColumns = 4,
-		storageKey = '',
-		preferencePath = '',
-		preferenceGetPath = '',
-		preferenceSavePath = '',
-		allowHide = true,
-		layoutAssistant = null,
-		children = null,
-	} ) {
-		const list = ( Array.isArray( sections ) ? sections : [] ).filter(
-			( section ) => section && section.id
-		);
-		const defaultIds = list.map( ( section ) => section.id );
-		const fullIds = list
-			.filter( ( section ) => 'full' === section.span )
-			.map( ( section ) => section.id );
-		const normalIds = defaultIds.filter(
-			( id ) => ! fullIds.includes( id )
-		);
-		const max = Math.min( 4, Math.max( 1, Number( maxColumns ) || 4 ) );
-		const localKey =
-			'mds_dashboard_deck_' + ( storageKey || screenId || 'default' );
-		const normalize = ( input ) => {
-			const source = input && 'object' === typeof input ? input : {};
-			const columnCount = Math.max(
-				1,
-				Math.min(
-					max,
-					Number( source.columns ) || Number( defaultColumns ) || 2
-				)
-			);
-			const collapsed = Array.isArray( source.collapsed )
-				? source.collapsed.filter( ( id ) => defaultIds.includes( id ) )
-				: [];
-			const hidden =
-				allowHide && Array.isArray( source.hidden )
-					? source.hidden.filter(
-							( id ) =>
-								defaultIds.includes( id ) &&
-								! list.find(
-									( section ) =>
-										section.id === id && section.required
-								)
-					  )
-					: [];
-			const order = Array.isArray( source.order )
-				? source.order.filter( ( id ) => defaultIds.includes( id ) )
-				: [];
-			const existingFull =
-				source.fullOrder ||
-				order.filter( ( id ) => fullIds.includes( id ) );
-			const fullOrder = uniqueDeckIds( existingFull, fullIds ).concat(
-				fullIds.filter(
-					( id ) =>
-						! uniqueDeckIds( existingFull, fullIds ).includes( id )
-				)
-			);
-			return {
-				columns: columnCount,
-				collapsed,
-				hidden,
-				columnOrder: normalizeDeckOrder(
-					source.columnOrder,
-					normalIds,
-					columnCount,
-					order
-				),
-				fullOrder,
-				order: order.concat(
-					defaultIds.filter( ( id ) => ! order.includes( id ) )
-				),
-				myLayout:
-					source.myLayout && 'object' === typeof source.myLayout
-						? source.myLayout
-						: null,
-			};
-		};
-		const defaults = normalize( {
-			columns: defaultColumns,
-			order: defaultIds,
-		} );
-		const preferenceState = useDeckPreferences( {
-			screenId,
-			storageKey: localKey,
-			preferencePath,
-			preferenceGetPath,
-			preferenceSavePath,
-			normalize,
-			defaults,
-			loadError: __( 'Could not load dashboard layout.', 'mds-admin-ui' ),
-			saveError: __( 'Could not save dashboard layout.', 'mds-admin-ui' ),
-		} );
-		const { prefs, loaded, persistenceError, persist } = preferenceState;
-		const [ nativeScreenOptions, setNativeScreenOptions ] =
-			useState( null );
-		const deckRef = useRef( null );
-		const [ isMobile, setIsMobile ] = useState( () =>
-			'undefined' !== typeof window && window.matchMedia
-				? window.matchMedia( '(max-width: 782px)' ).matches
-				: false
-		);
-
-		useEffect( () => {
-			if ( 'undefined' === typeof window || ! window.matchMedia ) {
-				return undefined;
-			}
-			const query = window.matchMedia( '(max-width: 782px)' );
-			const update = () => setIsMobile( query.matches );
-			if ( query.addEventListener ) {
-				query.addEventListener( 'change', update );
-				return () => query.removeEventListener( 'change', update );
-			}
-			query.addListener( update );
-			return () => query.removeListener( update );
-		}, [] );
-
-		useEffect( () => {
-			const target = document.getElementById( 'screen-options-wrap' );
-			if ( target ) {
-				setNativeScreenOptions( target );
-				return undefined;
-			}
-			const observer = new window.MutationObserver( () => {
-				const nextTarget = document.getElementById(
-					'screen-options-wrap'
-				);
-				if ( nextTarget ) {
-					setNativeScreenOptions( nextTarget );
-					observer.disconnect();
-				}
-			} );
-			observer.observe( document.body, {
-				childList: true,
-				subtree: true,
-			} );
-			return () => observer.disconnect();
-		}, [] );
-
-		const ordered = prefs.order
-			.map( ( id ) => list.find( ( section ) => section.id === id ) )
-			.filter( Boolean );
-		const sectionMap = new Map(
-			list.map( ( section ) => [ section.id, section ] )
-		);
-		const displayColumns = prefs.columnOrder.map( ( ids ) =>
-			ids
-				.filter( ( id ) => ! prefs.hidden.includes( id ) )
-				.map( ( id ) => sectionMap.get( id ) )
-				.filter( Boolean )
-		);
-		const fullSections = prefs.fullOrder
-			.filter( ( id ) => ! prefs.hidden.includes( id ) )
-			.map( ( id ) => sectionMap.get( id ) )
-			.filter( Boolean );
-		const saveColumnOrder = ( columnOrder ) => {
-			const completeColumns = restoreDeckColumns(
-				columnOrder,
-				prefs.columnOrder,
-				prefs.hidden
-			);
-			const order = prefs.fullOrder.concat(
-				flattenDeckOrder( completeColumns )
-			);
-			persist(
-				Object.assign( {}, prefs, {
-					columnOrder: completeColumns,
-					order,
-				} ),
-				__( 'Dashboard card order saved.', 'mds-admin-ui' )
-			);
-		};
-		const saveFullOrder = ( fullOrder ) => {
-			const completeFullOrder = fullOrder.concat(
-				prefs.fullOrder.filter(
-					( id ) =>
-						prefs.hidden.includes( id ) &&
-						! fullOrder.includes( id )
-				)
-			);
-			const order = completeFullOrder.concat(
-				flattenDeckOrder( prefs.columnOrder )
-			);
-			persist(
-				Object.assign( {}, prefs, {
-					fullOrder: completeFullOrder,
-					order,
-				} ),
-				__( 'Full-width dashboard order saved.', 'mds-admin-ui' )
-			);
-		};
-		const move = ( id, direction ) => {
-			const nextColumns = prefs.columnOrder.map( ( ids ) => ids.slice() );
-			const column = nextColumns.findIndex( ( ids ) =>
-				ids.includes( id )
-			);
-			if ( column < 0 ) {
-				return;
-			}
-			const index = nextColumns[ column ].indexOf( id );
-			const target = index + direction;
-			if ( target >= 0 && target < nextColumns[ column ].length ) {
-				nextColumns[ column ].splice( index, 1 );
-				nextColumns[ column ].splice( target, 0, id );
-			} else {
-				const targetColumn = column + direction;
-				if ( targetColumn < 0 || targetColumn >= nextColumns.length ) {
-					return;
-				}
-				nextColumns[ column ].splice( index, 1 );
-				nextColumns[ targetColumn ][
-					direction < 0 ? 'push' : 'unshift'
-				]( id );
-			}
-			saveColumnOrder( nextColumns );
-		};
-		const moveFull = ( id, direction ) => {
-			const fullOrder = prefs.fullOrder.slice();
-			const index = fullOrder.indexOf( id );
-			const target = index + direction;
-			if ( index < 0 || target < 0 || target >= fullOrder.length ) {
-				return;
-			}
-			fullOrder.splice( index, 1 );
-			fullOrder.splice( target, 0, id );
-			saveFullOrder( fullOrder );
-		};
-		useSortableDeck( {
-			rootRef: deckRef,
-			columnOrder: prefs.columnOrder,
-			fullOrder: prefs.fullOrder,
-			onColumnOrder: saveColumnOrder,
-			onFullOrder: saveFullOrder,
-			enabled: loaded && ! isMobile,
-		} );
-
-		const tray = el(
-			'div',
-			{ className: 'mds-ui-dashboard-layout-tray' },
-			persistenceError &&
-				el( SettingsNotice, { status: 'error' }, persistenceError ),
-			allowHide &&
-				el(
-					'fieldset',
-					{ className: 'metabox-prefs' },
-					el(
-						'legend',
-						null,
-						__( 'Screen elements', 'mds-admin-ui' )
-					),
-					el(
-						'div',
-						{ className: 'mds-ui-dashboard-screen-elements' },
-						ordered.map( ( section ) =>
-							el(
-								'label',
-								{ key: section.id },
-								el( 'input', {
-									type: 'checkbox',
-									checked: ! prefs.hidden.includes(
-										section.id
-									),
-									disabled: !! section.required,
-									onChange: ( event ) => {
-										const hidden = event.target.checked
-											? prefs.hidden.filter(
-													( id ) => id !== section.id
-											  )
-											: prefs.hidden.concat( [
-													section.id,
-											  ] );
-										persist(
-											Object.assign( {}, prefs, {
-												hidden,
-											} )
-										);
-									},
-								} ),
-								section.title
-							)
-						)
-					)
-				),
-			el(
-				'fieldset',
-				{ className: 'columns-prefs' },
-				el( 'legend', null, __( 'Layout', 'mds-admin-ui' ) ),
-				el(
-					'div',
-					{ className: 'mds-ui-dashboard-column-options' },
-					Array.from(
-						{ length: max },
-						( value, index ) => index + 1
-					).map( ( value ) =>
-						el(
-							'label',
-							{ key: value },
-							el( 'input', {
-								type: 'radio',
-								name:
-									'mds-dashboard-columns-' +
-									( screenId || 'default' ),
-								checked: prefs.columns === value,
-								onChange: () =>
-									persist(
-										Object.assign( {}, prefs, {
-											columns: value,
-										} )
-									),
-							} ),
-							' ' + value
-						)
-					),
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'button button-small',
-							onClick: () =>
-								persist(
-									Object.assign( {}, prefs, {
-										columnOrder: balanceDeckColumns(
-											list,
-											prefs.columns,
-											prefs.hidden
-										),
-									} ),
-									__(
-										'Dashboard layout balanced.',
-										'mds-admin-ui'
-									)
-								),
-						},
-						__( 'Balance Layout', 'mds-admin-ui' )
-					),
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'button button-small',
-							onClick: () =>
-								persist(
-									Object.assign( {}, prefs, {
-										myLayout: deckLayoutSnapshot( prefs ),
-									} ),
-									__( 'My layout saved.', 'mds-admin-ui' )
-								),
-						},
-						__( 'Save My Layout', 'mds-admin-ui' )
-					),
-					prefs.myLayout &&
-						el(
-							'button',
-							{
-								type: 'button',
-								className: 'button button-small',
-								onClick: () =>
-									persist(
-										Object.assign(
-											{},
-											prefs,
-											prefs.myLayout
-										),
-										__(
-											'My layout restored.',
-											'mds-admin-ui'
-										)
-									),
-							},
-							__( 'Restore My Layout', 'mds-admin-ui' )
-						),
-					layoutAssistant &&
-						layoutAssistant.enabled &&
-						el(
-							'button',
-							{
-								type: 'button',
-								className: 'button button-small mds-ui-ai-btn',
-								disabled: !! layoutAssistant.busy,
-								onClick: () =>
-									layoutAssistant.onSuggest &&
-									layoutAssistant.onSuggest( {
-										screenId,
-										columns: prefs.columns,
-										sections: list.map( ( section ) => ( {
-											id: section.id,
-											label: section.title,
-											span: section.span || 'normal',
-											required: !! section.required,
-											priority: Number(
-												section.priority || 0
-											),
-											frequency:
-												section.frequency || 'normal',
-											estimatedHeight: Number(
-												section.estimatedHeight || 1
-											),
-										} ) ),
-										layout: deckLayoutSnapshot( prefs ),
-										apply: ( next ) =>
-											persist(
-												Object.assign(
-													{},
-													prefs,
-													next
-												),
-												__(
-													'Suggested layout applied.',
-													'mds-admin-ui'
-												)
-											),
-									} ),
-							},
-							el( AiIcon, { size: 13 } ),
-							layoutAssistant.busy
-								? __( 'Suggesting…', 'mds-admin-ui' )
-								: __( 'Suggest with AI', 'mds-admin-ui' )
-						),
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'button-link',
-							onClick: () =>
-								persist(
-									defaults,
-									__(
-										'Dashboard layout reset.',
-										'mds-admin-ui'
-									)
-								),
-						},
-						__( 'Reset Layout', 'mds-admin-ui' )
-					)
-				)
-			)
-		);
-
+	function DashboardDeck( props ) {
 		return el(
-			'div',
-			{ className: 'mds-ui-dashboard-deck', ref: deckRef },
-			nativeScreenOptions && createPortal
-				? createPortal( tray, nativeScreenOptions )
-				: ! nativeScreenOptions &&
-						el(
-							ScreenMetaTray,
-							{
-								id:
-									'dashboard-screen-options-' +
-									( screenId || 'default' ),
-								label: __( 'Screen Options', 'mds-admin-ui' ),
-								priority: 90,
-								linkWrapId:
-									'screen-options-link-wrap-dashboard',
-								panelId: 'screen-options-wrap-dashboard',
-								buttonClassName: 'mds-ui-screen-options-btn',
-								panelClassName: 'mds-ui-wp-screen-options',
-								panelAriaLabel: __(
-									'Screen Options',
-									'mds-admin-ui'
-								),
-							},
-							tray
-						),
-			el(
-				'div',
-				{
-					className:
-						'mds-ui-dashboard-deck-grid cols-' + prefs.columns,
-					'aria-busy': loaded ? 'false' : 'true',
-				},
-				fullSections.length > 0 &&
-					el(
-						'div',
-						{
-							className:
-								'mds-ui-deck-full-row mds-ui-deck-column',
-							'data-deck-group': 'full',
-						},
-						fullSections.map( ( section ) =>
-							el(
-								DeckSectionCard,
-								{
-									key: section.id,
-									id: section.id,
-									icon: section.icon || 'dashboard',
-									title: section.title,
-									subtitle: section.subtitle,
-									tone: section.tone,
-									span: section.span,
-									collapsed: prefs.collapsed.includes(
-										section.id
-									),
-									draggable: ! isMobile,
-									canMoveUp:
-										prefs.fullOrder.indexOf( section.id ) >
-										0,
-									canMoveDown:
-										prefs.fullOrder.indexOf( section.id ) <
-										prefs.fullOrder.length - 1,
-									position:
-										prefs.fullOrder.indexOf( section.id ) +
-										1,
-									total: prefs.fullOrder.length,
-									onToggle: () => {
-										const collapsed =
-											prefs.collapsed.includes(
-												section.id
-											)
-												? prefs.collapsed.filter(
-														( id ) =>
-															id !== section.id
-												  )
-												: prefs.collapsed.concat( [
-														section.id,
-												  ] );
-										persist(
-											Object.assign( {}, prefs, {
-												collapsed,
-											} )
-										);
-									},
-									onMoveUp: () => moveFull( section.id, -1 ),
-									onMoveDown: () => moveFull( section.id, 1 ),
-								},
-								typeof section.render === 'function'
-									? section.render()
-									: section.children
-							)
-						)
-					),
-				displayColumns.map( ( columnSections, columnIndex ) =>
-					el(
-						'div',
-						{
-							key: 'column-' + columnIndex,
-							className: 'mds-ui-deck-column',
-							'data-deck-group': 'normal',
-							'data-column': columnIndex,
-						},
-						columnSections.map( ( section ) =>
-							el(
-								DeckSectionCard,
-								{
-									key: section.id,
-									id: section.id,
-									icon: section.icon || 'dashboard',
-									title: section.title,
-									subtitle: section.subtitle,
-									tone: section.tone,
-									span: section.span,
-									collapsed: prefs.collapsed.includes(
-										section.id
-									),
-									draggable: ! isMobile,
-									canMoveUp:
-										0 !== columnIndex ||
-										prefs.columnOrder[
-											columnIndex
-										].indexOf( section.id ) > 0,
-									canMoveDown:
-										columnIndex !==
-											displayColumns.length - 1 ||
-										prefs.columnOrder[
-											columnIndex
-										].indexOf( section.id ) <
-											prefs.columnOrder[ columnIndex ]
-												.length -
-												1,
-									position:
-										flattenDeckOrder(
-											prefs.columnOrder
-										).indexOf( section.id ) + 1,
-									total: normalIds.length,
-									onToggle: () => {
-										const collapsed =
-											prefs.collapsed.includes(
-												section.id
-											)
-												? prefs.collapsed.filter(
-														( id ) =>
-															id !== section.id
-												  )
-												: prefs.collapsed.concat( [
-														section.id,
-												  ] );
-										persist(
-											Object.assign( {}, prefs, {
-												collapsed,
-											} )
-										);
-									},
-									onMoveUp: () => move( section.id, -1 ),
-									onMoveDown: () => move( section.id, 1 ),
-								},
-								typeof section.render === 'function'
-									? section.render()
-									: section.children
-							)
-						)
-					)
-				)
-			),
-			children
+			DeckEngine,
+			Object.assign( {}, props, {
+				variant: 'dashboard',
+				maxColumns:
+					props && undefined !== props.maxColumns
+						? props.maxColumns
+						: 4,
+			} )
 		);
 	}
-
 	function DashboardNoticeCenter( {
 		core = '',
 		screen = '',
@@ -4830,6 +5118,8 @@
 	 * @param {*}      root0.noticeCore
 	 * @param {*}      root0.noticeScreen
 	 * @param {*}      root0.onNoticeDismiss
+	 * @param {*}      root0.summary
+	 * @param {*}      root0.functionalSummaries
 	 * @param {*}      root0.kpis
 	 * @param {*}      root0.kpiClassName
 	 * @param {*}      root0.children
@@ -4840,6 +5130,8 @@
 		noticeCore = '',
 		noticeScreen = '',
 		onNoticeDismiss,
+		summary = null,
+		functionalSummaries = [],
 		kpis = [],
 		kpiClassName = '',
 		children,
@@ -4858,10 +5150,272 @@
 				notices,
 				onDismiss: onNoticeDismiss,
 			} ),
+			summary && el( DashboardHealthSummary, summary ),
+			Array.isArray( functionalSummaries ) &&
+				functionalSummaries.length > 0 &&
+				el( DashboardFunctionalSummaries, {
+					items: functionalSummaries,
+				} ),
 			Array.isArray( kpis ) &&
 				kpis.length > 0 &&
 				el( KpiGrid, { items: kpis, className: kpiClassName } ),
 			children
+		);
+	}
+
+	/**
+	 * Large exception-first health summary for operational dashboards.
+	 *
+	 * @param {Object} root0
+	 * @param {*}      root0.status
+	 * @param {*}      root0.label
+	 * @param {*}      root0.message
+	 * @param {*}      root0.counts
+	 * @param {*}      root0.contextLabel
+	 * @param {*}      root0.actionLabel
+	 * @param {*}      root0.onAction
+	 */
+	function DashboardHealthSummary( {
+		status = 'healthy',
+		label,
+		message,
+		counts = {},
+		contextLabel = '',
+		actionLabel = '',
+		onAction,
+	} ) {
+		const tone = normalizeKpiTone( status );
+		const statusLabel =
+			label ||
+			( 'critical' === status
+				? __( 'Action Required — Critical', 'mds-admin-ui' )
+				: 'warning' === status
+				? __( 'Attention Recommended', 'mds-admin-ui' )
+				: __( 'System Healthy', 'mds-admin-ui' ) );
+		const countItems = [
+			{
+				key: 'critical',
+				label: __( 'Critical', 'mds-admin-ui' ),
+				value: Number( counts.critical || 0 ),
+			},
+			{
+				key: 'warning',
+				label: __( 'Warning', 'mds-admin-ui' ),
+				value: Number( counts.warning || 0 ),
+			},
+			{
+				key: 'healthy',
+				label: __( 'Healthy', 'mds-admin-ui' ),
+				value: Number( counts.healthy || 0 ),
+			},
+		];
+		return el(
+			'section',
+			{
+				className: 'mds-ui-dashboard-health is-' + tone,
+				'aria-label': __(
+					'Overall operational health',
+					'mds-admin-ui'
+				),
+			},
+			el(
+				'div',
+				{ className: 'mds-ui-dashboard-health-main' },
+				el(
+					'span',
+					{
+						className: 'mds-ui-dashboard-health-indicator',
+						'aria-hidden': 'true',
+					},
+					'critical' === status
+						? '!'
+						: 'warning' === status
+						? '!'
+						: '✓'
+				),
+				el(
+					'div',
+					null,
+					el(
+						'span',
+						{ className: 'mds-ui-dashboard-health-eyebrow' },
+						contextLabel ||
+							__( 'Overall Operational Health', 'mds-admin-ui' )
+					),
+					el( 'h2', null, statusLabel ),
+					message && el( 'p', null, message )
+				)
+			),
+			el(
+				'div',
+				{ className: 'mds-ui-dashboard-health-side' },
+				el(
+					'div',
+					{ className: 'mds-ui-dashboard-health-counts' },
+					countItems.map( ( item ) =>
+						el(
+							'span',
+							{
+								key: item.key,
+								className:
+									'mds-ui-dashboard-health-count is-' +
+									item.key,
+							},
+							el( 'strong', null, String( item.value ) ),
+							' ' + item.label
+						)
+					)
+				),
+				'function' === typeof onAction &&
+					el(
+						'button',
+						{
+							type: 'button',
+							className:
+								'button button-primary mds-ui-dashboard-health-action',
+							onClick: onAction,
+						},
+						actionLabel || __( 'Review now', 'mds-admin-ui' )
+					)
+			)
+		);
+	}
+
+	/**
+	 * Fixed operational summary cards for a dashboard's functional areas.
+	 *
+	 * @param {Object} root0
+	 * @param {*}      root0.items
+	 */
+	function DashboardFunctionalSummaries( { items = [] } ) {
+		const statusLabel = ( status ) => {
+			if ( 'critical' === status ) {
+				return __( 'Critical', 'mds-admin-ui' );
+			}
+			if ( 'warning' === status ) {
+				return __( 'Warning', 'mds-admin-ui' );
+			}
+			return __( 'Healthy', 'mds-admin-ui' );
+		};
+		return el(
+			'section',
+			{
+				className: 'mds-ui-functional-summary',
+				'aria-labelledby': 'mds-ui-functional-summary-title',
+			},
+			el(
+				'div',
+				{ className: 'mds-ui-functional-summary-heading' },
+				el(
+					'div',
+					null,
+					el(
+						'h2',
+						{ id: 'mds-ui-functional-summary-title' },
+						__( 'Functional Area Status', 'mds-admin-ui' )
+					),
+					el(
+						'p',
+						null,
+						__(
+							'Open a functional area to investigate or act.',
+							'mds-admin-ui'
+						)
+					)
+				)
+			),
+			el(
+				'div',
+				{ className: 'mds-ui-functional-summary-grid' },
+				items.map( ( item, index ) =>
+					el(
+						'article',
+						{
+							key: item.id || index,
+							className:
+								'mds-ui-functional-summary-card is-' +
+								normalizeKpiTone( item.tone || item.status ),
+						},
+						el(
+							'div',
+							{ className: 'mds-ui-functional-summary-topline' },
+							el(
+								'div',
+								{ className: 'mds-ui-functional-summary-name' },
+								item.icon &&
+									el( StudioIcon, {
+										name: item.icon,
+										size: 18,
+									} ),
+								el( 'h3', null, item.label )
+							),
+							el(
+								'div',
+								{
+									className:
+										'mds-ui-functional-summary-controls',
+								},
+								el(
+									'span',
+									{
+										className:
+											'mds-ui-functional-summary-status',
+									},
+									statusLabel( item.status )
+								),
+								HelpTooltip( {
+									text: item.help,
+									label: item.label,
+								} )
+							)
+						),
+						el(
+							'div',
+							{ className: 'mds-ui-functional-summary-value' },
+							el( 'strong', null, String( item.value || '0' ) ),
+							item.valueLabel &&
+								el( 'span', null, item.valueLabel )
+						),
+						item.sub &&
+							el(
+								'p',
+								{ className: 'mds-ui-functional-summary-copy' },
+								item.sub
+							),
+						el(
+							'dl',
+							{ className: 'mds-ui-functional-summary-metrics' },
+							( item.metrics || [] )
+								.slice( 0, 2 )
+								.map( ( metric, metricIndex ) =>
+									el(
+										'div',
+										{
+											key:
+												metric.id ||
+												metric.label ||
+												metricIndex,
+										},
+										el( 'dt', null, metric.label ),
+										el( 'dd', null, metric.value )
+									)
+								)
+						),
+						'function' === typeof item.onAction &&
+							el(
+								'button',
+								{
+									type: 'button',
+									className:
+										'button-link mds-ui-functional-summary-action',
+									onClick: item.onAction,
+								},
+								item.actionLabel ||
+									__( 'Open manager', 'mds-admin-ui' )
+							)
+					)
+				)
+			)
 		);
 	}
 
@@ -4876,6 +5430,9 @@
 		if ( [ 'error', 'critical' ].includes( value ) ) {
 			return 'error';
 		}
+		if ( 'healthy' === value ) {
+			return 'success';
+		}
 		return 'default';
 	}
 
@@ -4888,47 +5445,100 @@
 	 * @param {*}      root0.label
 	 * @param {*}      root0.value
 	 * @param {*}      root0.sub
+	 * @param {*}      root0.help
+	 * @param {*}      root0.metrics
 	 * @param {*}      root0.tone
 	 * @param {*}      root0.status
 	 * @param {*}      root0.className
 	 * @param {*}      root0.onClick
+	 * @param {*}      root0.actionLabel
 	 */
 	function KpiCard( {
 		id,
 		label,
 		value,
 		sub,
+		help,
+		metrics = [],
 		tone = 'default',
 		status,
 		className = '',
 		onClick,
+		actionLabel = '',
 	} ) {
 		const resolvedTone = normalizeKpiTone( tone || status );
-		const CardTag = onClick ? 'button' : 'div';
 		return el(
-			CardTag,
+			'article',
 			{
 				key: id,
-				type: onClick ? 'button' : undefined,
 				className:
 					'mds-ui-kpi is-' +
 					resolvedTone +
-					( className ? ' ' + className : '' ) +
-					( onClick ? ' is-interactive' : '' ),
-				onClick,
+					( className ? ' ' + className : '' ),
 			},
-			el( 'span', { className: 'mds-ui-kpi-label' }, label ),
+			el(
+				'div',
+				{ className: 'mds-ui-kpi-header' },
+				el( 'span', { className: 'mds-ui-kpi-label' }, label ),
+				HelpTooltip( { text: help, label } )
+			),
 			el( 'strong', { className: 'mds-ui-kpi-value' }, value ),
-			sub && el( 'span', { className: 'mds-ui-kpi-sub' }, sub )
+			sub && el( 'span', { className: 'mds-ui-kpi-sub' }, sub ),
+			Array.isArray( metrics ) &&
+				metrics.length > 0 &&
+				el(
+					'dl',
+					{ className: 'mds-ui-kpi-metrics' },
+					metrics.map( ( metric, index ) =>
+						el(
+							'div',
+							{ key: metric.id || metric.label || index },
+							el( 'dt', null, metric.label ),
+							el( 'dd', null, metric.value )
+						)
+					)
+				),
+			'function' === typeof onClick &&
+				el(
+					ActionButton,
+					{
+						intent: 'link',
+						density: 'compact',
+						className: 'mds-ui-kpi-action',
+						ariaLabel:
+							String(
+								actionLabel ||
+									__( 'View details', 'mds-admin-ui' )
+							) +
+							': ' +
+							label,
+						onClick,
+					},
+					actionLabel || __( 'View details', 'mds-admin-ui' )
+				)
 		);
 	}
 
-	function KpiGrid( { items, className = '' } ) {
+	function KpiGrid( {
+		items,
+		className = '',
+		density = 'detail',
+		columns = 'auto',
+	} ) {
+		const resolvedColumns = [ '2', '3', '4', '5', '6', 'auto' ].includes(
+			String( columns )
+		)
+			? String( columns )
+			: 'auto';
 		return el(
 			'div',
 			{
 				className:
-					'mds-ui-kpi-grid' + ( className ? ' ' + className : '' ),
+					'mds-ui-kpi-grid is-' +
+					( 'compact' === density ? 'compact' : 'detail' ) +
+					' has-columns-' +
+					resolvedColumns +
+					( className ? ' ' + className : '' ),
 			},
 			( items || [] ).map( ( k, idx ) =>
 				el(
@@ -4961,10 +5571,10 @@
 			),
 			onCta &&
 				el(
-					'button',
+					ActionButton,
 					{
-						type: 'button',
-						className: 'button button-small button-primary',
+						intent: 'primary',
+						density: 'condensed',
 						onClick: onCta,
 					},
 					ctaLabel || __( 'Configure', 'mds-admin-ui' )
@@ -5573,6 +6183,93 @@
 		);
 	}
 
+	function HeaderNavigation( {
+		scope = '',
+		nodes,
+		activeSlug = '',
+		ariaLabel = __( 'Page navigation', 'mds-admin-ui' ),
+		className = '',
+	} ) {
+		const bootNavigation =
+			window.mdsAdminNavigation &&
+			window.mdsAdminNavigation[ scope ]
+				? window.mdsAdminNavigation[ scope ]
+				: [];
+		const resolvedNodes = Array.isArray( nodes ) ? nodes : bootNavigation;
+		if ( ! Array.isArray( resolvedNodes ) || 0 === resolvedNodes.length ) {
+			return null;
+		}
+		const isActive = ( item ) =>
+			!! item.active || ( activeSlug && item.slug === activeSlug );
+
+		return el(
+			'nav',
+			{
+				className:
+					'mds-ui-header-navigation ' + ( className || '' ),
+				'aria-label': ariaLabel,
+			},
+			resolvedNodes.map( ( node ) => {
+				if ( 'group' === node.type && Array.isArray( node.items ) ) {
+					const groupActive =
+						isActive( node ) ||
+						node.items.some( ( child ) => isActive( child ) );
+					return el(
+						'details',
+						{
+							key: node.id,
+							name:
+								'mds-header-navigation-' +
+								( scope || 'default' ),
+							className:
+								'mds-ui-header-navigation__group' +
+								( groupActive ? ' is-active' : '' ),
+						},
+						el(
+							'summary',
+							{ className: 'mds-ui-header-navigation__trigger' },
+							node.label
+						),
+						el(
+							'div',
+							{ className: 'mds-ui-header-navigation__menu' },
+							node.items.map( ( child ) =>
+								el(
+									'a',
+									{
+										key: child.id,
+										href: child.url,
+										className:
+											'mds-ui-header-navigation__item' +
+											( isActive( child )
+												? ' is-active'
+												: '' ),
+										'aria-current': isActive( child )
+											? 'page'
+											: undefined,
+									},
+									child.label
+								)
+							)
+						)
+					);
+				}
+				return el(
+					'a',
+					{
+						key: node.id,
+						href: node.url,
+						className:
+							'mds-ui-header-navigation__trigger' +
+							( isActive( node ) ? ' is-active' : '' ),
+						'aria-current': isActive( node ) ? 'page' : undefined,
+					},
+					node.label
+				);
+			} )
+		);
+	}
+
 	function PageShell( {
 		title,
 		subtitle,
@@ -5587,7 +6284,13 @@
 		footerLeft,
 		footerRight,
 		style,
+		appearanceContext,
+		navigationScope = '',
+		navigationNodes,
+		navigationActiveSlug = '',
 		density = 'comfortable',
+		tabDensity = 'comfortable',
+		tabOverflow = 'wrap',
 		contentClassName = '',
 		aiContext,
 		aiContextLabel,
@@ -5596,11 +6299,24 @@
 		children,
 	} ) {
 		const brand = window.mdsAdminBrand || {};
-		const resolvedLogo =
-			brand.is_whitelabel && brand.logo_url ? brand.logo_url : iconUrl;
+		const tabsRef = useRef( null );
+		const focusTabRef = useRef( false );
+		const resolvedContext =
+			appearanceContext || window.mdsAppearanceContext || 'backstage';
+		const profileLogo =
+			brand.header_logo_url || brand.logo_url || '';
+		const profileLogoIsVendorMark =
+			! profileLogo ||
+			/\/assets\/icon\.svg(?:[?#].*)?$/i.test( profileLogo ) ||
+			! brand.is_whitelabel;
+		const resolvedIconSvg =
+			iconSvg && profileLogoIsVendorMark && ! brand.hide_mds_branding
+				? iconSvg
+				: '';
+		const resolvedLogo = profileLogo || iconUrl;
 		const resolvedFooter =
 			footerLeft ||
-			( brand.is_whitelabel && brand.footer_text
+			( brand.footer_text
 				? brand.footer_text
 				: '\u00A9 2026 Musty Dungeon Studios' );
 		const resolvedFooterRight =
@@ -5645,10 +6361,31 @@
 			} );
 		}, [ title, activeTab, aiContext, aiContextLabel ] );
 
+		useEffect( () => {
+			const nav = tabsRef.current;
+			if ( ! nav ) {
+				return;
+			}
+			const selected = nav.querySelector(
+				'[role="tab"][aria-selected="true"]'
+			);
+			if ( selected && 'scroll' === tabOverflow ) {
+				selected.scrollIntoView( {
+					block: 'nearest',
+					inline: 'nearest',
+				} );
+			}
+			if ( selected && focusTabRef.current ) {
+				selected.focus();
+				focusTabRef.current = false;
+			}
+		}, [ activeTab, tabOverflow ] );
+
 		return el(
 			'div',
 			{
 				className: 'mds-ui-wrap has-connected-content',
+				'data-mds-ui-context': resolvedContext,
 				style: style || undefined,
 				'data-mds-density':
 					'compact' === density ? 'compact' : 'comfortable',
@@ -5659,20 +6396,20 @@
 				el(
 					'div',
 					{ className: 'mds-ui-header-brand' },
-					brand.is_whitelabel && brand.logo_url
+					profileLogo && ! resolvedIconSvg
 						? el(
 								'span',
 								{
 									className: 'mds-ui-brand-icon',
 									'aria-hidden': 'true',
 								},
-								el( 'img', { src: brand.logo_url, alt: '' } )
+								el( 'img', { src: profileLogo, alt: '' } )
 						  )
-						: iconSvg
+						: resolvedIconSvg
 						? el( 'span', {
 								className: 'mds-ui-brand-icon',
 								'aria-hidden': 'true',
-								dangerouslySetInnerHTML: { __html: iconSvg },
+								dangerouslySetInnerHTML: { __html: resolvedIconSvg },
 						  } )
 						: resolvedLogo &&
 						  el(
@@ -5709,6 +6446,14 @@
 							)
 					)
 				),
+				el( HeaderNavigation, {
+					scope: navigationScope,
+					nodes: navigationNodes,
+					activeSlug: navigationActiveSlug,
+					ariaLabel: title
+						? title + ' ' + __( 'navigation', 'mds-admin-ui' )
+						: __( 'Page navigation', 'mds-admin-ui' ),
+				} ),
 				el(
 					'div',
 					{ className: 'mds-ui-header-meta' },
@@ -5726,8 +6471,18 @@
 				el(
 					'nav',
 					{
-						className: 'mds-ui-tabs',
+						ref: tabsRef,
+						className:
+							'mds-ui-tabs is-' +
+							( 'compact' === tabDensity
+								? 'compact'
+								: 'comfortable' ) +
+							' is-' +
+							( 'scroll' === tabOverflow ? 'scroll' : 'wrap' ),
 						role: 'tablist',
+						'aria-label': title
+							? title + ' ' + __( 'sections', 'mds-admin-ui' )
+							: __( 'Page sections', 'mds-admin-ui' ),
 						onKeyDown: ( e ) => {
 							if (
 								! [
@@ -5758,6 +6513,7 @@
 								nextIdx = tabs.length - 1;
 							}
 							if ( onTabChange ) {
+								focusTabRef.current = true;
 								onTabChange( tabs[ nextIdx ].id );
 							}
 						},
@@ -6093,23 +6849,32 @@
 	 * - `registerDashboardAction( core, { id, label, href, iconSvg, order, render } )`
 	 * - `getDashboardActions( core )`
 	 * - `registerSettingsTab( core, { id, label, order, render } )`
+	 * - `registerToolsTab( core, { id, label, order, render } )`
+	 * - `getToolsTabs( core )`
 	 * - `registerCptModal( core, { id, label, icon, order, postTypes, group, render } )`
 	 * - `registerToolkitConfig( core, { title, triggerLabel, iconSvg, contexts } )`
 	 * - `getToolkitConfig( core )`
 	 * - `registerEditorTab( core, { id, label, title, order, priority, postTypes, render } )`
 	 * - `getEditorTabs( core, postType )`
 	 * - `subscribeEditorTabs( core, postType, fn )`
+	 * - `registerEditorContribution( core, { id, slot, postTypes, contexts, order, render } )`
+	 * - `getEditorContributions( core, slot, { postType, context } )`
+	 * - `subscribeEditorContributions( core, slot, filters, fn )`
 	 */
 	const extStore = {
 		dashboard: {},
 		dashboardActions: {},
 		settings: {},
+		tools: {},
 		cpt: {},
 		editor: {},
+		editorContributions: {},
 		notices: {},
 		contributions: {},
 		toolkit: {},
 		collections: {},
+		diagnostics: {},
+		diagnosticTools: {},
 	};
 	const extListeners = new Set();
 	function notifyExt() {
@@ -6252,6 +7017,112 @@
 		return () => extListeners.delete( listener );
 	}
 
+	function normalizeEditorContribution( contribution ) {
+		if (
+			! contribution ||
+			! contribution.id ||
+			! contribution.slot ||
+			( 'function' !== typeof contribution.render &&
+				'function' !== typeof contribution.component &&
+				! contribution.children )
+		) {
+			return null;
+		}
+		const rawOrder =
+			undefined !== contribution.priority
+				? contribution.priority
+				: contribution.order;
+		const order = Number( rawOrder );
+		return Object.assign( {}, contribution, {
+			id: String( contribution.id ),
+			slot: String( contribution.slot ),
+			owner: String( contribution.owner || 'extension' ),
+			order: Number.isFinite( order ) ? order : 50,
+			priority: Number.isFinite( order ) ? order : 50,
+			postTypes: Array.isArray( contribution.postTypes )
+				? contribution.postTypes.map( ( postType ) =>
+						String( postType )
+				  )
+				: contribution.postType
+				? [ String( contribution.postType ) ]
+				: undefined,
+			contexts: Array.isArray( contribution.contexts )
+				? contribution.contexts.map( ( context ) => String( context ) )
+				: contribution.context
+				? [ String( contribution.context ) ]
+				: undefined,
+		} );
+	}
+
+	function registerEditorContribution( core, contribution ) {
+		const normalized = normalizeEditorContribution( contribution );
+		if ( ! core || ! normalized ) {
+			return () => undefined;
+		}
+		const list = extStore.editorContributions[ core ] || [];
+		const next = list.filter(
+			( item ) =>
+				item.id !== normalized.id ||
+				item.slot !== normalized.slot ||
+				item.owner !== normalized.owner
+		);
+		next.push( normalized );
+		next.sort( ( a, b ) => a.order - b.order );
+		extStore.editorContributions[ core ] = next;
+		notifyExt();
+		let active = true;
+		return () => {
+			if ( ! active ) {
+				return;
+			}
+			active = false;
+			extStore.editorContributions[ core ] = (
+				extStore.editorContributions[ core ] || []
+			).filter(
+				( item ) =>
+					item.id !== normalized.id ||
+					item.slot !== normalized.slot ||
+					item.owner !== normalized.owner
+			);
+			notifyExt();
+		};
+	}
+
+	function matchesEditorFilter( value, allowed ) {
+		return (
+			! value ||
+			! Array.isArray( allowed ) ||
+			allowed.includes( value ) ||
+			allowed.includes( '*' )
+		);
+	}
+
+	function getEditorContributions( core, slot, filters = {} ) {
+		return readExt( 'editorContributions', core ).filter(
+			( contribution ) =>
+				( ! slot || contribution.slot === String( slot ) ) &&
+				matchesEditorFilter(
+					filters.postType,
+					contribution.postTypes
+				) &&
+				matchesEditorFilter( filters.context, contribution.contexts )
+		);
+	}
+
+	function subscribeEditorContributions( core, slot, filters, fn ) {
+		if ( 'function' === typeof filters && undefined === fn ) {
+			fn = filters;
+			filters = {};
+		}
+		if ( 'function' !== typeof fn ) {
+			return () => undefined;
+		}
+		const listener = () =>
+			fn( getEditorContributions( core, slot, filters || {} ) );
+		extListeners.add( listener );
+		return () => extListeners.delete( listener );
+	}
+
 	function registerDashboardNotice( core, notice ) {
 		if ( notice && notice.id ) {
 			upsertExt(
@@ -6313,6 +7184,49 @@
 		registerSettingsTab: ( core, tab ) =>
 			upsertExt( 'settings', core, tab ),
 		getSettingsTabs: ( core ) => readExt( 'settings', core ),
+		registerToolsTab: ( core, tab ) => upsertExt( 'tools', core, tab ),
+		getToolsTabs: ( core ) => readExt( 'tools', core ),
+		registerDiagnosticsTab: ( core, tab ) => {
+			upsertExt( 'diagnostics', core, tab );
+			return () => {
+				extStore.diagnostics[ core ] = (
+					extStore.diagnostics[ core ] || []
+				).filter( ( item ) => ! tab || item.id !== tab.id );
+				notifyExt();
+			};
+		},
+		getDiagnosticsTabs: ( core, context ) =>
+			readExt( 'diagnostics', core ).filter(
+				( tab ) =>
+					! tab.contexts ||
+					! Array.isArray( tab.contexts ) ||
+					! context ||
+					tab.contexts.includes( context )
+			),
+		registerDiagnosticsTool: ( core, tool ) => {
+			upsertExt( 'diagnosticTools', core, tool );
+			return () => {
+				extStore.diagnosticTools[ core ] = (
+					extStore.diagnosticTools[ core ] || []
+				).filter( ( item ) => ! tool || item.id !== tool.id );
+				notifyExt();
+			};
+		},
+		getDiagnosticsTools: ( cores, context ) => {
+			const owners = Array.isArray( cores )
+				? cores
+				: [ cores ];
+			return owners
+				.flatMap( ( core ) => readExt( 'diagnosticTools', core ) )
+				.filter(
+					( tool ) =>
+						! tool.contexts ||
+						! Array.isArray( tool.contexts ) ||
+						! context ||
+						tool.contexts.includes( context ) ||
+						tool.contexts.includes( '*' )
+				);
+		},
 		registerBackplaneTab: ( tab ) =>
 			upsertExt( 'settings', 'system-manager', tab ),
 		getBackplaneTabs: () => readExt( 'settings', 'system-manager' ),
@@ -6329,6 +7243,12 @@
 		registerEditorTab,
 		getEditorTabs,
 		subscribeEditorTabs,
+		registerEditorContribution,
+		getEditorContributions,
+		subscribeEditorContributions,
+		registerEditorSlotContribution: registerEditorContribution,
+		getEditorSlotContributions: getEditorContributions,
+		subscribeEditorSlotContributions: subscribeEditorContributions,
 		registerDashboardNotice,
 		getDashboardNotices,
 		subscribeDashboardNotices,
@@ -6384,6 +7304,14 @@
 		},
 	} );
 	window.MdsExtensionRegistry = extensionRegistry;
+	if (
+		'function' === typeof window.dispatchEvent &&
+		'function' === typeof CustomEvent
+	) {
+		window.dispatchEvent(
+			new CustomEvent( 'mds:extension-registry-ready' )
+		);
+	}
 
 	/**
 	 * Shared editor tab host. Core tabs keep precedence on id collisions; registry
@@ -6418,6 +7346,7 @@
 			if ( ! core ) {
 				return undefined;
 			}
+
 			return subscribeEditorTabs( core, postType, () =>
 				setRegistryVersion( ( value ) => value + 1 )
 			);
@@ -6508,185 +7437,141 @@
 		);
 	}
 
-	/**
-	 * Page-shell extension adapter. Hosts remain product-neutral; a registry
-	 * namespace supplies optional companion tabs.
-	 * @param {Object} root0
-	 * @param {*}      root0.title
-	 * @param {*}      root0.subtitle
-	 * @param {*}      root0.version
-	 * @param {*}      root0.env
-	 * @param {*}      root0.iconSvg
-	 * @param {*}      root0.iconUrl
-	 * @param {*}      root0.meta
-	 * @param {*}      root0.coreTabs
-	 * @param {*}      root0.defaultTab
-	 * @param {*}      root0.renderCoreTab
-	 * @param {*}      root0.headerActions
-	 * @param {*}      root0.children
-	 * @param          root0.extensionCore
-	 */
-	function ExtensionPageShell( {
-		title = '',
-		subtitle = '',
-		version = '',
-		env = '',
-		iconSvg = '',
-		iconUrl = '',
-		meta = null,
-		coreTabs = [],
-		defaultTab = '',
-		renderCoreTab = null,
-		headerActions = null,
-		children = null,
-		extensionCore = '',
-	} ) {
-		const [ extVersion, setExtVersion ] = useState( 0 );
-		useEffect( () => {
+	class EditorSlotErrorBoundary extends ( wp.element.Component || Object ) {
+		constructor( props ) {
+			super( props );
+			this.state = { failed: false };
+		}
+
+		static getDerivedStateFromError() {
+			return { failed: true };
+		}
+
+		componentDidCatch( error, info ) {
 			if (
-				! window.MdsExtensionRegistry ||
-				typeof window.MdsExtensionRegistry.subscribe !== 'function'
+				window.console &&
+				'function' === typeof window.console.error
 			) {
-				return undefined;
+				window.console.error(
+					'MDS editor contribution failed:',
+					error,
+					info
+				);
 			}
-			return window.MdsExtensionRegistry.subscribe( () =>
-				setExtVersion( ( v ) => v + 1 )
-			);
-		}, [] );
-
-		const extTabs = useMemo( () => {
-			if (
-				! window.MdsExtensionRegistry ||
-				typeof window.MdsExtensionRegistry.getSettingsTabs !==
-					'function'
-			) {
-				return [];
-			}
-			return extensionCore
-				? window.MdsExtensionRegistry.getSettingsTabs( extensionCore )
-				: [];
-		}, [ extVersion, extensionCore ] );
-
-		const mergedTabs = useMemo( () => {
-			const seen = new Set();
-			const out = [];
-			( Array.isArray( coreTabs ) ? coreTabs : [] ).forEach( ( t ) => {
-				if ( t && t.id && ! seen.has( t.id ) ) {
-					seen.add( t.id );
-					out.push( {
-						id: t.id,
-						label: t.label || t.id,
-						badge: t.badge || null,
-						isExt: false,
-						item: t,
-					} );
-				}
-			} );
-			extTabs.forEach( ( t ) => {
-				if ( t && t.id && ! seen.has( t.id ) ) {
-					seen.add( t.id );
-					out.push( {
-						id: t.id,
-						label: t.label || t.id,
-						badge: t.badge || null,
-						isExt: true,
-						item: t,
-					} );
-				}
-			} );
-			return out;
-		}, [ coreTabs, extTabs ] );
-
-		const initialTab = () => {
-			try {
-				const params = new URLSearchParams( window.location.search );
-				const q = params.get( 'tab' ) || params.get( 'section' ) || '';
-				if ( q && mergedTabs.some( ( t ) => t.id === q ) ) {
-					return q;
-				}
-			} catch ( _e ) {
-				// Ignore URLSearchParams errors.
-			}
-			return defaultTab || ( mergedTabs[ 0 ] ? mergedTabs[ 0 ].id : '' );
-		};
-
-		const [ activeTab, setActiveTab ] = useState( initialTab );
-
-		useEffect( () => {
-			if ( ! activeTab && mergedTabs[ 0 ] ) {
-				setActiveTab( mergedTabs[ 0 ].id );
-			}
-		}, [ activeTab, mergedTabs ] );
-
-		const handleTabChange = ( nextId ) => {
-			setActiveTab( nextId );
-			try {
-				const url = new URL( window.location.href );
-				url.searchParams.set( 'tab', nextId );
-				window.history.replaceState( {}, '', url.toString() );
-			} catch ( _e ) {
-				// Ignore history errors.
-			}
-		};
-
-		const activeEntry =
-			mergedTabs.find( ( t ) => t.id === activeTab ) ||
-			mergedTabs[ 0 ] ||
-			null;
-		let content = children;
-		if ( activeEntry ) {
-			if (
-				activeEntry.isExt &&
-				typeof activeEntry.item.render === 'function'
-			) {
-				content = activeEntry.item.render( {
-					activeTab: activeEntry.id,
-					setActiveTab: handleTabChange,
-				} );
-			} else if (
-				! activeEntry.isExt &&
-				typeof renderCoreTab === 'function'
-			) {
-				content = renderCoreTab( activeEntry.id, handleTabChange );
+			if ( 'function' === typeof this.props.onError ) {
+				this.props.onError( error, info );
 			}
 		}
 
-		return el(
-			PageShell,
-			{
-				title,
-				subtitle,
-				version,
-				env,
-				iconSvg,
-				iconUrl,
-				meta,
-				tabs: mergedTabs.map( ( t ) => ( {
-					id: t.id,
-					label: t.label,
-					badge: t.badge,
-				} ) ),
-				activeTab: activeEntry ? activeEntry.id : activeTab,
-				onTabChange: handleTabChange,
-				headerActions,
-			},
-			content
-		);
+		render() {
+			if ( this.state.failed ) {
+				return el(
+					'div',
+					{
+						className: 'mds-ui-editor-slot__error',
+						role: 'status',
+					},
+					__(
+						'This extension control could not be displayed.',
+						'mds-admin-ui'
+					)
+				);
+			}
+			return this.props.children;
+		}
+	}
+
+	function EditorSlotRenderer( {
+		core,
+		postType,
+		context,
+		slot,
+		renderContext,
+		contribution,
+	} ) {
+		const renderProps = {
+			core,
+			postType,
+			context,
+			slot,
+			renderContext,
+			contribution,
+		};
+		if ( 'function' === typeof contribution.component ) {
+			return el( contribution.component, renderProps );
+		}
+		if ( 'function' === typeof contribution.render ) {
+			return contribution.render( renderProps ) || null;
+		}
+		return contribution.children || null;
 	}
 
 	/**
-	 * Compatibility alias for the original System Manager page contract.
-	 * @param props
+	 * Stable inline extension point inside an existing editor workspace.
+	 *
+	 * Each contribution is rendered in its own error boundary and receives the
+	 * same lifecycle props while registry updates are reflected by subscription.
+	 *
+	 * @param {Object}   root0                     Component props.
+	 * @param {string}   root0.core                Extension registry core.
+	 * @param {string}   root0.slot                Stable named editor slot.
+	 * @param {string}   root0.postType            Active post type.
+	 * @param {string}   root0.context             Active editor context.
+	 * @param {Object}   root0.renderContext       Host-provided render state.
+	 * @param {Function} root0.onContributionError Optional isolation callback.
+	 * @param {string}   root0.className           Optional wrapper class.
 	 */
-	function BackplanePageShell( props ) {
+	function EditorSlot( {
+		core,
+		slot,
+		postType = '',
+		context = '',
+		renderContext = {},
+		onContributionError,
+		className = '',
+	} ) {
+		const [ , setRegistryVersion ] = useState( 0 );
+		useEffect(
+			() =>
+				subscribeEditorContributions(
+					core,
+					slot,
+					{ postType, context },
+					() => setRegistryVersion( ( value ) => value + 1 )
+				),
+			[ core, slot, postType, context ]
+		);
+		const contributions = getEditorContributions( core, slot, {
+			postType,
+			context,
+		} );
+		if ( 0 === contributions.length ) {
+			return null;
+		}
 		return el(
-			ExtensionPageShell,
-			Object.assign(
-				{
-					title: 'System Manager',
-					extensionCore: 'system-manager',
-				},
-				props || {}
+			'div',
+			{
+				className: 'mds-ui-editor-slot ' + ( className || '' ),
+				'data-mds-editor-slot': slot,
+			},
+			contributions.map( ( contribution ) =>
+				el(
+					EditorSlotErrorBoundary,
+					{
+						key: contribution.owner + ':' + contribution.id,
+						onError: ( error, info ) =>
+							onContributionError &&
+							onContributionError( error, info, contribution ),
+					},
+					el( EditorSlotRenderer, {
+						core,
+						postType,
+						context,
+						slot,
+						renderContext,
+						contribution,
+					} )
+				)
 			)
 		);
 	}
@@ -6697,6 +7582,51 @@
 	 * modal headers, and docked sidebar navigation items.
 	 */
 	const STUDIO_ICONS = {
+		add: {
+			fa: 'fa-solid fa-plus',
+			viewBox: '0 0 448 512',
+			path: 'M256 80c0-17.7-14.3-32-32-32s-32 14.3-32 32V224H48c-17.7 0-32 14.3-32 32s14.3 32 32 32H192V432c0 17.7 14.3 32 32 32s32-14.3 32-32V288H400c17.7 0 32-14.3 32-32s-14.3-32-32-32H256V80z',
+		},
+		duplicate: {
+			fa: 'fa-solid fa-copy',
+			viewBox: '0 0 448 512',
+			path: 'M384 336H192c-8.8 0-16-7.2-16-16V64c0-8.8 7.2-16 16-16H304v96c0 17.7 14.3 32 32 32h96v144c0 8.8-7.2 16-16 16zM336 0v96h96L336 0zM64 128c-35.3 0-64 28.7-64 64V448c0 35.3 28.7 64 64 64H256c35.3 0 64-28.7 64-64V416H192c-53 0-96-43-96-96V128H64z',
+		},
+		edit: {
+			fa: 'fa-solid fa-pen',
+			viewBox: '0 0 512 512',
+			path: 'M362.7 19.3c25-25 65.5-25 90.5 0l39.5 39.5c25 25 25 65.5 0 90.5L453.3 188.7 323.3 58.7 362.7 19.3zM304.5 77.5l130 130L151.8 490.2c-6.9 6.9-15.8 11.6-25.4 13.4l-109 20.2c-15.7 2.9-29.3-10.7-26.4-26.4l20.2-109c1.8-9.6 6.5-18.5 13.4-25.4L304.5 77.5z',
+		},
+		archive: {
+			fa: 'fa-solid fa-box-archive',
+			viewBox: '0 0 512 512',
+			path: 'M32 32C14.3 32 0 46.3 0 64V160H512V64c0-17.7-14.3-32-32-32H32zM32 192V448c0 17.7 14.3 32 32 32H448c17.7 0 32-14.3 32-32V192H32zM192 256h128c13.3 0 24 10.7 24 24s-10.7 24-24 24H192c-13.3 0-24-10.7-24-24s10.7-24 24-24z',
+		},
+		upload: {
+			fa: 'fa-solid fa-upload',
+			viewBox: '0 0 512 512',
+			path: 'M288 109.3V352c0 17.7-14.3 32-32 32s-32-14.3-32-32V109.3L169.4 164c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3l109.3-109.3c12.5-12.5 32.8-12.5 45.3 0l109.3 109.3c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L288 109.3zM64 352v96H448V352c0-17.7 14.3-32 32-32s32 14.3 32 32V480c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32V352c0-17.7 14.3-32 32-32s32 14.3 32 32z',
+		},
+		download: {
+			fa: 'fa-solid fa-download',
+			viewBox: '0 0 512 512',
+			path: 'M288 32c0-17.7-14.3-32-32-32s-32 14.3-32 32V274.7l-54.6-54.6c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l109.3 109.3c12.5 12.5 32.8 12.5 45.3 0L388 265.4c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L288 274.7V32zM64 352v96H448V352c0-17.7 14.3-32 32-32s32 14.3 32 32V480c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32V352c0-17.7 14.3-32 32-32s32 14.3 32 32z',
+		},
+		up: {
+			fa: 'fa-solid fa-arrow-up',
+			viewBox: '0 0 448 512',
+			path: 'M201.4 9.4c12.5-12.5 32.8-12.5 45.3 0l160 160c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L256 109.3V480c0 17.7-14.3 32-32 32s-32-14.3-32-32V109.3L86.6 214.6c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3l160-160z',
+		},
+		down: {
+			fa: 'fa-solid fa-arrow-down',
+			viewBox: '0 0 448 512',
+			path: 'M246.6 502.6c-12.5 12.5-32.8 12.5-45.3 0l-160-160c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L192 402.7V32c0-17.7 14.3-32 32-32s32 14.3 32 32V402.7l105.4-105.4c12.5-12.5 32.8-12.5 45.3 0s12.5 32.8 0 45.3l-160 160z',
+		},
+		grip: {
+			fa: 'fa-solid fa-grip-vertical',
+			viewBox: '0 0 320 512',
+			path: 'M96 80a48 48 0 1 1 0 96 48 48 0 1 1 0-96zM224 80a48 48 0 1 1 0 96 48 48 0 1 1 0-96zM96 208a48 48 0 1 1 0 96 48 48 0 1 1 0-96zM224 208a48 48 0 1 1 0 96 48 48 0 1 1 0-96zM96 336a48 48 0 1 1 0 96 48 48 0 1 1 0-96zM224 336a48 48 0 1 1 0 96 48 48 0 1 1 0-96z',
+		},
 		catalog: {
 			fa: 'fa-solid fa-compact-disc',
 			viewBox: '0 0 512 512',
@@ -6822,6 +7752,21 @@
 			viewBox: '0 0 512 512',
 			path: 'M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z',
 		},
+		run: {
+			fa: 'fa-solid fa-play',
+			viewBox: '0 0 384 512',
+			path: 'M73 39c-14.8-9-33.4-9.5-48.6-1.5S0 60.7 0 80V432c0 19.3 10.5 37 24.6 45.5s33.8 7.5 48.6-1.5L361.6 278c13.7-8.9 22.4-24.2 22.4-41.5S375.3 203.8 361.6 195L73 39z',
+		},
+		cancel: {
+			fa: 'fa-solid fa-xmark',
+			viewBox: '0 0 384 512',
+			path: 'M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3l105.4 105.4c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256l105.3-105.4z',
+		},
+		trash: {
+			fa: 'fa-solid fa-trash-can',
+			viewBox: '0 0 448 512',
+			path: 'M135.2 17.7L128 32H32C14.3 32 0 46.3 0 64s14.3 32 32 32H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H320l-7.2-14.3C307.4 6.8 296.3 0 284.2 0H163.8c-12.1 0-23.2 6.8-28.6 17.7zM416 128H32L53.2 467.1c1.6 25.3 22.6 44.9 47.9 44.9H346.9c25.3 0 46.3-19.6 47.9-44.9L416 128z',
+		},
 	};
 	STUDIO_ICONS.sliders = STUDIO_ICONS.backstage;
 	STUDIO_ICONS[ 'scale-balanced' ] = STUDIO_ICONS.rights;
@@ -6832,12 +7777,49 @@
 	STUDIO_ICONS.globe = STUDIO_ICONS.frontstage;
 	STUDIO_ICONS.display = STUDIO_ICONS.frontstage;
 	STUDIO_ICONS.settings = STUDIO_ICONS.sliders;
+	STUDIO_ICONS.manage = STUDIO_ICONS.sliders;
 	STUDIO_ICONS.tools = STUDIO_ICONS.sliders;
 	STUDIO_ICONS.package = STUDIO_ICONS.pod;
 	STUDIO_ICONS.shield = STUDIO_ICONS.rights;
 	STUDIO_ICONS.artist = STUDIO_ICONS.frontstage;
 	STUDIO_ICONS.release = STUDIO_ICONS.catalog;
 	STUDIO_ICONS.transfer = STUDIO_ICONS.import_export;
+	STUDIO_ICONS.export = STUDIO_ICONS.download;
+	STUDIO_ICONS.import = STUDIO_ICONS.upload;
+	STUDIO_ICONS.delete = STUDIO_ICONS.trash;
+	STUDIO_ICONS.queue = STUDIO_ICONS.checklist;
+	STUDIO_ICONS.bundle = STUDIO_ICONS.archive;
+	STUDIO_ICONS.diagnostics = STUDIO_ICONS.search;
+	STUDIO_ICONS.power_on = STUDIO_ICONS.run;
+	STUDIO_ICONS.power_off = STUDIO_ICONS.cancel;
+	STUDIO_ICONS.powerOn = STUDIO_ICONS.power_on;
+	STUDIO_ICONS.powerOff = STUDIO_ICONS.power_off;
+	STUDIO_ICONS.analytics = STUDIO_ICONS.ads;
+	STUDIO_ICONS.performance = STUDIO_ICONS.ads;
+	STUDIO_ICONS.update = STUDIO_ICONS.sync;
+	STUDIO_ICONS.external = STUDIO_ICONS.links;
+	const ACTION_ICON_SEMANTICS = Object.freeze( [
+		'add',
+		'edit',
+		'duplicate',
+		'manage',
+		'archive',
+		'delete',
+		'upload',
+		'download',
+		'export',
+		'import',
+		'queue',
+		'run',
+		'bundle',
+		'diagnostics',
+		'power_on',
+		'power_off',
+		'sync',
+		'search',
+		'up',
+		'down',
+	] );
 
 	function StudioIcon( { name, size, style } ) {
 		const def = STUDIO_ICONS[ String( name || '' ).toLowerCase() ];
@@ -8376,6 +9358,10 @@
 	 * @param root0.title
 	 * @param root0.subtitle
 	 * @param root0.icon
+	 * @param root0.iconSvg
+	 * @param root0.iconUrl
+	 * @param root0.faIcon
+	 * @param root0.badges
 	 * @param root0.headerActions
 	 * @param root0.footer
 	 * @param root0.side
@@ -8393,7 +9379,11 @@
 		onClose,
 		title,
 		subtitle,
-		icon,
+		icon = null,
+		iconSvg = '',
+		iconUrl = '',
+		faIcon = '',
+		badges = null,
 		headerActions,
 		footer,
 		side = 'right',
@@ -8518,35 +9508,17 @@
 				el(
 					'header',
 					{ className: 'mds-ui-drawer__header' },
-					el(
-						'div',
-						{ className: 'mds-ui-drawer__heading' },
-						icon &&
-							el(
-								'span',
-								{
-									className: 'mds-ui-drawer__icon',
-									'aria-hidden': 'true',
-								},
-								icon
-							),
-						el(
-							'div',
-							{ className: 'mds-ui-drawer__titles' },
-							title &&
-								el(
-									'h2',
-									{ className: 'mds-ui-drawer__title' },
-									title
-								),
-							subtitle &&
-								el(
-									'p',
-									{ className: 'mds-ui-drawer__subtitle' },
-									subtitle
-								)
-						)
-					),
+					el( OverlayTitle, {
+						title,
+						subtitle,
+						icon,
+						iconSvg,
+						iconUrl,
+						faIcon,
+						badges,
+						titleElement: 'h2',
+						rootElement: 'div',
+					} ),
 					el(
 						'div',
 						{ className: 'mds-ui-drawer__header-actions' },
@@ -8608,21 +9580,6 @@
 		return null;
 	}
 
-	function Shell( { kind = 'page', ...props } ) {
-		const registry = {
-			page:
-				props.extensionCore || props.extensions
-					? ExtensionPageShell
-					: PageShell,
-			settings: SettingsShell,
-			workspace: WorkspaceShell,
-			drawer: DrawerShell,
-			studio: StudioModalShell,
-		};
-		const Component = resolveUiVariant( registry, kind, 'Shell' );
-		return Component ? el( Component, props ) : null;
-	}
-
 	function Card( { kind = 'standard', ...props } ) {
 		const registry = {
 			standard: StandardCard,
@@ -8651,11 +9608,13 @@
 		recordTitle,
 		upc,
 		version,
-		env,
 		tier,
 		tierLabel,
 		iconSvg,
 		faIcon,
+		icon = null,
+		iconUrl = '',
+		badges = null,
 		headerActions,
 		navItems,
 		navGroups,
@@ -8663,6 +9622,11 @@
 		onNavChange,
 		footerLeft,
 		footerRight,
+		loading = false,
+		loadingContent = null,
+		loadingLabel = __( 'Loading workspace…', 'mds-admin-ui' ),
+		loadingDescription = '',
+		variant = 'wide',
 		children,
 	} ) {
 		const frameRef = wp.element.useRef( null );
@@ -8734,43 +9698,14 @@
 			return null;
 		}
 
-		const resolvedEnv = (
-			env ||
-			( function () {
-				const h =
-					window.location && window.location.hostname
-						? window.location.hostname.toLowerCase()
-						: '';
-				if (
-					h === 'localhost' ||
-					h === '127.0.0.1' ||
-					h.endsWith( '.local' ) ||
-					h.endsWith( '.test' )
-				) {
-					return 'dev';
-				}
-				if ( h.startsWith( 'sqa.' ) || h.startsWith( 'staging.' ) ) {
-					return 'sqa';
-				}
-				return 'prod';
-			} )()
-		).toLowerCase();
-		const envLabel =
-			'dev' === resolvedEnv
-				? 'DEV'
-				: 'sqa' === resolvedEnv
-				? 'SQA'
-				: 'PRODUCTION';
-		const envClass =
-			'dev' === resolvedEnv
-				? 'is-dev'
-				: 'sqa' === resolvedEnv
-				? 'is-sqa'
-				: 'is-prod';
-		const normTier = String( tier || '' ).toLowerCase();
-		const tierClass = normTier ? 'is-tier-' + normTier : 'is-tier-free';
-		const displayTier =
-			tierLabel || ( normTier ? normTier.toUpperCase() : '' );
+		// `env`, `tier`, and `tierLabel` remain accepted for compatibility.
+		// Environment is intentionally not rendered; header badges are supplied explicitly.
+		const legacyTier = tierLabel || ( tier ? String( tier ).toUpperCase() : '' );
+		const resolvedBadges =
+			badges ||
+			( legacyTier
+				? el( 'span', { className: 'mds-ui-header-pill is-tier' }, legacyTier )
+				: null );
 		const verText = version
 			? String( version ).startsWith( 'v' )
 				? String( version )
@@ -8783,7 +9718,9 @@
 		return el(
 			'div',
 			{
-				className: 'mds-ui-app-modal-backdrop',
+				className:
+					'mds-ui-app-modal-backdrop is-variant-' +
+					( 'drawer' === variant ? 'drawer' : 'wide' ),
 				role: 'dialog',
 				'aria-modal': 'true',
 				'aria-label': title || 'Studio',
@@ -8805,42 +9742,15 @@
 					el(
 						'div',
 						{ className: 'mds-ui-app-modal-brand' },
-						faIcon
-							? el( StudioIcon, {
-									name: faIcon,
-									size: 20,
-									style: {
-										color: 'var(--mds-ui-header-text, #ffffff)',
-									},
-							  } )
-							: iconSvg &&
-									el( 'span', {
-										className: 'mds-ui-app-modal-logo',
-										'aria-hidden': 'true',
-										dangerouslySetInnerHTML: {
-											__html: iconSvg,
-										},
-									} ),
-						el(
-							'strong',
-							{ className: 'mds-ui-app-modal-title' },
-							title || 'Studio'
-						),
-						recordTitle &&
-							el(
-								'span',
-								{
-									className: 'mds-ui-app-modal-sep',
-									'aria-hidden': 'true',
-								},
-								'/'
-							),
-						recordTitle &&
-							el(
-								'span',
-								{ className: 'mds-ui-app-modal-record' },
-								recordTitle
-							),
+						el( OverlayTitle, {
+							title: title || 'Studio',
+							subtitle: recordTitle || '',
+							icon,
+							iconSvg,
+							iconUrl,
+							faIcon,
+							titleElement: 'strong',
+						} ),
 						upc &&
 							el(
 								'code',
@@ -8851,27 +9761,13 @@
 					el(
 						'div',
 						{ className: 'mds-ui-app-modal-meta' },
-						displayTier &&
-							el(
-								'span',
-								{
-									className:
-										'mds-ui-header-pill ' + tierClass,
-								},
-								displayTier
-							),
-						verText &&
-							el(
-								'span',
-								{ className: 'mds-ui-header-pill is-ver' },
-								verText
-							),
-						el(
-							'span',
-							{ className: 'mds-ui-header-pill ' + envClass },
-							envLabel
-						),
 						headerActions || null,
+						resolvedBadges &&
+							el(
+								'span',
+								{ className: 'mds-ui-overlay-title__badges' },
+								resolvedBadges
+							),
 						el(
 							'button',
 							{
@@ -8901,7 +9797,16 @@
 							className: 'mds-ui-app-modal-main',
 							role: 'tabpanel',
 						},
-						children
+						loading
+							? loadingContent ||
+									el( LoadingSkeleton, {
+										scope: 'modal',
+										label: loadingLabel,
+										description: loadingDescription,
+										columns: 2,
+										rows: 5,
+									} )
+							: children
 					)
 				),
 				el(
@@ -8923,6 +9828,13 @@
 				)
 			)
 		);
+	}
+
+	function DrawerModal( props ) {
+		return el( StudioModalShell, {
+			...( props || {} ),
+			variant: 'drawer',
+		} );
 	}
 
 	function ToolkitOverview( {
@@ -10255,122 +11167,74 @@
 		onApply,
 		onClose,
 	} ) {
-		useEffect( () => {
-			if ( ! isOpen ) {
-				return;
-			}
-			const onKey = ( e ) => {
-				if ( 'Escape' === e.key && onClose ) {
-					onClose();
-				}
-			};
-			document.addEventListener( 'keydown', onKey );
-			return () => document.removeEventListener( 'keydown', onKey );
-		}, [ isOpen, onClose ] );
-
-		if ( ! isOpen ) {
-			return null;
-		}
-
 		const formatVal = ( v ) =>
 			'string' === typeof v ? v : JSON.stringify( v, null, 2 );
 
 		return el(
-			'div',
+			ModalShell,
 			{
-				className: 'mds-ai-diff-backdrop',
-				role: 'dialog',
-				'aria-modal': 'true',
-				'aria-label': title,
-				onClick: ( e ) => {
-					if ( e.target === e.currentTarget && onClose ) {
-						onClose();
+				isOpen,
+				title,
+				icon: el( AiIcon, { size: 18 } ),
+				badges:
+					provider &&
+					el(
+						'span',
+						{ className: 'mds-ai-provider-pill' },
+						provider
+					),
+				onClose,
+				size: 'large',
+				className: 'mds-ui-ai-diff-modal',
+				bodyClassName: 'mds-ai-diff-body',
+				footer: el(
+					ActionBar,
+					{
+						placement: 'modalFooter',
+						actions: [
+							{
+								id: 'discard',
+								label: __( 'Discard', 'mds-admin-ui' ),
+								intent: 'quiet',
+								onClick: onClose,
+							},
+							onApply && {
+								id: 'apply',
+								label: __( 'Apply Draft', 'mds-admin-ui' ),
+								intent: 'primary',
+								onClick: () => onApply( after ),
+							},
+						].filter( Boolean ),
 					}
-				},
+				),
 			},
 			el(
 				'div',
-				{ className: 'mds-ai-diff-dialog' },
+				{ className: 'mds-ai-diff-grid' },
 				el(
 					'div',
-					{ className: 'mds-ai-diff-header' },
+					{ className: 'mds-ai-diff-col' },
+					el( 'h3', null, __( 'Current Value', 'mds-admin-ui' ) ),
 					el(
-						'div',
-						{ className: 'mds-ai-diff-title-row' },
-						el( AiIcon, { size: 18 } ),
-						el( 'h2', { className: 'mds-ai-diff-title' }, title ),
-						provider &&
-							el(
-								'span',
-								{ className: 'mds-ai-provider-pill' },
-								provider
-							)
-					),
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'button button-secondary',
-							onClick: onClose,
-							'aria-label': __(
-								'Close AI diff preview',
-								'mds-admin-ui'
-							),
-						},
-						'×'
+						'pre',
+						{ className: 'mds-ai-diff-pre is-before' },
+						formatVal( before ) ||
+							__( '(Empty)', 'mds-admin-ui' )
 					)
 				),
 				el(
 					'div',
-					{ className: 'mds-ai-diff-grid' },
+					{ className: 'mds-ai-diff-col' },
 					el(
-						'div',
-						{ className: 'mds-ai-diff-col' },
-						el( 'h3', null, __( 'Current Value', 'mds-admin-ui' ) ),
-						el(
-							'pre',
-							{ className: 'mds-ai-diff-pre is-before' },
-							formatVal( before ) ||
-								__( '(Empty)', 'mds-admin-ui' )
-						)
+						'h3',
+						null,
+						__( 'Proposed AI Draft', 'mds-admin-ui' )
 					),
 					el(
-						'div',
-						{ className: 'mds-ai-diff-col' },
-						el(
-							'h3',
-							null,
-							__( 'Proposed AI Draft', 'mds-admin-ui' )
-						),
-						el(
-							'pre',
-							{ className: 'mds-ai-diff-pre is-after' },
-							formatVal( after )
-						)
+						'pre',
+						{ className: 'mds-ai-diff-pre is-after' },
+						formatVal( after )
 					)
-				),
-				el(
-					'div',
-					{ className: 'mds-ai-diff-footer' },
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'button button-secondary',
-							onClick: onClose,
-						},
-						__( 'Discard', 'mds-admin-ui' )
-					),
-					onApply &&
-						el(
-							'button',
-							{
-								type: 'button',
-								className: 'button button-primary',
-								onClick: () => onApply( after ),
-							},
-							__( 'Apply Draft', 'mds-admin-ui' )
-						)
 				)
 			)
 		);
@@ -10485,189 +11349,6 @@
 	 * @param {*}      root0.onApplySelected
 	 * @param {*}      root0.onClose
 	 */
-	function AiRecipeDiffModal( {
-		isOpen = false,
-		title = __( 'Review Studio Recipe Results', 'mds-admin-ui' ),
-		items = [],
-		onApplySelected,
-		onClose,
-	} ) {
-		const [ selected, setSelected ] = useState( {} );
-
-		useEffect( () => {
-			if ( ! isOpen ) {
-				return;
-			}
-			const init = {};
-			( items || [] ).forEach( ( it ) => {
-				if ( it && it.ok ) {
-					init[ it.key ] = true;
-				}
-			} );
-			setSelected( init );
-		}, [ isOpen, items ] );
-
-		useEffect( () => {
-			if ( ! isOpen ) {
-				return;
-			}
-			const onKey = ( e ) => {
-				if ( 'Escape' === e.key && onClose ) {
-					onClose();
-				}
-			};
-			document.addEventListener( 'keydown', onKey );
-			return () => document.removeEventListener( 'keydown', onKey );
-		}, [ isOpen, onClose ] );
-
-		if ( ! isOpen ) {
-			return null;
-		}
-
-		const formatVal = ( v ) =>
-			'string' === typeof v ? v : JSON.stringify( v, null, 2 );
-		const chosenCount = Object.keys( selected ).filter(
-			( k ) => selected[ k ]
-		).length;
-
-		return el(
-			'div',
-			{
-				className: 'mds-ai-diff-backdrop',
-				role: 'dialog',
-				'aria-modal': 'true',
-				'aria-label': title,
-				onClick: ( e ) => {
-					if ( e.target === e.currentTarget && onClose ) {
-						onClose();
-					}
-				},
-			},
-			el(
-				'div',
-				{ className: 'mds-ai-diff-dialog' },
-				el(
-					'div',
-					{ className: 'mds-ai-diff-header' },
-					el(
-						'div',
-						{ className: 'mds-ai-diff-title-row' },
-						el( AiIcon, { size: 18 } ),
-						el( 'h2', { className: 'mds-ai-diff-title' }, title )
-					),
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'button button-secondary',
-							onClick: onClose,
-							'aria-label': __( 'Close', 'mds-admin-ui' ),
-						},
-						'×'
-					)
-				),
-				el(
-					'div',
-					{ className: 'mds-ui-ai-recipe-checklist' },
-					( items || [] ).map( ( it ) =>
-						el(
-							'div',
-							{
-								key: it.key,
-								className:
-									'mds-ui-ai-recipe-item ' +
-									( it.ok ? 'is-ok' : 'is-err' ),
-							},
-							el(
-								'label',
-								{ className: 'mds-ui-ai-recipe-item-head' },
-								it.ok &&
-									el( 'input', {
-										type: 'checkbox',
-										checked: !! selected[ it.key ],
-										onChange: ( e ) =>
-											setSelected( ( prev ) =>
-												Object.assign( {}, prev, {
-													[ it.key ]:
-														e.target.checked,
-												} )
-											),
-									} ),
-								el( 'strong', null, it.label ),
-								it.provider &&
-									el(
-										'span',
-										{ className: 'mds-ai-provider-pill' },
-										it.provider
-									),
-								it.durationMs &&
-									el(
-										'span',
-										{
-											className:
-												'mds-ui-ai-duration-pill',
-										},
-										( it.durationMs / 1000 ).toFixed( 1 ) +
-											's'
-									)
-							),
-							it.ok
-								? el(
-										'pre',
-										{
-											className:
-												'mds-ai-diff-pre is-after',
-										},
-										formatVal( it.output )
-								  )
-								: el(
-										'p',
-										{ className: 'mds-ui-ai-recipe-err' },
-										it.error ||
-											__(
-												'Step skipped or unavailable.',
-												'mds-admin-ui'
-											)
-								  )
-						)
-					)
-				),
-				el(
-					'div',
-					{ className: 'mds-ai-diff-footer' },
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'button button-secondary',
-							onClick: onClose,
-						},
-						__( 'Discard All', 'mds-admin-ui' )
-					),
-					onApplySelected &&
-						el(
-							'button',
-							{
-								type: 'button',
-								className: 'button button-primary',
-								disabled: 0 === chosenCount,
-								onClick: () => {
-									const chosen = ( items || [] ).filter(
-										( it ) => it.ok && selected[ it.key ]
-									);
-									onApplySelected( chosen );
-								},
-							},
-							__( 'Apply Selected', 'mds-admin-ui' ) +
-								' (' +
-								chosenCount +
-								')'
-						)
-				)
-			)
-		);
-	}
-
 	/**
 	 * Focus-Only "Ghost Assist" wrapper for narrative textareas (0px AI clutter at rest).
 	 *
@@ -10854,35 +11535,7 @@
 		}
 		mdsAiCommandsRegistered = true;
 
-		const openDrawer = () => {
-			const btn = document.getElementById( 'mds-ai-studio-toggle-link' );
-			if ( btn && 'true' !== btn.getAttribute( 'aria-expanded' ) ) {
-				btn.click();
-			}
-		};
-
 		[
-			{
-				name: 'mds/ai-open-studio',
-				label: __(
-					'MDS AI Studio: Open Producer Console',
-					'mds-admin-ui'
-				),
-			},
-			{
-				name: 'mds/ai-release-launch',
-				label: __(
-					'MDS AI Studio: Run Release Launch-Prep Recipe',
-					'mds-admin-ui'
-				),
-			},
-			{
-				name: 'mds/ai-sync-brief',
-				label: __(
-					'MDS AI Studio: Match Sync Supervisor Brief',
-					'mds-admin-ui'
-				),
-			},
 			{
 				name: 'mds/ai-settings',
 				label: __(
@@ -10900,8 +11553,6 @@
 					callback: ( { close } ) => {
 						if ( cmd.url ) {
 							window.location.href = cmd.url;
-						} else {
-							openDrawer();
 						}
 						if ( 'function' === typeof close ) {
 							close();
@@ -10911,817 +11562,74 @@
 			} catch ( e ) {}
 		} );
 	}
-
-	const MDS_BYOK_COST_HINTS = {
-		extract_stems_demucs: '~$0.015 Replicate',
-		transcribe_lyrics_assemblyai: '~$0.009 AssemblyAI',
-		generate_pod_mockup_fal: '~$0.003 fal.ai',
-		translate_epk_deepl: 'DeepL BYOK',
-		semantic_sync_search: '~$0.00001 OpenAI',
-		moderate_lyrics: '$0 Free',
-	};
-
-	const MDS_STUDIO_RECIPES = [
-		{
-			id: 'release_launch_prep',
-			label: __( '▶ Release Launch-Prep', 'mds-admin-ui' ),
-			contexts: [ 'release', 'backstage', 'commerce', 'global' ],
-			steps: [
-				{
-					slug: 'moderate_lyrics',
-					label: __(
-						'Explicit Lyrics & Safety ($0)',
-						'mds-admin-ui'
-					),
-				},
-				{
-					slug: 'draft_release_notes',
-					label: __( 'Grounded Release Notes', 'mds-admin-ui' ),
-				},
-				{
-					slug: 'catalog_health_audit',
-					label: __( 'Catalog Health Triage', 'mds-admin-ui' ),
-				},
-			],
-		},
-		{
-			id: 'press_bio_refresh',
-			label: __( '▶ Press & Bio Refresh', 'mds-admin-ui' ),
-			contexts: [ 'artist', 'frontstage', 'backstage', 'global' ],
-			steps: [
-				{
-					slug: 'draft_artist_bio',
-					label: __( 'Grounded Artist Bio', 'mds-admin-ui' ),
-				},
-				{
-					slug: 'translate_epk_deepl',
-					label: __(
-						'Multilingual EPK Draft (DeepL)',
-						'mds-admin-ui'
-					),
-				},
-			],
-		},
-	];
+	registerMdsAiCommands();
 
 	/**
 	 * Native WordPress `#screen-meta` / `#screen-meta-links` AI Studio Slide-Down Drawer.
 	 *
-	 * Lazy-fetches the System Manager AI Hub only when opened so idle admin pages incur zero API overhead.
-	 *
-	 * @param {Object}   props
-	 * @param {string}   props.context       Screen context slug (`global`, `release`, `artist`, `campaign`, `commerce`, `backstage`).
-	 * @param {string}   props.contextLabel  Human-readable label for the active screen/entity.
-	 * @param {Object}   props.entityContext Grounded metadata payload passed when running a quick action.
-	 * @param {Function} props.onApplyResult Optional callback `(taskSlug, output)` when editor accepts a diff.
+	 * Registered as an empty shell. AI actions stay in their owning workflow
+	 * surfaces instead of being duplicated globally.
 	 */
-	function AiStudioDrawer( {
-		context = 'global',
-		contextLabel = '',
-		entityContext = {},
-		onApplyResult,
-	} ) {
-		const [ drawerOpen, setDrawerOpen ] = useState( false );
-		const [ hubData, setHubData ] = useState( null );
-		const [ loadedContext, setLoadedContext ] = useState( '' );
-		const [ loading, setLoading ] = useState( false );
-		const [ runningSlug, setRunningSlug ] = useState( '' );
-		const [ recipeProgress, setRecipeProgress ] = useState( [] );
-		const [ recipeDiff, setRecipeDiff ] = useState( null );
-		const [ undoBanner, setUndoBanner ] = useState( null );
-		const [ lastResult, setLastResult ] = useState( null );
-		const [ statusNote, setStatusNote ] = useState( null );
-		const [ diffState, setDiffState ] = useState( null );
-		const [ syncBrief, setSyncBrief ] = useState( '' );
-		const [ syncMatches, setSyncMatches ] = useState( null );
-		const [ syncBusy, setSyncBusy ] = useState( false );
-		const [ liveCtx, setLiveCtx ] = useState( () => MdsAiContext.get() );
-		const [ screenActions, setScreenActions ] = useState( () =>
-			MdsScreenAiActions.list()
-		);
+	function AiStudioDrawer( { isOpen = false, onClose = null } = {} ) {
+		const previewId = isOpen ? 'ai-studio-preview' : 'ai-studio';
+		const previewSuffix = isOpen ? '-preview' : '';
 
 		useEffect( () => {
-			registerMdsAiCommands();
-			const unregDrawer = MdsScreenAiActions.registerDrawer();
-			const unsubCtx = MdsAiContext.subscribe( ( next ) =>
-				setLiveCtx( next )
-			);
-			const unsubActs = MdsScreenAiActions.subscribe( () =>
-				setScreenActions( MdsScreenAiActions.list() )
-			);
-			return () => {
-				unregDrawer();
-				unsubCtx();
-				unsubActs();
-			};
-		}, [] );
-
-		const activeContextSlug =
-			( liveCtx && liveCtx.context ) || context || 'global';
-		const activeContextLabel =
-			( liveCtx && liveCtx.label ) || contextLabel || '';
-		const activeEntityPayload = Object.assign(
-			{},
-			entityContext || {},
-			( liveCtx && liveCtx.payload ) || {},
-			{ screen_label: activeContextLabel }
-		);
-		const localPreChecks = drawerOpen
-			? runInstantLocalPreChecks( activeEntityPayload )
-			: [];
-
-		useEffect( () => {
-			if ( ! drawerOpen || loading || ! wp.apiFetch ) {
-				return;
+			if ( ! isOpen ) {
+				return undefined;
 			}
-			if ( hubData && loadedContext === activeContextSlug ) {
-				return;
-			}
-			setLoading( true );
-			wp.apiFetch( {
-				path:
-					MDS_AI_API_BASE +
-					'/hub?context=' +
-					encodeURIComponent( activeContextSlug ),
-			} )
-				.then( ( res ) => {
-					setHubData( res );
-					setLoadedContext( activeContextSlug );
-				} )
-				.catch( () => {
-					setHubData( {
-						ok: false,
-						enabled: true,
-						tasks: [],
-						provider_badge: { label: 'Offline' },
-					} );
-					setLoadedContext( activeContextSlug );
-				} )
-				.finally( () => setLoading( false ) );
-		}, [ drawerOpen, hubData, loadedContext, loading, activeContextSlug ] );
-
-		const runStudioRecipe = ( recipe ) => {
-			if ( ! wp.apiFetch || runningSlug ) {
-				return;
-			}
-			setRunningSlug( recipe.id );
-			setLastResult( null );
-			setStatusNote( null );
-			setRecipeProgress(
-				recipe.steps.map( ( s ) => ( {
-					key: s.slug,
-					label: s.label,
-					state: 'running',
-				} ) )
-			);
-
-			const promises = recipe.steps.map( ( step ) => {
-				const t0 = Date.now();
-				return wp
-					.apiFetch( {
-						path: MDS_AI_API_BASE + '/run',
-						method: 'POST',
-						data: { task: step.slug, context: activeEntityPayload },
-					} )
-					.then( ( res ) => {
-						const ms = Date.now() - t0;
-						const ok = !! ( res && res.ok );
-						setRecipeProgress( ( prev ) =>
-							prev.map( ( p ) =>
-								p.key === step.slug
-									? Object.assign( {}, p, {
-											state: ok ? 'done' : 'err',
-											ms,
-									  } )
-									: p
-							)
-						);
-						return {
-							key: step.slug,
-							label: step.label,
-							ok,
-							output: res && ( res.output || res ),
-							provider: ( res && res.provider ) || '',
-							error: ( res && res.error ) || '',
-							durationMs: ms,
-						};
-					} )
-					.catch( ( err ) => {
-						const ms = Date.now() - t0;
-						setRecipeProgress( ( prev ) =>
-							prev.map( ( p ) =>
-								p.key === step.slug
-									? Object.assign( {}, p, {
-											state: 'err',
-											ms,
-									  } )
-									: p
-							)
-						);
-						return {
-							key: step.slug,
-							label: step.label,
-							ok: false,
-							error:
-								( err && err.message ) ||
-								__( 'Step failed.', 'mds-admin-ui' ),
-							durationMs: ms,
-						};
-					} );
-			} );
-
-			Promise.all( promises ).then( ( items ) => {
-				setRunningSlug( '' );
-				setRecipeDiff( { title: recipe.label, items } );
-				const okCount = items.filter( ( i ) => i.ok ).length;
-				const msg =
-					recipe.label +
-					': ' +
-					okCount +
-					'/' +
-					items.length +
-					' ' +
-					__( 'steps ready for review.', 'mds-admin-ui' );
-				setStatusNote( { ok: okCount > 0, text: msg } );
-				if ( wp.a11y && 'function' === typeof wp.a11y.speak ) {
-					wp.a11y.speak( msg, 'polite' );
+			screenMetaTrays.open( previewId );
+			const scrollTimer = window.setTimeout( () => {
+				const panel = document.getElementById( 'screen-meta' );
+				if ( panel && typeof panel.scrollIntoView === 'function' ) {
+					panel.scrollIntoView( { behavior: 'smooth', block: 'start' } );
 				}
-			} );
-		};
-
-		const runSyncBriefMatch = () => {
-			if ( ! wp.apiFetch || syncBusy || ! syncBrief.trim() ) {
-				return;
-			}
-			setSyncBusy( true );
-			setSyncMatches( null );
-			setLastResult( null );
-			wp.apiFetch( {
-				path: '/mds-backstage/v1/ai/sync-search',
-				method: 'POST',
-				data: { brief: syncBrief.trim(), limit: 6 },
-			} )
-				.then( ( res ) => {
-					if ( res && res.ok ) {
-						setSyncMatches(
-							Array.isArray( res.matches ) ? res.matches : []
-						);
-					} else {
-						setLastResult(
-							res || {
-								ok: false,
-								error: __(
-									'Sync search failed.',
-									'mds-admin-ui'
-								),
-							}
-						);
-					}
-				} )
-				.catch( ( err ) => {
-					setLastResult( {
-						ok: false,
-						code: ( err && err.code ) || '',
-						error:
-							( err && err.message ) ||
-							__( 'Sync search failed.', 'mds-admin-ui' ),
-					} );
-				} )
-				.finally( () => setSyncBusy( false ) );
-		};
-
-		const runQuickTask = ( task ) => {
-			if ( ! wp.apiFetch || runningSlug ) {
-				return;
-			}
-			setRunningSlug( task.slug );
-			setLastResult( null );
-			setStatusNote( null );
-			wp.apiFetch( {
-				path: MDS_AI_API_BASE + '/run',
-				method: 'POST',
-				data: {
-					task: task.slug,
-					context: activeEntityPayload,
-				},
-			} )
-				.then( ( res ) => {
-					setLastResult( res );
-					const okMsg =
-						res && res.ok
-							? task.label +
-							  ' — ' +
-							  __( 'completed.', 'mds-admin-ui' )
-							: ( res && res.error ) ||
-							  __( 'Task could not complete.', 'mds-admin-ui' );
-					setStatusNote( { ok: !! ( res && res.ok ), text: okMsg } );
-					if ( wp.a11y && typeof wp.a11y.speak === 'function' ) {
-						wp.a11y.speak( okMsg, 'polite' );
-					}
-					if (
-						res &&
-						res.ok &&
-						task.requires_diff &&
-						onApplyResult
-					) {
-						setDiffState( {
-							taskSlug: task.slug,
-							title: task.label,
-							before:
-								activeEntityPayload &&
-								activeEntityPayload.current_value
-									? activeEntityPayload.current_value
-									: '',
-							after: res.output || res,
-							provider: res.provider || '',
-						} );
-					}
-				} )
-				.catch( ( err ) => {
-					const errMsg =
-						( err && err.message ) ||
-						__( 'AI request failed.', 'mds-admin-ui' );
-					setLastResult( {
-						ok: false,
-						code: ( err && err.code ) || '',
-						error: errMsg,
-					} );
-					setStatusNote( { ok: false, text: errMsg } );
-					if ( wp.a11y && typeof wp.a11y.speak === 'function' ) {
-						wp.a11y.speak( errMsg, 'assertive' );
-					}
-				} )
-				.finally( () => setRunningSlug( '' ) );
-		};
-
-		if ( hubData && false === hubData.enabled ) {
-			return null;
-		}
-		if ( ! MDS_AI_CONFIG.enabled ) {
-			return null;
-		}
-
-		const matchingRecipes = MDS_STUDIO_RECIPES.filter(
-			( r ) =>
-				r.contexts.includes( activeContextSlug ) ||
-				r.contexts.includes( 'global' )
-		);
-		const isByokPrompt =
-			lastResult &&
-			! lastResult.ok &&
-			'byok_connector_required' === lastResult.code;
-
-		const panelBody = el(
-			Fragment,
-			null,
-			el(
-				'div',
-				{ className: 'mds-ai-studio-bar' },
-				el(
-					'div',
-					{ className: 'mds-ai-studio-meta' },
-					el( AiIcon, { size: 16 } ),
-					el( 'strong', null, __( 'MDS AI Studio', 'mds-admin-ui' ) ),
-					activeContextLabel &&
-						el(
-							'span',
-							{ className: 'mds-ai-context-chip' },
-							activeContextLabel
-						),
-					hubData &&
-						hubData.provider_badge &&
-						el(
-							'span',
-							{ className: 'mds-ai-provider-pill' },
-							hubData.provider_badge.label
-						)
-				),
-				el(
-					'div',
-					{ className: 'mds-ai-studio-links' },
-					el( 'span', { className: 'mds-ui-ai-kbd-hint' }, 'Ctrl+K' ),
-					el(
-						'a',
-						{
-							href: MDS_AI_CONFIG.settingsUrl,
-							className: 'button button-small',
-						},
-						__( 'AI Settings', 'mds-admin-ui' )
-					)
-				)
-			),
-			localPreChecks.length > 0 &&
-				el(
-					'div',
-					{ className: 'mds-ui-ai-prechecks' },
-					localPreChecks.map( ( c, idx ) =>
-						el(
-							'span',
-							{
-								key: idx,
-								className:
-									'mds-ui-ai-precheck-pill ' +
-									( c.ok ? 'is-ok' : 'is-warn' ),
-							},
-							( c.ok ? '✓ ' : '⚠ ' ) + c.label
-						)
-					)
-				),
-			matchingRecipes.length > 0 &&
-				el(
-					'div',
-					{ className: 'mds-ui-ai-recipes-row' },
-					el(
-						'span',
-						{ className: 'mds-ui-ai-section-label' },
-						__( 'Studio Recipes:', 'mds-admin-ui' )
-					),
-					matchingRecipes.map( ( r ) =>
-						el(
-							'button',
-							{
-								key: r.id,
-								type: 'button',
-								className:
-									'button button-primary button-small mds-ui-ai-recipe-btn',
-								disabled: '' !== runningSlug,
-								onClick: () => runStudioRecipe( r ),
-							},
-							runningSlug === r.id
-								? __( 'Running Recipe…', 'mds-admin-ui' )
-								: r.label
-						)
-					),
-					el(
-						'div',
-						{
-							style: {
-								display: 'inline-flex',
-								gap: '6px',
-								alignItems: 'center',
-								marginLeft: 'auto',
-								flexWrap: 'wrap',
-							},
-						},
-						el( 'input', {
-							type: 'search',
-							'aria-label': __(
-								'Match Sync Supervisor Brief',
-								'mds-admin-ui'
-							),
-							value: syncBrief,
-							placeholder: __(
-								'Match sync brief (e.g. "moody synthwave night drive")…',
-								'mds-admin-ui'
-							),
-							style: { minWidth: '260px', fontSize: '12px' },
-							onChange: ( e ) => setSyncBrief( e.target.value ),
-							onKeyDown: ( e ) => {
-								if ( 'Enter' === e.key ) {
-									e.preventDefault();
-									runSyncBriefMatch();
-								}
-							},
-						} ),
-						el(
-							'button',
-							{
-								type: 'button',
-								className:
-									'button button-secondary button-small',
-								disabled: syncBusy || ! syncBrief.trim(),
-								onClick: runSyncBriefMatch,
-							},
-							syncBusy
-								? __( 'Matching…', 'mds-admin-ui' )
-								: __( '▶ Match Brief', 'mds-admin-ui' )
-						)
-					)
-				),
-			Array.isArray( syncMatches ) &&
-				el(
-					'div',
-					{
-						className: 'mds-ai-studio-result is-ok',
-						style: { marginBottom: '10px' },
-					},
-					syncMatches.length === 0
-						? el(
-								'span',
-								null,
-								__(
-									'No indexed releases matched yet. Index releases via Sync Hub to populate the Int8 vector index.',
-									'mds-admin-ui'
-								)
-						  )
-						: el(
-								'div',
-								{
-									style: {
-										display: 'flex',
-										flexWrap: 'wrap',
-										gap: '8px',
-									},
-								},
-								syncMatches.map( ( m ) =>
-									el(
-										'span',
-										{
-											key: m.post_id,
-											className:
-												'mds-ui-ai-precheck-pill is-ok',
-										},
-										m.title + ' — ' + m.match_pct + '%'
-									)
-								)
-						  )
-				),
-			recipeProgress.length > 0 &&
-				el(
-					'div',
-					{
-						className: 'mds-ui-ai-progress-strip',
-						role: 'status',
-						'aria-live': 'polite',
-					},
-					recipeProgress.map( ( p ) =>
-						el(
-							'span',
-							{
-								key: p.key,
-								className: 'mds-ui-ai-step-pill is-' + p.state,
-							},
-							( 'done' === p.state
-								? '✓ '
-								: 'err' === p.state
-								? '⚠ '
-								: '⟳ ' ) +
-								p.label +
-								( p.ms
-									? ' (' + ( p.ms / 1000 ).toFixed( 1 ) + 's)'
-									: '' )
-						)
-					)
-				),
-			loading &&
-				el(
-					'p',
-					{
-						className: 'mds-ai-studio-status',
-						role: 'status',
-						'aria-live': 'polite',
-					},
-					__( 'Loading AI Studio tasks…', 'mds-admin-ui' )
-				),
-			screenActions.length > 0 &&
-				el(
-					'div',
-					{
-						className: 'mds-ui-ai-recipes-row',
-						style: { marginBottom: '10px' },
-					},
-					el(
-						'span',
-						{ className: 'mds-ui-ai-section-label' },
-						__( 'This Screen:', 'mds-admin-ui' )
-					),
-					screenActions.map( ( act ) =>
-						el(
-							'button',
-							{
-								key: act.id,
-								type: 'button',
-								className:
-									'button button-secondary button-small mds-ai-task-chip' +
-									( act.busy ? ' is-busy' : '' ),
-								disabled: !! act.disabled || !! act.busy,
-								title: act.description || act.title,
-								onClick: () => act.onAction && act.onAction(),
-							},
-							act.busy
-								? act.busyLabel
-								: act.actionLabel || act.title,
-							act.creditLabel &&
-								el(
-									'span',
-									{ className: 'mds-ui-ai-cost-pill' },
-									act.creditLabel
-								)
-						)
-					)
-				),
-			! loading &&
-				hubData &&
-				Array.isArray( hubData.tasks ) &&
-				el(
-					'div',
-					{ className: 'mds-ai-studio-actions' },
-					hubData.tasks.map( ( task ) => {
-						const costHint = MDS_BYOK_COST_HINTS[ task.slug ] || '';
-						return el(
-							'button',
-							{
-								key: task.slug,
-								type: 'button',
-								className:
-									'button button-secondary mds-ai-task-chip' +
-									( runningSlug === task.slug
-										? ' is-busy'
-										: '' ),
-								'aria-busy':
-									runningSlug === task.slug
-										? 'true'
-										: 'false',
-								'aria-disabled':
-									'' !== runningSlug ? 'true' : 'false',
-								title: task.description || task.label,
-								onClick: () => runQuickTask( task ),
-							},
-							runningSlug === task.slug
-								? __( 'Running…', 'mds-admin-ui' )
-								: task.label,
-							costHint &&
-								el(
-									'span',
-									{ className: 'mds-ui-ai-cost-pill' },
-									costHint
-								)
-						);
-					} ),
-					statusNote &&
-						el(
-							'span',
-							{
-								role: statusNote.ok ? 'status' : 'alert',
-								'aria-live': statusNote.ok
-									? 'polite'
-									: 'assertive',
-								className:
-									'mds-ai-inline-feedback ' +
-									( statusNote.ok ? 'is-ok' : 'is-err' ),
-							},
-							( statusNote.ok ? '✓ ' : '⚠ ' ) + statusNote.text
-						)
-				),
-			undoBanner &&
-				el(
-					'div',
-					{
-						className: 'mds-ui-ai-undo-toast',
-						role: 'status',
-						'aria-live': 'polite',
-					},
-					el( 'span', null, undoBanner.message ),
-					el(
-						'button',
-						{
-							type: 'button',
-							className: 'button-link',
-							onClick: () => {
-								if ( undoBanner.onUndo ) {
-									undoBanner.onUndo();
-								}
-								setUndoBanner( null );
-							},
-						},
-						__( 'Undo', 'mds-admin-ui' )
-					)
-				),
-			lastResult &&
-				el(
-					'div',
-					{
-						className:
-							'mds-ai-studio-result ' +
-							( lastResult.ok
-								? 'is-ok'
-								: isByokPrompt
-								? 'is-byok'
-								: 'is-err' ),
-					},
-					lastResult.ok
-						? el(
-								'pre',
-								{ className: 'mds-ai-studio-pre' },
-								JSON.stringify(
-									lastResult.output || lastResult,
-									null,
-									2
-								)
-						  )
-						: isByokPrompt
-						? el(
-								'div',
-								{ className: 'mds-ui-ai-byok-prompt' },
-								el( 'span', null, lastResult.error ),
-								el(
-									'a',
-									{
-										href: MDS_AI_CONFIG.settingsUrl,
-										className:
-											'button button-small button-primary',
-									},
-									__(
-										'Configure in AI Settings →',
-										'mds-admin-ui'
-									)
-								)
-						  )
-						: el(
-								'span',
-								null,
-								lastResult.error ||
-									__(
-										'Task could not complete.',
-										'mds-admin-ui'
-									)
-						  )
-				)
-		);
+			}, 0 );
+			return () => {
+				window.clearTimeout( scrollTimer );
+				screenMetaTrays.close( previewId );
+			};
+		}, [ isOpen, previewId ] );
 
 		return el(
-			Fragment,
-			null,
-			el(
-				ScreenMetaTray,
-				{
-					id: 'ai-studio',
-					linkWrapId: 'mds-ai-studio-link-wrap',
-					toggleId: 'mds-ai-studio-toggle-link',
-					panelId: 'mds-ai-studio-wrap',
-					label:
-						screenActions.length > 0
-							? __( 'AI Studio', 'mds-admin-ui' ) +
-							  ' (' +
-							  screenActions.length +
-							  ')'
-							: __( 'AI Studio', 'mds-admin-ui' ),
-					icon: el( AiIcon, {
-						size: 13,
-						style: { marginRight: '5px', verticalAlign: '-2px' },
-					} ),
-					priority: 20,
-					buttonClassName: 'mds-ai-studio-toggle-btn',
-					panelClassName: 'mds-ai-studio-tray',
-					panelAriaLabel: __(
-						'MDS AI Studio Drawer',
-						'mds-admin-ui'
-					),
-					onOpen: () => setDrawerOpen( true ),
-					onClose: () => setDrawerOpen( false ),
-				},
-				panelBody
-			),
-			el( AiDiffModal, {
-				isOpen: !! diffState,
-				title: diffState ? diffState.title : '',
-				before: diffState ? diffState.before : '',
-				after: diffState ? diffState.after : '',
-				provider: diffState ? diffState.provider : '',
-				onApply: ( val ) => {
-					const prev = diffState ? diffState.before : '';
-					const slug = diffState ? diffState.taskSlug : '';
-					if ( onApplyResult && diffState ) {
-						onApplyResult( slug, val );
-						setUndoBanner( {
-							message: __( 'Applied AI draft.', 'mds-admin-ui' ),
-							onUndo: () => onApplyResult( slug, prev ),
-						} );
-						setTimeout( () => setUndoBanner( null ), 10000 );
-					}
-					setDiffState( null );
-				},
-				onClose: () => setDiffState( null ),
-			} ),
-			el( AiRecipeDiffModal, {
-				isOpen: !! recipeDiff,
-				title: recipeDiff ? recipeDiff.title : '',
-				items: recipeDiff ? recipeDiff.items : [],
-				onApplySelected: ( chosen ) => {
-					if ( onApplyResult && Array.isArray( chosen ) ) {
-						chosen.forEach( ( item ) =>
-							onApplyResult( item.key, item.output )
-						);
-						setUndoBanner( {
-							message:
-								__( 'Applied', 'mds-admin-ui' ) +
-								' ' +
-								chosen.length +
-								' ' +
-								__( 'recipe fields.', 'mds-admin-ui' ),
-							onUndo: null,
-						} );
-						setTimeout( () => setUndoBanner( null ), 10000 );
-					}
-					setRecipeDiff( null );
-				},
-				onClose: () => setRecipeDiff( null ),
-			} )
+			ScreenMetaTray,
+			{
+				id: previewId,
+				linkWrapId: 'mds-ai-studio-link-wrap' + previewSuffix,
+				toggleId: 'mds-ai-studio-toggle-link' + previewSuffix,
+				panelId: 'mds-ai-studio-wrap' + previewSuffix,
+				label: __( 'AI Studio', 'mds-admin-ui' ),
+				icon: el( AiIcon, { size: 13, style: { marginRight: '5px', verticalAlign: '-2px' } } ),
+				priority: 20,
+				buttonClassName: 'mds-ai-studio-toggle-btn',
+				panelClassName: 'mds-ai-studio-tray',
+				panelAriaLabel: __( 'MDS AI Studio Drawer', 'mds-admin-ui' ),
+				onClose,
+			},
+			isOpen
+				? el(
+						'div',
+						{ className: 'mds-ui-ai-studio-preview' },
+						el(
+							'strong',
+							null,
+							__( 'AI Studio tray shell', 'mds-admin-ui' )
+						),
+						el(
+							'p',
+							null,
+							__(
+								'Workflow-owned AI actions stay on their domain surfaces. This tray remains available for future extensions.',
+								'mds-admin-ui'
+							)
+						)
+				  )
+				: null
 		);
 	}
 
 	window.MdsAdminUi = {
-		version: '2.31.0',
+		version: '2.46.0',
 		ScreenMetaTray,
 		screenMetaTrays,
 		registerScreenMetaTray: screenMetaTrays.registerImperative,
@@ -11732,10 +11640,10 @@
 		AiActionCard,
 		AiDiagnosticCard,
 		AiDiffModal,
-		AiRecipeDiffModal,
 		AiGhostAssist,
 		AiStudioDrawer,
 		STUDIO_ICONS,
+		ACTION_ICON_SEMANTICS,
 		StudioIcon,
 		StudioOverview,
 		GoalsCard,
@@ -11746,18 +11654,21 @@
 		NextActionCard,
 		PortalQueue,
 		HealthyCompletedSection,
-		Shell,
-		ExtensionPageShell,
 		PageShell,
-		BackplanePageShell,
+		HeaderNavigation,
 		SubTabs,
+		SubmenuToolbar,
+		LoadingSkeleton,
 		NavRail,
+		ModalShell,
+		WideDialog,
+		DrawerModal,
 		DrawerShell,
 		StudioModalShell,
+		OverlayTitle,
 		Deck,
 		Card,
 		uiPatterns: {
-			shells: [ 'page', 'settings', 'workspace', 'drawer', 'studio' ],
 			decks: [ 'dashboard', 'settings' ],
 			cards: [ 'standard', 'deck', 'accordion', 'dashboard', 'provider' ],
 		},
@@ -11771,8 +11682,16 @@
 		ExtensionRegistry: window.MdsExtensionRegistry,
 		InfoBox,
 		ImpactBox,
+		DashboardHealthSummary,
+		DashboardFunctionalSummaries,
 		FieldLabel,
+		HelpTooltip,
 		SaveBar,
+		ActionButton,
+		LinkButton,
+		IconButton,
+		ButtonGroup,
+		ActionBar,
 		SettingsShell,
 		WorkspaceShell,
 		StandardCard,
@@ -11783,6 +11702,7 @@
 		IntegrationProviderModal,
 		SettingsSection,
 		FieldGroup,
+		SettingsTable,
 		SettingsNotice,
 		AccordionCard,
 		DeckSectionCard,
@@ -11793,6 +11713,7 @@
 		DashboardNoticeCenter,
 		DashboardFrame,
 		EditorTabs,
+		EditorSlot,
 		KpiGrid,
 		KpiCard,
 		TierBadge,

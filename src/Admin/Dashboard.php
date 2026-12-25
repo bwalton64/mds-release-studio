@@ -45,7 +45,7 @@ final class Dashboard {
 	 *
 	 * @var string
 	 */
-	private const DATA_TRANSIENT = 'mds_rs_dashboard_data';
+	private const DATA_TRANSIENT = 'mds_rs_dashboard_data_v3';
 
 	/**
 	 * Initial dashboard cache lifetime.
@@ -66,6 +66,7 @@ final class Dashboard {
 		add_filter( 'submenu_file', array( self::class, 'filter_submenu_file' ), 10, 2 );
 		add_action( 'save_post_release', array( self::class, 'invalidate_data_cache' ) );
 		add_action( 'save_post_artist', array( self::class, 'invalidate_data_cache' ) );
+		add_action( 'save_post_label', array( self::class, 'invalidate_data_cache' ) );
 		add_action( 'deleted_post', array( self::class, 'invalidate_data_cache' ) );
 		add_action( 'trashed_post', array( self::class, 'invalidate_data_cache' ) );
 		add_action( 'untrashed_post', array( self::class, 'invalidate_data_cache' ) );
@@ -78,14 +79,118 @@ final class Dashboard {
 	 */
 	public static function get_cached_data(): array {
 		$cached = get_transient( self::DATA_TRANSIENT );
-		if ( is_array( $cached ) ) {
-			$cached['canManage'] = current_user_can( 'manage_options' );
-			return $cached;
+		if ( ! is_array( $cached ) ) {
+			$cached = self::collect_data();
+			set_transient( self::DATA_TRANSIENT, $cached, self::DATA_CACHE_TTL );
 		}
+		return self::prepare_dashboard_data( $cached );
+	}
 
-		$data = self::get_data();
-		set_transient( self::DATA_TRANSIENT, $data, self::DATA_CACHE_TTL );
-		return $data;
+	/**
+	 * Recheck user-specific capabilities and counts after reading the shared cache.
+	 *
+	 * @param array<string, mixed> $cached Cached catalog data.
+	 * @return array<string, mixed>
+	 */
+	private static function prepare_dashboard_data( array $cached ): array {
+		$cached['canManage'] = current_user_can( 'manage_options' );
+		$cached['canCreate'] = self::create_capabilities();
+		$artist_counts       = array();
+		foreach ( $cached['artistRows'] ?? array() as $row ) {
+			$artist_id = (int) $row['artist_id'];
+			if ( ! current_user_can( 'edit_post', (int) $row['release_id'] ) ) {
+				continue;
+			}
+			if ( ! isset( $artist_counts[ $artist_id ] ) ) {
+				$artist_counts[ $artist_id ] = array(
+					'releaseCatalog'    => 0,
+					'releasesPreparing' => 0,
+					'releasesUpcoming'  => 0,
+				);
+			}
+			if ( in_array( $row['state'], array( 'released', 'upcoming' ), true ) ) {
+				++$artist_counts[ $artist_id ]['releaseCatalog'];
+			} else {
+				++$artist_counts[ $artist_id ]['releasesPreparing'];
+			}
+			if ( 'upcoming' === $row['state'] ) {
+				++$artist_counts[ $artist_id ]['releasesUpcoming'];
+			}
+		}
+		$cached['artistCounts'] = $artist_counts;
+		unset( $cached['artistRows'] );
+		$links     = array();
+		$edit_link = static function ( int $id ) use ( &$links ): string {
+			if ( $id < 1 ) {
+				return '';
+			}
+			if ( ! array_key_exists( $id, $links ) ) {
+				$links[ $id ] = (string) get_edit_post_link( $id, 'raw' );
+			}
+			return $links[ $id ];
+		};
+		foreach ( $cached['artists'] ?? array() as $index => $artist ) {
+			$cached['artists'][ $index ]['editUrl'] = $edit_link( (int) ( $artist['id'] ?? 0 ) );
+		}
+		foreach ( $cached['recentReleases'] ?? array() as $index => $release ) {
+			$cached['recentReleases'][ $index ]['editUrl'] = $edit_link( (int) ( $release['id'] ?? 0 ) );
+		}
+		$cached['portal'] = self::refresh_portal_edit_links( $cached['portal'] ?? array(), $edit_link );
+		return $cached;
+	}
+
+	/**
+	 * Resolve current-user creation capabilities, including spoke restrictions.
+	 *
+	 * @return array<string, bool>
+	 */
+	private static function create_capabilities(): array {
+		$result = array();
+		foreach ( array( 'release', 'artist', 'label' ) as $post_type ) {
+			$type                 = get_post_type_object( $post_type );
+			$result[ $post_type ] = null !== $type
+				&& ! empty( $type->cap->create_posts )
+				&& current_user_can( $type->cap->create_posts );
+		}
+		return $result;
+	}
+
+	/**
+	 * Recheck cached object edit actions for the current user.
+	 *
+	 * @param array<string, mixed> $portal Portal data.
+	 * @param callable             $edit_link Current-user edit link lookup.
+	 * @return array<string, mixed>
+	 */
+	private static function refresh_portal_edit_links( array $portal, callable $edit_link ): array {
+		foreach ( $portal['recent'] ?? array() as $index => $release ) {
+			$portal['recent'][ $index ]['editUrl'] = $edit_link( (int) ( $release['id'] ?? 0 ) );
+		}
+		if ( isset( $portal['activeRecord']['id'] ) ) {
+			$portal['activeRecord']['editUrl'] = $edit_link( (int) $portal['activeRecord']['id'] );
+		}
+		foreach ( $portal['attention'] ?? array() as $index => $item ) {
+			$url = $edit_link( (int) ( $item['entity_id'] ?? 0 ) );
+			$portal['attention'][ $index ]['primary_action'] = '' !== $url
+				? array(
+					'label'     => __( 'Open Release', 'mds-release-studio' ),
+					'url'       => $url,
+					'placement' => 'page',
+				)
+				: null;
+		}
+		$portal['nextAction'] = $portal['attention'][0] ?? null;
+		foreach ( $portal['upcoming'] ?? array() as $index => $item ) {
+			$release_id = preg_match( '/^release-(\d+)$/', (string) ( $item['id'] ?? '' ), $matches ) ? (int) $matches[1] : 0;
+			$url        = $edit_link( $release_id );
+			$portal['upcoming'][ $index ]['primary_action'] = '' !== $url
+				? array(
+					'label' => __( 'Open Release', 'mds-release-studio' ),
+					'url'   => $url,
+				)
+				: null;
+		}
+		return $portal;
 	}
 
 	/**
@@ -103,6 +208,97 @@ final class Dashboard {
 	 * @since 2.2.0
 	 */
 	public static function register_menu(): void {
+		$navigation_file = MDS_RS_PATH . 'sdk/ui/NavigationRegistry.php';
+		if ( is_readable( $navigation_file ) ) {
+			require_once $navigation_file;
+		}
+		if ( class_exists( \MDS\AdminUi\NavigationRegistry::class ) ) {
+			$navigation_groups = array(
+				array(
+					'id'            => 'manage',
+					'label'         => __( 'Manage', 'mds-release-studio' ),
+					'launcher_slug' => 'mds-release-manage',
+					'capability'    => 'manage_categories',
+					'priority'      => 50,
+				),
+				array(
+					'id'            => 'tools',
+					'label'         => __( 'Tools', 'mds-release-studio' ),
+					'launcher_slug' => 'mds-release-tools',
+					'capability'    => 'edit_posts',
+					'priority'      => 60,
+				),
+				array(
+					'id'            => 'addons',
+					'label'         => __( 'Add-ons', 'mds-release-studio' ),
+					'launcher_slug' => 'mds-release-addons',
+					'capability'    => 'edit_posts',
+					'priority'      => 70,
+				),
+			);
+			foreach ( $navigation_groups as $navigation_group ) {
+				\MDS\AdminUi\NavigationRegistry::register_group( 'release-studio', $navigation_group );
+			}
+
+			$navigation_items = array(
+				array(
+					'id'         => 'dashboard',
+					'label'      => __( 'Dashboard', 'mds-release-studio' ),
+					'slug'       => self::MENU_SLUG,
+					'capability' => 'edit_posts',
+					'priority'   => 10,
+				),
+				array(
+					'id'         => 'releases',
+					'label'      => __( 'Releases', 'mds-release-studio' ),
+					'slug'       => 'edit.php?post_type=release',
+					'capability' => 'edit_posts',
+					'priority'   => 20,
+				),
+				array(
+					'id'         => 'artists',
+					'label'      => __( 'Artists', 'mds-release-studio' ),
+					'slug'       => 'edit.php?post_type=artist',
+					'capability' => 'edit_posts',
+					'priority'   => 30,
+				),
+				array(
+					'id'         => 'labels',
+					'label'      => __( 'Labels', 'mds-release-studio' ),
+					'slug'       => 'edit.php?post_type=label',
+					'capability' => 'edit_posts',
+					'priority'   => 40,
+				),
+				array(
+					'id'         => 'types',
+					'label'      => __( 'Types', 'mds-release-studio' ),
+					'slug'       => 'edit-tags.php?taxonomy=release_type&post_type=release',
+					'group'      => 'manage',
+					'capability' => 'manage_categories',
+					'priority'   => 10,
+				),
+				array(
+					'id'         => 'formats',
+					'label'      => __( 'Formats', 'mds-release-studio' ),
+					'slug'       => 'edit-tags.php?taxonomy=release_media_format&post_type=release',
+					'group'      => 'manage',
+					'capability' => 'manage_categories',
+					'priority'   => 20,
+				),
+				array(
+					'id'         => 'tags',
+					'label'      => __( 'Tags', 'mds-release-studio' ),
+					'slug'       => 'edit-tags.php?taxonomy=release_tag&post_type=release',
+					'group'      => 'manage',
+					'capability' => 'manage_categories',
+					'priority'   => 30,
+				),
+			);
+			foreach ( $navigation_items as $navigation_item ) {
+				\MDS\AdminUi\NavigationRegistry::register_item( 'release-studio', $navigation_item );
+			}
+		}
+
 		add_menu_page(
 			__( 'Release Studio', 'mds-release-studio' ),
 			__( 'Release Studio', 'mds-release-studio' ),
@@ -140,26 +336,19 @@ final class Dashboard {
 
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Types', 'mds-release-studio' ),
-			__( 'Types', 'mds-release-studio' ),
-			'manage_categories',
-			'edit-tags.php?taxonomy=release_type&post_type=release'
+			__( 'Labels', 'mds-release-studio' ),
+			__( 'Labels', 'mds-release-studio' ),
+			'edit_posts',
+			'edit.php?post_type=label'
 		);
 
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Formats', 'mds-release-studio' ),
-			__( 'Formats', 'mds-release-studio' ),
+			__( 'Manage Release Studio', 'mds-release-studio' ),
+			__( 'Manage', 'mds-release-studio' ),
 			'manage_categories',
-			'edit-tags.php?taxonomy=release_media_format&post_type=release'
-		);
-
-		add_submenu_page(
-			self::MENU_SLUG,
-			__( 'Tags', 'mds-release-studio' ),
-			__( 'Tags', 'mds-release-studio' ),
-			'manage_categories',
-			'edit-tags.php?taxonomy=release_tag&post_type=release'
+			'mds-release-manage',
+			array( AdminInterface::class, 'render_grouped_navigation_page' )
 		);
 	}
 
@@ -198,7 +387,7 @@ final class Dashboard {
 			return $parent_file;
 		}
 
-		$post_types = apply_filters( 'mds_rs_parent_menu_post_types', array( 'release', 'artist' ) );
+		$post_types = apply_filters( 'mds_rs_parent_menu_post_types', array( 'release', 'artist', 'label' ) );
 		if ( is_array( $post_types ) && in_array( $screen->post_type, $post_types, true ) ) {
 			return self::MENU_SLUG;
 		}
@@ -234,6 +423,9 @@ final class Dashboard {
 		if ( 'artist' === $screen->post_type ) {
 			return 'edit.php?post_type=artist';
 		}
+		if ( 'label' === $screen->post_type ) {
+			return 'edit.php?post_type=label';
+		}
 		if ( 'release' === $screen->post_type ) {
 			return 'edit.php?post_type=release';
 		}
@@ -249,6 +441,15 @@ final class Dashboard {
 	 * @return array<string, mixed> Serializable dashboard payload.
 	 */
 	public static function get_data(): array {
+		return self::prepare_dashboard_data( self::collect_data() );
+	}
+
+	/**
+	 * Collect shared catalog data before applying current-user capabilities.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function collect_data(): array {
 		$release_counts = wp_count_posts( 'release' );
 		$artist_counts  = wp_count_posts( 'artist' );
 
@@ -280,6 +481,17 @@ final class Dashboard {
 				'no_found_rows'  => true,
 			)
 		);
+		$artist_posts = array_map( 'absint', $artist_posts );
+		if ( $artist_posts ) {
+			update_meta_cache( 'post', $artist_posts );
+		}
+		$artist_uuid_map = array();
+		foreach ( $artist_posts as $artist_id ) {
+			$uuid = trim( (string) get_post_meta( $artist_id, '_mds_artist_uuid', true ) );
+			if ( '' !== $uuid ) {
+				$artist_uuid_map[ $uuid ] = isset( $artist_uuid_map[ $uuid ] ) ? 0 : $artist_id;
+			}
+		}
 
 		$released_count    = 0;
 		$upcoming_count    = 0;
@@ -291,6 +503,7 @@ final class Dashboard {
 		$attention         = array();
 		$healthy           = array();
 		$upcoming          = array();
+		$artist_count_rows = array();
 
 		foreach ( $all_releases as $post ) {
 			$upc           = \MDS\ReleaseStudio\Core\ReleaseModel::normalize_upc( get_post_meta( $post->ID, 'upc_ean', true ) );
@@ -300,9 +513,17 @@ final class Dashboard {
 				? \MDS\SuiteSdk\Catalog\ReleaseState::resolve( $upc, $release_date )
 				: ( '' !== $upc ? 'released' : 'preparation' );
 			$has_cover     = has_post_thumbnail( $post->ID );
-			$has_artist    = '' !== trim( (string) get_post_meta( $post->ID, 'artist_id', true ) );
-			$artist_id     = absint( get_post_meta( $post->ID, 'artist_id', true ) );
+			$artist_ref    = trim( (string) get_post_meta( $post->ID, 'artist_id', true ) );
+			$has_artist    = '' !== $artist_ref;
+			$artist_id     = $artist_uuid_map[ $artist_ref ] ?? ( ctype_digit( $artist_ref ) ? (int) $artist_ref : 0 );
 			$thumb_url     = get_the_post_thumbnail_url( $post->ID, 'thumbnail' );
+			if ( $artist_id > 0 ) {
+				$artist_count_rows[] = array(
+					'artist_id'  => $artist_id,
+					'release_id' => (int) $post->ID,
+					'state'      => $release_state,
+				);
+			}
 
 			if ( 'released' === $release_state || 'upcoming' === $release_state ) {
 				++$released_count;
@@ -312,27 +533,28 @@ final class Dashboard {
 			}
 			if ( 'upcoming' === $release_state ) {
 				++$upcoming_count;
+				$edit_url   = (string) get_edit_post_link( $post->ID, 'raw' );
 				$upcoming[] = array(
 					'id'             => 'release-' . $post->ID,
 					'artist_id'      => $artist_id,
 					'title'          => (string) $post->post_title,
 					'dueLabel'       => $release_date,
-					'primary_action' => array(
+					'primary_action' => '' !== $edit_url ? array(
 						'label' => __( 'Open Release', 'mds-release-studio' ),
-						'url'   => (string) get_edit_post_link( $post->ID, 'raw' ),
-					),
+						'url'   => $edit_url,
+					) : null,
 				);
 			}
 			if ( ! $has_cover ) {
 				++$missing_cover;
-				$attention[] = self::build_attention_item( $post, 'cover', __( 'Add release artwork', 'mds-release-studio' ), __( 'Artwork is needed for presentation and downstream catalog services.', 'mds-release-studio' ), 'attention' );
+				$attention[] = self::build_attention_item( $post, 'cover', __( 'Add release artwork', 'mds-release-studio' ), __( 'Artwork is needed for presentation and downstream catalog services.', 'mds-release-studio' ), 'attention', $artist_id );
 			}
 			if ( ! $has_artist ) {
 				++$missing_artist;
-				$attention[] = self::build_attention_item( $post, 'artist', __( 'Connect an artist', 'mds-release-studio' ), __( 'Link this release to the correct artist profile.', 'mds-release-studio' ), 'attention' );
+				$attention[] = self::build_attention_item( $post, 'artist', __( 'Connect an artist', 'mds-release-studio' ), __( 'Link this release to the correct artist profile.', 'mds-release-studio' ), 'attention', $artist_id );
 			}
 			if ( '' === $upc ) {
-				$attention[] = self::build_attention_item( $post, 'upc', __( 'Add the UPC / EAN', 'mds-release-studio' ), __( 'A UPC changes this catalog record from in preparation to released.', 'mds-release-studio' ), 'warning' );
+				$attention[] = self::build_attention_item( $post, 'upc', __( 'Add the UPC / EAN', 'mds-release-studio' ), __( 'A UPC changes this catalog record from in preparation to released.', 'mds-release-studio' ), 'warning', $artist_id );
 			}
 			if ( '' !== $upc && $has_cover && $has_artist ) {
 				$healthy[] = array(
@@ -367,8 +589,9 @@ final class Dashboard {
 		$artists      = array_map(
 			static function ( int $artist_id ): array {
 				return array(
-					'id'   => $artist_id,
-					'name' => (string) get_the_title( $artist_id ),
+					'id'      => $artist_id,
+					'name'    => (string) get_the_title( $artist_id ),
+					'editUrl' => (string) get_edit_post_link( $artist_id, 'raw' ),
 				);
 			},
 			array_map( 'absint', $artist_posts )
@@ -387,6 +610,7 @@ final class Dashboard {
 		return array(
 			'version'        => MDS_RS_VERSION,
 			'canManage'      => current_user_can( 'manage_options' ),
+			'canCreate'      => self::create_capabilities(),
 			'counts'         => array(
 				'releasesPublished' => $published_releases,
 				'releasesDraft'     => $draft_releases,
@@ -394,7 +618,9 @@ final class Dashboard {
 				'releasesPreparing' => $preparation_count,
 				'releasesUpcoming'  => $upcoming_count,
 				'artistsPublished'  => $published_artists,
+				'releasesScanned'   => count( $all_releases ),
 			),
+			'artistRows'     => $artist_count_rows,
 			'completeness'   => array(
 				'score'         => $health_score,
 				'missingCover'  => $missing_cover,
@@ -427,8 +653,10 @@ final class Dashboard {
 			'urls'           => array(
 				'addRelease'  => admin_url( 'post-new.php?post_type=release' ),
 				'addArtist'   => admin_url( 'post-new.php?post_type=artist' ),
+				'addLabel'    => admin_url( 'post-new.php?post_type=label' ),
 				'allReleases' => admin_url( 'edit.php?post_type=release' ),
 				'allArtists'  => admin_url( 'edit.php?post_type=artist' ),
+				'allLabels'   => admin_url( 'edit.php?post_type=label' ),
 				'settings'    => admin_url( 'admin.php?page=mds-release-settings' ),
 			),
 		);
@@ -442,10 +670,12 @@ final class Dashboard {
 	 * @param string   $title       User-facing title.
 	 * @param string   $description User-facing explanation.
 	 * @param string   $severity    Contribution severity.
+	 * @param int      $artist_id   Resolved Artist post ID, or zero.
 	 * @return array<string, mixed> Normalized attention contribution.
 	 */
-	private static function build_attention_item( \WP_Post $post, string $condition, string $title, string $description, string $severity ): array {
-		$item = array(
+	private static function build_attention_item( \WP_Post $post, string $condition, string $title, string $description, string $severity, int $artist_id ): array {
+		$edit_url = (string) get_edit_post_link( $post->ID, 'raw' );
+		$item     = array(
 			'id'             => 'release-' . $post->ID . '-' . $condition,
 			'audience'       => 'artist',
 			'scope'          => 'release',
@@ -454,13 +684,13 @@ final class Dashboard {
 			'description'    => $description,
 			'entity_type'    => 'release',
 			'entity_id'      => (int) $post->ID,
-			'artist_id'      => absint( get_post_meta( $post->ID, 'artist_id', true ) ),
+			'artist_id'      => $artist_id,
 			'is_healthy'     => false,
-			'primary_action' => array(
+			'primary_action' => '' !== $edit_url ? array(
 				'label'     => __( 'Open Release', 'mds-release-studio' ),
-				'url'       => (string) get_edit_post_link( $post->ID, 'raw' ),
+				'url'       => $edit_url,
 				'placement' => 'page',
-			),
+			) : null,
 		);
 
 		return class_exists( '\MDS\SuiteSdk\Portal\Contribution' )

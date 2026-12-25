@@ -67,7 +67,7 @@
 		return order === 'asc' ? ' ↑' : ' ↓';
 	}
 
-	function getKpis( data, mode, counts, completeness, totalPublished ) {
+	function getKpis( data, mode, counts, completeness, totalReleases ) {
 		if ( ! data ) {
 			return [];
 		}
@@ -114,14 +114,14 @@
 				label: 'Catalog Readiness',
 				value: String( completeness.score || 0 ) + '%',
 				sub:
-					totalPublished === 0
+					totalReleases === 0
 						? 'Add your first release to start'
 						: 'Artwork, UPC & Artist checks',
 			},
 			{
 				label: 'Releases In Progress',
 				value: String( counts.releasesDraft || 0 ),
-				sub: 'Drafts & upcoming drops',
+				sub: 'WordPress drafts',
 			},
 		];
 	}
@@ -665,11 +665,13 @@
 			el(
 				'div',
 				{ className: 'mds-rs-pipeline__title' },
-				el(
-					'a',
-					{ href: item.editUrl },
-					item.title || '(Untitled release)'
-				),
+				item.editUrl
+					? el(
+							'a',
+							{ href: item.editUrl },
+							item.title || '(Untitled release)'
+					  )
+					: el( 'span', null, item.title || '(Untitled release)' ),
 				el( 'span', null, item.upc || 'No UPC / EAN' )
 			);
 
@@ -1013,7 +1015,9 @@
 		const [ data, setData ] = useState( initialData );
 		const [ onboarding, setOnboarding ] = useState( initialOnboarding );
 		const [ artistId, setArtistId ] = useState( 0 );
-		const [ mode, setMode ] = useState( 'artist' );
+		const [ mode, setMode ] = useState( () =>
+			initialData && initialData.canManage ? getStoredMode() : 'artist'
+		);
 		const [ addonWidgets, setAddonWidgets ] = useState( () =>
 			ext.getDashboardWidgets( 'release-studio' )
 		);
@@ -1097,9 +1101,17 @@
 		const counts = ( data && data.counts ) || {};
 		const portal = ( data && data.portal ) || {};
 		const artists = ( data && data.artists ) || [];
+		const selectedArtist = artists.find(
+			( artist ) => Number( artist.id ) === artistId
+		);
+		const artistCounts =
+			artistId && data && data.artistCounts
+				? data.artistCounts[ artistId ] || {}
+				: counts;
 		const totalPublished = Number( counts.releasesPublished || 0 );
 		const totalArtists = Number( counts.artistsPublished || 0 );
 		const canManage = !! ( data && data.canManage );
+		const canCreate = ( data && data.canCreate ) || {};
 		const isVisible = ( item ) =>
 			! artistId || Number( item.artist_id || 0 ) === artistId;
 		const coreAttention = Array.isArray( portal.attention )
@@ -1113,13 +1125,29 @@
 		);
 		const attention = coreAttention.concat( externalAttention );
 		const nextAction = attention[ 0 ] || null;
-		const upcoming = ( portal.upcoming || [] ).filter( isVisible );
-		const recent = ( portal.recent || [] ).filter( isVisible );
-		const healthy = ( portal.healthy || [] ).concat(
-			contributions.filter(
-				( item ) => item.is_healthy && isVisible( item )
-			)
+		const upcoming = ( portal.upcoming || [] )
+			.filter( isVisible )
+			.map( ( item ) =>
+				item.primary_action && item.primary_action.url
+					? Object.assign( {}, item, {
+							title: el(
+								'a',
+								{ href: item.primary_action.url },
+								item.title
+							),
+					  } )
+					: item
+			);
+		const recent = ( portal.recent || [] ).filter(
+			( item ) => isVisible( item ) && item.editUrl
 		);
+		const healthy = ( portal.healthy || [] )
+			.filter( isVisible )
+			.concat(
+				contributions.filter(
+					( item ) => item.is_healthy && isVisible( item )
+				)
+			);
 		const active = recent[ 0 ] || null;
 		const activeRecord = active
 			? {
@@ -1146,13 +1174,18 @@
 			missingUpc: 0,
 			missingArtist: 0,
 		};
+		const scannedReleases = Number(
+			counts.releasesScanned === undefined
+				? totalPublished + Number( counts.releasesDraft || 0 )
+				: counts.releasesScanned
+		);
 		const comp =
-			totalPublished === 0
+			scannedReleases === 0
 				? { score: 0, missingCover: 0, missingUpc: 0, missingArtist: 0 }
 				: rawComp;
 		const reportReleases = ( data && data.recentReleases ) || [];
 		const goals =
-			totalPublished === 0
+			scannedReleases === 0
 				? [
 						{
 							id: 'first-artist',
@@ -1188,35 +1221,35 @@
 				: [
 						{
 							id: 'cover-art',
-							label: 'Every published release has Cover Art',
+							label: 'Every release has Cover Art',
 							done: 0 === ( comp.missingCover || 0 ),
 							detail:
 								comp.missingCover > 0
 									? comp.missingCover +
 									  ' release(s) missing cover art'
-									: 'All published releases have artwork',
+									: 'All releases have artwork',
 							href: 'edit.php?post_type=release',
 						},
 						{
 							id: 'upc-ean',
-							label: 'Every published release has a UPC / EAN barcode',
+							label: 'Every release has a UPC / EAN barcode',
 							done: 0 === ( comp.missingUpc || 0 ),
 							detail:
 								comp.missingUpc > 0
 									? comp.missingUpc +
 									  ' release(s) missing UPC/EAN'
-									: 'All published releases have UPC/EAN',
+									: 'All releases have UPC/EAN',
 							href: 'edit.php?post_type=release',
 						},
 						{
 							id: 'artist-link',
-							label: 'Every published release is linked to an Artist',
+							label: 'Every release is linked to an Artist',
 							done: 0 === ( comp.missingArtist || 0 ),
 							detail:
 								comp.missingArtist > 0
 									? comp.missingArtist +
 									  ' release(s) missing an Artist'
-									: 'All published releases have an Artist',
+									: 'All releases have an Artist',
 							href: 'edit.php?post_type=release',
 						},
 				  ];
@@ -1307,15 +1340,16 @@
 												el(
 													'td',
 													null,
-													el(
-														'a',
-														{
-															href: release.editUrl,
-															className:
-																'button button-small',
-														},
-														'Edit'
-													)
+													release.editUrl &&
+														el(
+															'a',
+															{
+																href: release.editUrl,
+																className:
+																	'button button-small',
+															},
+															'Edit'
+														)
 												)
 											)
 										)
@@ -1406,27 +1440,12 @@
 			PageShell,
 			{
 				title: 'Release Studio',
-				subtitle:
-					mode === 'label'
-						? 'Compact catalog KPIs, readiness reporting, and extension insights'
-						: 'Your next action, active releases, and upcoming music work in one place',
 				version: cfg.version,
 				env: cfg.env,
 				iconSvg: cfg.iconSvg,
-				tabs: [
-					{ id: 'home', label: 'Dashboard' },
-					{ id: 'settings', label: 'Settings' },
-				],
-				activeTab: 'home',
-				onTabChange: ( id ) => {
-					if (
-						'settings' === id &&
-						cfg.adminUrls &&
-						cfg.adminUrls.settings
-					) {
-						window.location.href = cfg.adminUrls.settings;
-					}
-				},
+				navigationScope: 'release-studio',
+				navigationActiveSlug: 'mds-release-studio',
+
 				meta: el(
 					'div',
 					{
@@ -1453,22 +1472,75 @@
 									action.label
 							  )
 					),
-					el(
-						'a',
-						{
-							href: cfg.adminUrls.addRelease,
-							className: 'mds-ui-ghost-btn',
-						},
-						'+ Add Release'
-					),
-					el(
-						'a',
-						{
-							href: cfg.adminUrls.addArtist,
-							className: 'mds-ui-ghost-btn',
-						},
-						'+ Add Artist'
-					)
+					canCreate.release &&
+						el(
+							'a',
+							{
+								href: cfg.adminUrls.addRelease,
+								className: 'mds-ui-ghost-btn',
+							},
+							'+ Add Release'
+						),
+					canCreate.artist &&
+						el(
+							'a',
+							{
+								href: cfg.adminUrls.addArtist,
+								className: 'mds-ui-ghost-btn',
+							},
+							'+ Add Artist'
+						),
+					cfg.adminUrls.releases &&
+						el(
+							'a',
+							{
+								href: cfg.adminUrls.releases,
+								className: 'mds-ui-ghost-btn',
+							},
+							'All Releases'
+						),
+					mode === 'artist' &&
+						cfg.adminUrls.artists &&
+						el(
+							'a',
+							{
+								href: cfg.adminUrls.artists,
+								className: 'mds-ui-ghost-btn',
+							},
+							'All Artists'
+						),
+					mode === 'artist' &&
+						selectedArtist &&
+						selectedArtist.editUrl &&
+						el(
+							'a',
+							{
+								href: selectedArtist.editUrl,
+								className: 'mds-ui-ghost-btn',
+							},
+							'Edit Selected Artist'
+						),
+					mode === 'label' &&
+						canCreate.label &&
+						cfg.adminUrls.addLabel &&
+						el(
+							'a',
+							{
+								href: cfg.adminUrls.addLabel,
+								className: 'mds-ui-ghost-btn',
+							},
+							'+ Add Label'
+						),
+					mode === 'label' &&
+						cfg.adminUrls.labels &&
+						el(
+							'a',
+							{
+								href: cfg.adminUrls.labels,
+								className: 'mds-ui-ghost-btn',
+							},
+							'All Labels'
+						)
 				),
 			},
 			el(
@@ -1485,12 +1557,25 @@
 								},
 						  ]
 						: [],
-					kpis: getKpis( data, mode, counts, comp, totalPublished ),
+					kpis: getKpis(
+						data,
+						mode,
+						mode === 'artist' ? artistCounts : counts,
+						comp,
+						scannedReleases
+					),
 					kpiClassName:
 						mode === 'artist'
 							? 'mds-ui-studio-catalog-summary'
 							: '',
 				},
+				data &&
+					rawComp.scanTruncated &&
+					el(
+						'p',
+						{ className: 'description', role: 'status' },
+						'Dashboard summaries cover only the scanned portion of the catalog.'
+					),
 				! data &&
 					! error &&
 					el(

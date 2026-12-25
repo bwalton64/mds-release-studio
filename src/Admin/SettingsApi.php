@@ -439,12 +439,13 @@ final class SettingsApi {
 	public static function enqueue_assets( string $hook ): void {
 		$is_dashboard = ( 'toplevel_page_mds-release-studio' === $hook );
 		$is_settings  = ( str_contains( $hook, 'mds-release-settings' ) );
+		$is_tools     = ( str_ends_with( $hook, '_page_mds-release-tools' ) );
 		$screen       = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		$is_cpt_edit  = in_array( $hook, array( 'post.php', 'post-new.php' ), true )
 			&& $screen
-			&& in_array( $screen->post_type, array( 'release', 'artist' ), true );
+			&& in_array( $screen->post_type, array( 'release', 'artist', 'label' ), true );
 
-		if ( ! $is_dashboard && ! $is_settings && ! $is_cpt_edit ) {
+		if ( ! $is_dashboard && ! $is_settings && ! $is_tools && ! $is_cpt_edit ) {
 			return;
 		}
 		if ( $screen ) {
@@ -477,8 +478,10 @@ final class SettingsApi {
 				'dashboard'  => admin_url( 'admin.php?page=mds-release-studio' ),
 				'releases'   => admin_url( 'edit.php?post_type=release' ),
 				'artists'    => admin_url( 'edit.php?post_type=artist' ),
+				'labels'     => admin_url( 'edit.php?post_type=label' ),
 				'addRelease' => admin_url( 'post-new.php?post_type=release' ),
 				'addArtist'  => admin_url( 'post-new.php?post_type=artist' ),
+				'addLabel'   => admin_url( 'post-new.php?post_type=label' ),
 				'settings'   => admin_url( 'admin.php?page=mds-release-settings' ),
 			),
 		);
@@ -562,6 +565,21 @@ final class SettingsApi {
 			}
 		}
 
+		if ( $is_tools ) {
+			$js = MDS_RS_PATH . 'js/rs-tools-app.js';
+			if ( file_exists( $js ) ) {
+				wp_enqueue_script(
+					'mds-rs-tools-app',
+					MDS_RS_URL . 'js/rs-tools-app.js',
+					array( 'wp-element', 'wp-i18n', AdminUiLoader::SCRIPT_HANDLE ),
+					(string) filemtime( $js ),
+					true
+				);
+				AdminBootState::inline( 'mds-rs-tools-app', 'mdsRsToolsConfig', $shared_config );
+				do_action( 'mds_rs_tools_enqueue', 'mds-rs-tools-app' );
+			}
+		}
+
 		if ( $is_cpt_edit && $screen ) {
 			$js = MDS_RS_PATH . 'js/rs-cpt-host.js';
 			if ( file_exists( $js ) ) {
@@ -591,6 +609,25 @@ final class SettingsApi {
 							'id'    => 'links',
 							'label' => __( 'Streaming or store links', 'mds-release-studio' ),
 							'done'  => is_array( $links ) && ! empty( $links ),
+						),
+					);
+				} elseif ( $post_id > 0 && 'label' === $screen->post_type ) {
+					$post      = get_post( $post_id );
+					$readiness = array(
+						array(
+							'id'    => 'logo',
+							'label' => __( 'Label logo', 'mds-release-studio' ),
+							'done'  => has_post_thumbnail( $post_id ),
+						),
+						array(
+							'id'    => 'bio',
+							'label' => __( 'Biography', 'mds-release-studio' ),
+							'done'  => $post && '' !== trim( wp_strip_all_tags( (string) $post->post_content ) ),
+						),
+						array(
+							'id'    => 'website',
+							'label' => __( 'Official website', 'mds-release-studio' ),
+							'done'  => '' !== trim( (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE, true ) ),
 						),
 					);
 				} elseif ( $post_id > 0 ) {

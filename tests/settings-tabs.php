@@ -39,3 +39,22 @@ if ( array( 'example' ) !== array_keys( $site ) || 3 !== count( MDS_RS_Logger::$
 	throw new RuntimeException( 'Invalid or reserved extension tabs were not rejected.' );
 }
 echo "Extension tab checks passed.\n";
+
+$submenu = array(
+	'mds-release-studio'          => array(
+		array( 'Settings', 'manage_options', 'mds-release-settings' ),
+		array( 'Tools', 'edit_posts', 'mds-release-tools' ),
+		array( 'Dashboard', 'edit_posts', 'mds-release-studio' ),
+		array( 'Import / Export', 'manage_options', 'mds-release-csv' ),
+		array( 'Companion', 'edit_posts', 'companion-page' ),
+	),
+	'edit.php?post_type=release' => array(
+		array( 'Legacy companion', 'edit_posts', 'legacy-companion' ),
+	),
+);
+AdminInterface::organize_releases_submenu();
+$slugs = array_column( $submenu['mds-release-studio'], 2 );
+if ( array( 'mds-release-studio', 'companion-page', 'legacy-companion', 'mds-release-tools', 'mds-release-csv', 'mds-release-settings' ) !== $slugs ) {
+	throw new RuntimeException( 'Settings must follow Tools, Import / Export, and companion menu items.' );
+}
+echo "Release Studio menu ordering checks passed.\n";

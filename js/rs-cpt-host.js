@@ -1,8 +1,5 @@
 /**
- * Thin Release/Artist Toolkit adapter.
- *
- * Generic registry, trigger, modal, navigation, decks, and persistence behavior
- * are owned by window.MdsAdminUi.RecordToolkit.
+ * Links record editors to companion workspaces.
  * @param {Object} wp WordPress global APIs.
  */
 ( function ( wp ) {
@@ -18,64 +15,197 @@
 	}
 
 	const { createElement: el } = wp.element;
+	const __ = wp.i18n && wp.i18n.__ ? wp.i18n.__ : ( text ) => text;
 	const cfg = window.mdsRsCptHost;
-	const RecordToolkit = window.MdsAdminUi.RecordToolkit;
 	const registry = window.MdsExtensionRegistry;
 	let root;
-	let unsubscribe;
 
-	function toolkitConfig() {
-		const registered =
+	function workspaceLinks() {
+		const toolkit =
 			registry && typeof registry.getToolkitConfig === 'function'
 				? registry.getToolkitConfig( 'release-studio' )
 				: null;
-		return registered && Object.keys( registered ).length
-			? registered
-			: null;
+		if ( ! toolkit || ! Object.keys( toolkit ).length ) {
+			return [];
+		}
+
+		const namespaces =
+			Array.isArray( cfg.modalHosts ) && cfg.modalHosts.length
+				? cfg.modalHosts
+				: [ 'release-studio' ];
+		const canReadModals =
+			registry && typeof registry.getCptModals === 'function';
+		const modals = canReadModals
+			? namespaces.reduce(
+					( list, namespace ) =>
+						list.concat(
+							registry.getCptModals( namespace, cfg.postType ) || []
+						),
+					[]
+			  )
+			: [];
+		const links = [];
+		let needsCompatibility = ! canReadModals;
+		modals.forEach( ( modal, index ) => {
+			let href = modal && modal.workspaceUrl;
+			if ( typeof href === 'function' ) {
+				try {
+					href = href( {
+						postId: cfg.postId,
+						postType: cfg.postType,
+						postTitle: cfg.postTitle,
+					} );
+				} catch ( error ) {
+					if (
+						window.console &&
+						typeof window.console.error === 'function'
+					) {
+						window.console.error(
+							'MDS record workspace URL failed:',
+							modal.id,
+							error
+						);
+					}
+					links.push( {
+						key: 'workspace-error-' + index,
+						error: true,
+						message:
+							( modal.label ||
+								modal.id ||
+								__( 'Workspace', 'mds-release-studio' ) ) +
+							': ' +
+							__(
+								'Could not open this workspace. Use the Toolkit link if available, or contact the plugin provider.',
+								'mds-release-studio'
+							),
+					} );
+					href = '';
+				}
+			}
+			if ( typeof href !== 'string' || ! href ) {
+				needsCompatibility = true;
+				return;
+			}
+			if ( ! links.some( ( link ) => link.href === href ) ) {
+				links.push( {
+					href,
+					label:
+						modal.label ||
+						modal.group ||
+						__( 'Workspace', 'mds-release-studio' ),
+				} );
+			}
+		} );
+
+		const legacy = window.MdsStudioRegistry;
+		if (
+			legacy &&
+			typeof legacy.getSections === 'function' &&
+			legacy.getSections( cfg.postType ).length
+		) {
+			needsCompatibility = true;
+		}
+		if ( needsCompatibility ) {
+			if ( toolkit.recordWorkspaceUrl ) {
+				if (
+					! links.some(
+						( link ) => link.href === toolkit.recordWorkspaceUrl
+					)
+				) {
+					links.push( {
+						href: toolkit.recordWorkspaceUrl,
+						label:
+							toolkit.triggerLabel ||
+							toolkit.title ||
+							__( 'Toolkit', 'mds-release-studio' ),
+					} );
+				}
+			} else {
+				links.push( {
+					message: cfg.postId
+						? __(
+								'Update the Toolkit provider to access legacy record workspaces.',
+								'mds-release-studio'
+						  )
+						: __(
+								'Save this record to access its workspaces.',
+								'mds-release-studio'
+						  ),
+				} );
+			}
+		}
+		return links;
 	}
 
-	function mount() {
-		const toolkit = toolkitConfig();
-		if ( ! RecordToolkit || ! toolkit ) {
-			return;
-		}
+	function linkElements( links, className ) {
+		return links.map( ( link ) =>
+			link.message
+				? el(
+						'span',
+						{
+							key: link.key || 'workspace-notice',
+							role: link.error ? 'alert' : undefined,
+						},
+						link.message
+				  )
+				: el(
+						'a',
+						{ key: link.href, className, href: link.href },
+						link.label
+				  )
+		);
+	}
+
+	function renderHeader() {
+		const links = workspaceLinks();
 		const anchor =
 			document.querySelector( '.wrap .page-title-action' ) ||
 			document.querySelector( '.wrap h1' );
-		if ( anchor && ! document.getElementById( 'mds-rs-cpt-host-mount' ) ) {
-			const host = document.createElement( 'span' );
+		if ( ! anchor ) {
+			return;
+		}
+		let host = document.getElementById( 'mds-rs-cpt-host-mount' );
+		if ( ! host ) {
+			host = document.createElement( 'span' );
 			host.id = 'mds-rs-cpt-host-mount';
 			anchor.insertAdjacentElement( 'afterend', host );
 			root = wp.element.createRoot ? wp.element.createRoot( host ) : null;
 		}
-		if ( root || document.getElementById( 'mds-rs-cpt-host-mount' ) ) {
-			const app = el( RecordToolkit, {
-				hostNamespaces:
-					Array.isArray( cfg.modalHosts ) && cfg.modalHosts.length
-						? cfg.modalHosts
-						: [ 'release-studio' ],
-				mode: 'modal',
-				postId: cfg.postId,
-				postType: cfg.postType,
-				postTitle: cfg.postTitle,
-				upc: cfg.upc,
-				iconSvg: toolkit.iconSvg || '',
-				overview: cfg.overview,
-				triggerLabel:
-					toolkit.triggerLabel || toolkit.title || 'Toolkit',
-				screenId: ( toolkit.id || 'toolkit' ) + '-' + cfg.postType,
-				preferencePath:
-					toolkit.preferencePath || cfg.preferencePath || '',
-			} );
-			if ( root ) {
-				root.render( app );
-			} else {
-				wp.element.render(
-					app,
-					document.getElementById( 'mds-rs-cpt-host-mount' )
-				);
-			}
+		const app = el(
+			'span',
+			null,
+			linkElements( links, 'page-title-action' )
+		);
+		if ( root ) {
+			root.render( app );
+		} else {
+			wp.element.render( app, host );
 		}
+	}
+
+	function subscribe( callback ) {
+		const unsubscribers = [];
+		[ registry, window.MdsStudioRegistry ].forEach( ( source ) => {
+			if ( source && typeof source.subscribe === 'function' ) {
+				unsubscribers.push( source.subscribe( callback ) );
+			}
+		} );
+		return () =>
+			unsubscribers.forEach(
+				( unsubscribe ) => unsubscribe && unsubscribe()
+			);
+	}
+
+	function WorkspacePanel() {
+		const { useEffect, useState } = wp.element;
+		const [ links, setLinks ] = useState( workspaceLinks );
+		useEffect( () => subscribe( () => setLinks( workspaceLinks() ) ), [] );
+		return el( 'div', null, linkElements( links, 'button' ) );
+	}
+
+	function boot() {
+		renderHeader();
+		subscribe( renderHeader );
 
 		const moveChecklistInline = () => {
 			const strip = document.getElementById(
@@ -83,8 +213,12 @@
 			);
 			const wrap = document.querySelector( '.wrap' );
 			const headerEnd = wrap && wrap.querySelector( '.wp-header-end' );
+			const addAction = wrap && wrap.querySelector( '.page-title-action' );
 			if ( strip && headerEnd && strip.parentNode !== wrap ) {
 				wrap.insertBefore( strip, headerEnd );
+			}
+			if ( strip && addAction ) {
+				strip.classList.add( 'is-on-title-row' );
 			}
 		};
 		window.requestAnimationFrame( () =>
@@ -106,59 +240,14 @@
 						Panel,
 						{
 							name: 'mds-rs-studio-panel',
-							title:
-								toolkit.triggerLabel ||
-								toolkit.title ||
-								'Toolkit',
-							className: 'mds-rs-studio-doc-panel',
+							title: __( 'Workspaces', 'mds-release-studio' ),
 						},
-						el( RecordToolkit, {
-							hostNamespaces:
-								Array.isArray( cfg.modalHosts ) &&
-								cfg.modalHosts.length
-									? cfg.modalHosts
-									: [ 'release-studio' ],
-							postId: cfg.postId,
-							postType: cfg.postType,
-							postTitle: cfg.postTitle,
-							upc: cfg.upc,
-							iconSvg: toolkit.iconSvg || '',
-							overview: cfg.overview,
-							triggerLabel:
-								toolkit.triggerLabel ||
-								toolkit.title ||
-								'Toolkit',
-							screenId:
-								( toolkit.id || 'toolkit' ) +
-								'-' +
-								cfg.postType,
-							preferencePath:
-								toolkit.preferencePath ||
-								cfg.preferencePath ||
-								'',
-						} )
+						el( WorkspacePanel )
 					),
 			} );
 		}
 	}
 
-	const boot = () => {
-		mount();
-		if (
-			! toolkitConfig() &&
-			registry &&
-			typeof registry.subscribe === 'function'
-		) {
-			unsubscribe = registry.subscribe( () => {
-				if ( toolkitConfig() ) {
-					if ( unsubscribe ) {
-						unsubscribe();
-					}
-					mount();
-				}
-			} );
-		}
-	};
 	if ( 'loading' === document.readyState ) {
 		document.addEventListener( 'DOMContentLoaded', boot );
 	} else {

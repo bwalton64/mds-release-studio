@@ -103,38 +103,16 @@ test( 'MDS System Manager & Pure Backstage Overhaul E2E + WCAG 2.2 AA', async ( 
 			timeout: 15000,
 		} );
 
-		// Preserve the approved WordPress admin-bar Diagnostics off-canvas tray.
+		// Diagnostics stays registered but hidden while the local policy is off.
 		const diagnosticsLauncher = page.locator(
 			'#wp-admin-bar-mds-diagnostics-tray .ab-item'
 		);
 		const diagnosticsPanel = page.locator( '#mds-diagnostics-panel' );
 		await expect(
 			diagnosticsLauncher,
-			'Diagnostics remains in the WordPress admin bar'
-		).toBeVisible();
-		await diagnosticsLauncher.click();
-		await expect( diagnosticsLauncher ).toHaveAttribute(
-			'aria-expanded',
-			'true'
-		);
-		await expect( diagnosticsPanel ).toBeVisible();
-		await expect( diagnosticsPanel ).toBeFocused();
-		await expect(
-			diagnosticsPanel.locator( '[data-mds-diagnostics-tab="overview"]' )
-		).toHaveAttribute( 'aria-current', 'page' );
-		await diagnosticsPanel
-			.locator( '[data-mds-diagnostics-tab="spy"]' )
-			.click();
-		await expect(
-			diagnosticsPanel.locator( '[data-mds-diagnostics-pane="spy"]' )
-		).toBeVisible();
-		await diagnosticsPanel.locator( '.mds-diagnostics-close' ).click();
+			'Diagnostics is parked while policy is disabled'
+		).toBeHidden();
 		await expect( diagnosticsPanel ).toBeHidden();
-		await expect( diagnosticsLauncher ).toHaveAttribute(
-			'aria-expanded',
-			'false'
-		);
-		await expect( diagnosticsLauncher ).toBeFocused();
 
 		// Verify every currently registered System Manager workspace tab.
 		const workspaceTabs = await page

@@ -882,7 +882,7 @@ final class ImportExportHandler {
 			'artist_name'        => $artist_name,
 			'release_date'       => $post instanceof \WP_Post ? $post->post_date : '',
 			'release_type_id'    => $release_type_id,
-			'record_label'       => (string) get_post_meta( $release_post_id, 'record_label', true ),
+			'record_label'       => (string) ( \MDS\ReleaseStudio\Core\LabelModel::get_related_label( $release_post_id, 'release' )['name'] ?? get_post_meta( $release_post_id, 'record_label', true ) ),
 			'distributor'        => (string) get_post_meta( $release_post_id, 'distributor', true ),
 			'buy_now_link'       => (string) get_post_meta( $release_post_id, 'buy_now_link', true ),
 			'tags'               => $tags_list,
@@ -1154,6 +1154,23 @@ final class ImportExportHandler {
 		update_post_meta( $release_post_id, 'upc_ean', $upc );
 		update_post_meta( $release_post_id, 'artist_id', $artist_uuid );
 		update_post_meta( $release_post_id, 'record_label', $label );
+		if ( '' !== $label ) {
+			$label_post_id = \MDS\ReleaseStudio\Core\LabelModel::find_label_id_by_title( $label );
+			if ( $label_post_id <= 0 ) {
+				$label_post_id = (int) wp_insert_post(
+					array(
+						'post_title'  => $label,
+						'post_name'   => sanitize_title( $label ),
+						'post_type'   => 'label',
+						'post_status' => 'publish',
+					),
+					true
+				);
+			}
+			if ( $label_post_id > 0 ) {
+				\MDS\ReleaseStudio\Core\LabelModel::set_release_label( $release_post_id, $label_post_id, true );
+			}
+		}
 		update_post_meta( $release_post_id, 'distributor', $distributor );
 		update_post_meta( $release_post_id, 'buy_now_link', $buy_link );
 		if ( ! empty( $mapped['buy_now_links'] ) && is_array( $mapped['buy_now_links'] ) ) {
@@ -1219,14 +1236,32 @@ final class ImportExportHandler {
 			return;
 		}
 
-		add_submenu_page(
-			Dashboard::MENU_SLUG,
-			__( 'Import/Export', 'mds-release-studio' ),
-			__( 'Import/Export', 'mds-release-studio' ),
-			'manage_options',
-			'mds-release-csv',
-			array( self::class, 'csv_page' )
-		);
+		$navigation_file = MDS_RS_PATH . 'sdk/ui/NavigationRegistry.php';
+		if ( is_readable( $navigation_file ) ) {
+			require_once $navigation_file;
+		}
+		if ( class_exists( \MDS\AdminUi\NavigationRegistry::class ) ) {
+			\MDS\AdminUi\NavigationRegistry::register_hidden_page(
+				Dashboard::MENU_SLUG,
+				__( 'Import/Export', 'mds-release-studio' ),
+				__( 'Import/Export', 'mds-release-studio' ),
+				'manage_options',
+				'mds-release-csv',
+				array( self::class, 'csv_page' )
+			);
+			\MDS\AdminUi\NavigationRegistry::register_item(
+				'release-studio',
+				array(
+					'id'         => 'import-export',
+					'label'      => __( 'Import/Export', 'mds-release-studio' ),
+					'slug'       => 'mds-release-csv',
+					'group'      => 'tools',
+					'capability' => 'manage_options',
+					'priority'   => 50,
+					'owner'      => 'mds-release-studio',
+				)
+			);
+		}
 	}
 
 	/**
@@ -1682,7 +1717,7 @@ final class ImportExportHandler {
 					'release_date'       => $release->post_date,
 					'release_type'       => (string) $format,
 					'status'             => $release->post_status,
-					'record_label'       => (string) get_post_meta( $release->ID, 'record_label', true ),
+					'record_label'       => (string) ( \MDS\ReleaseStudio\Core\LabelModel::get_related_label( $release->ID, 'release' )['name'] ?? get_post_meta( $release->ID, 'record_label', true ) ),
 					'distributor'        => (string) get_post_meta( $release->ID, 'distributor', true ),
 					'buy_now_link'       => (string) get_post_meta( $release->ID, 'buy_now_link', true ),
 					'buy_now_links'      => is_array( $buy_now_links ) ? $buy_now_links : array(),

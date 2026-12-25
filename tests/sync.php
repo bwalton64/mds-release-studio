@@ -81,10 +81,10 @@ function get_post_meta( $post_id, $key = '', $single = false ) {
 	return $single ? ( $vals[0] ?? '' ) : $vals;
 }
 function get_object_taxonomies( $post_type ) {
-	return array();
+	return $GLOBALS['sync_taxonomies'] ?? array();
 }
 function get_post_thumbnail_id( $post_id ) {
-	return 0;
+	return $GLOBALS['sync_thumbnails'][ $post_id ] ?? 0;
 }
 function is_wp_error( $thing ) {
 	return $thing instanceof WP_Error;

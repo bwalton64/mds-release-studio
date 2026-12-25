@@ -156,6 +156,111 @@ final class RateLimiter {
 	}
 
 	/**
+	 * Record provider telemetry and cooldown state in a plugin-owned option.
+	 *
+	 * @param string               $option_key Plugin-owned state option.
+	 * @param string               $provider Provider slug.
+	 * @param int                  $status_code HTTP status.
+	 * @param array<string, mixed> $headers Response headers.
+	 * @param string               $action_hook Optional throttle action.
+	 * @return array<string, mixed> Updated provider state.
+	 */
+	public static function record_provider_response(
+		string $option_key,
+		string $provider,
+		int $status_code,
+		array $headers = array(),
+		string $action_hook = ''
+	): array {
+		$all   = self::read_provider_states( $option_key );
+		$slug  = sanitize_key( $provider );
+		$state = self::normalize_provider_state( $all[ $slug ] ?? array() );
+		$now   = time();
+		if ( $now - $state['minute_start'] >= MINUTE_IN_SECONDS ) {
+			$state['minute_start'] = $now;
+			$state['minute_count'] = 0;
+		}
+		if ( $now - $state['hour_start'] >= HOUR_IN_SECONDS ) {
+			$state['hour_start'] = $now;
+			$state['hour_count'] = 0;
+		}
+		if ( $now - $state['day_start'] >= DAY_IN_SECONDS ) {
+			$state['day_start'] = $now;
+			$state['day_count'] = 0;
+		}
+		++$state['minute_count'];
+		++$state['hour_count'];
+		++$state['day_count'];
+		$state['last_request_at'] = $now;
+		$state['last_status']     = $status_code;
+		$normalized               = array();
+		foreach ( $headers as $key => $value ) {
+			$normalized[ strtolower( (string) $key ) ] = is_array( $value ) ? (string) reset( $value ) : (string) $value;
+		}
+		foreach ( array( 'x-discogs-ratelimit-remaining', 'x-ratelimit-remaining' ) as $header ) {
+			if ( isset( $normalized[ $header ] ) && is_numeric( $normalized[ $header ] ) ) {
+				$state['header_remaining'] = (int) $normalized[ $header ];
+			}
+		}
+		foreach ( array( 'x-discogs-ratelimit', 'x-ratelimit-limit' ) as $header ) {
+			if ( isset( $normalized[ $header ] ) && is_numeric( $normalized[ $header ] ) ) {
+				$state['header_limit'] = (int) $normalized[ $header ];
+			}
+		}
+		if ( in_array( $status_code, array( 429, 503 ), true ) ) {
+			$retry_after = 429 === $status_code ? 60 : 1;
+			if ( isset( $normalized['retry-after'] ) && is_numeric( $normalized['retry-after'] ) ) {
+				$retry_after = 429 === $status_code
+					? max( 10, min( 900, (int) $normalized['retry-after'] ) )
+					: max( 1, min( 60, (int) $normalized['retry-after'] ) );
+			}
+			$state['cooldown_until'] = $now + $retry_after;
+			if ( 429 === $status_code ) {
+				++$state['throttle_count'];
+			}
+			if ( '' !== $action_hook && function_exists( 'do_action' ) ) {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Callers pass an owned prefixed integration hook.
+				do_action( $action_hook, $slug, $retry_after, $status_code );
+			}
+		}
+		$all[ $slug ] = $state;
+		update_option( $option_key, $all, false );
+		return self::provider_state_from_raw( $state );
+	}
+
+	/**
+	 * Return provider telemetry from a plugin-owned option.
+	 *
+	 * @param string $option_key Plugin-owned state option.
+	 * @param string $provider Provider slug.
+	 * @return array<string, mixed>
+	 */
+	public static function provider_state( string $option_key, string $provider ): array {
+		$all = self::read_provider_states( $option_key );
+		return self::provider_state_from_raw( $all[ sanitize_key( $provider ) ] ?? array() );
+	}
+
+	/**
+	 * Clear one or all provider cooldown states.
+	 *
+	 * @param string $option_key Plugin-owned state option.
+	 * @param string $provider Optional provider slug.
+	 * @return void
+	 */
+	public static function clear_provider_state( string $option_key, string $provider = '' ): void {
+		if ( '' === $provider ) {
+			update_option( $option_key, array(), false );
+			return;
+		}
+		$all  = self::read_provider_states( $option_key );
+		$slug = sanitize_key( $provider );
+		if ( isset( $all[ $slug ] ) && is_array( $all[ $slug ] ) ) {
+			$all[ $slug ]['cooldown_until'] = 0;
+			update_option( $option_key, $all, false );
+		}
+	}
+
+	/**
 	 * Enforces a minimum interval between consecutive requests to a provider (e.g. MusicBrainz 1 req/s).
 	 *
 	 * @param string $provider_slug    Provider slug.
@@ -192,5 +297,65 @@ final class RateLimiter {
 	 */
 	private static function transient_key( string $scope, string $key ): string {
 		return $scope . 'cd_' . md5( $key );
+	}
+
+	/**
+	 * Read provider state.
+	 *
+	 * @param string $option_key State option.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function read_provider_states( string $option_key ): array {
+		$value = get_option( $option_key, array() );
+		return is_array( $value ) ? $value : array();
+	}
+
+	/**
+	 * Normalize persisted provider state.
+	 *
+	 * @param mixed $raw Raw state.
+	 * @return array<string, int|null>
+	 */
+	private static function normalize_provider_state( $raw ): array {
+		$raw = is_array( $raw ) ? $raw : array();
+		$now = time();
+		return array(
+			'minute_start'     => (int) ( $raw['minute_start'] ?? $now ),
+			'minute_count'     => (int) ( $raw['minute_count'] ?? 0 ),
+			'hour_start'       => (int) ( $raw['hour_start'] ?? $now ),
+			'hour_count'       => (int) ( $raw['hour_count'] ?? 0 ),
+			'day_start'        => (int) ( $raw['day_start'] ?? $now ),
+			'day_count'        => (int) ( $raw['day_count'] ?? 0 ),
+			'last_request_at'  => (int) ( $raw['last_request_at'] ?? 0 ),
+			'last_status'      => (int) ( $raw['last_status'] ?? 0 ),
+			'cooldown_until'   => (int) ( $raw['cooldown_until'] ?? 0 ),
+			'throttle_count'   => (int) ( $raw['throttle_count'] ?? 0 ),
+			'header_remaining' => isset( $raw['header_remaining'] ) && is_numeric( $raw['header_remaining'] ) ? (int) $raw['header_remaining'] : null,
+			'header_limit'     => isset( $raw['header_limit'] ) && is_numeric( $raw['header_limit'] ) ? (int) $raw['header_limit'] : null,
+		);
+	}
+
+	/**
+	 * Add computed cooldown fields to provider state.
+	 *
+	 * @param mixed $raw Raw state.
+	 * @return array<string, mixed>
+	 */
+	private static function provider_state_from_raw( $raw ): array {
+		$state = self::normalize_provider_state( $raw );
+		$now   = time();
+		if ( $now - $state['minute_start'] >= MINUTE_IN_SECONDS ) {
+			$state['minute_count'] = 0;
+		}
+		if ( $now - $state['hour_start'] >= HOUR_IN_SECONDS ) {
+			$state['hour_count'] = 0;
+		}
+		if ( $now - $state['day_start'] >= DAY_IN_SECONDS ) {
+			$state['day_count'] = 0;
+		}
+		$remaining                   = max( 0, (int) $state['cooldown_until'] - $now );
+		$state['in_cooldown']        = $remaining > 0;
+		$state['cooldown_remaining'] = $remaining;
+		return $state;
 	}
 }

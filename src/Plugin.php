@@ -43,6 +43,8 @@ final class Plugin {
 		\MDS\ReleaseStudio\Frontend\ThemeScheme::register_hooks();
 		\MDS\ReleaseStudio\Frontend\Assets::register_hooks();
 		\MDS\ReleaseStudio\Core\PostTypes::register_hooks();
+		\MDS\ReleaseStudio\Core\LabelModel::register_hooks();
+		\MDS\ReleaseStudio\Core\LabelMigration::register_hooks();
 		\MDS\ReleaseStudio\Core\ReleaseModel::register_hooks();
 		\MDS\ReleaseStudio\Core\ArtworkGallery::register_hooks();
 		\MDS\ReleaseStudio\Core\TdmCompliance::register_hooks();

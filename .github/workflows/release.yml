@@ -43,6 +43,9 @@ jobs:
           php-version: '8.2'
           tools: composer:v2
 
+      - name: Verify exact-commit release evidence
+        run: php .github/scripts/verify-release-evidence.php --plugin="${PLUGIN_SLUG}" --version="${{ steps.meta.outputs.version }}"
+
       - name: Install production Composer dependencies
         if: hashFiles('composer.json') != ''
         run: |

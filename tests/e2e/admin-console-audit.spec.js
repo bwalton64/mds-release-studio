@@ -182,12 +182,9 @@ test( 'Read-Only Deep Visual & Console Audit of Every MDS Admin UI', async ( {
 				'Backstage — Main SPA & All Tabs/Sub-Tabs',
 				'http://bgw-dev.local/wp-admin/options-general.php?page=mds-system-manager',
 				[
-					'General',
-					'Integrations',
-					'Network Manager',
-					'Plugin Management',
-					'System Health',
-					'Documentation',
+					'Overview',
+					'Sites & Sync',
+					'Plugins',
 				]
 			)
 		);

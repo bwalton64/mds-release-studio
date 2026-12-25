@@ -386,7 +386,7 @@ final class CatalogQuery {
 				'year'           => (string) mysql2date( 'Y', $post->post_date ),
 				'releaseDate'    => (string) mysql2date( 'Y-m-d', $post->post_date ),
 				'releaseType'    => $release_type,
-				'recordLabel'    => (string) get_post_meta( $post_id, 'record_label', true ),
+				'recordLabel'    => (string) ( \MDS\ReleaseStudio\Core\LabelModel::get_related_label( $post_id, 'release' )['name'] ? \MDS\ReleaseStudio\Core\LabelModel::get_related_label( $post_id, 'release' )['name'] : get_post_meta( $post_id, 'record_label', true ) ),
 				'upc'            => (string) get_post_meta( $post_id, 'upc_ean', true ),
 				'coverUrl'       => esc_url_raw( $cover_url ),
 				'buyNowUrl'      => esc_url_raw( $buy_now_url ),

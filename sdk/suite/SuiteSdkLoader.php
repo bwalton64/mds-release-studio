@@ -29,7 +29,7 @@ if ( ! class_exists( __NAMESPACE__ . '\SuiteSdkLoader', false ) ) {
 	 */
 	final class SuiteSdkLoader {
 
-		public const VERSION = '1.10.0';
+		public const VERSION = '1.12.0';
 
 		/**
 		 * Highest registered SemVer string.

@@ -114,6 +114,39 @@ final class RestApi {
 	public static function register_rest_routes(): void {
 		register_rest_route(
 			'mds/v1',
+			'/labels',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( self::class, 'list_labels_api' ),
+				'permission_callback' => static function (): bool {
+					return current_user_can( 'edit_posts' );
+				},
+			)
+		);
+		register_rest_route(
+			'mds/v1',
+			'/labels/(?P<id>\d+)',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( self::class, 'get_label_api' ),
+					'permission_callback' => static function ( \WP_REST_Request $request ): bool {
+						$post_id = absint( $request->get_param( 'id' ) );
+						return $post_id > 0 && current_user_can( 'edit_post', $post_id );
+					},
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( self::class, 'save_label_api' ),
+					'permission_callback' => static function ( \WP_REST_Request $request ): bool {
+						$post_id = absint( $request->get_param( 'id' ) );
+						return $post_id > 0 && current_user_can( 'edit_post', $post_id );
+					},
+				),
+			)
+		);
+		register_rest_route(
+			'mds/v1',
 			'/releases',
 			array(
 				'methods'             => 'GET',
@@ -493,6 +526,131 @@ final class RestApi {
 		\MDS\ReleaseStudio\Core\Sync::purge_cache( 'settings' );
 
 		return rest_ensure_response( array( 'success' => true ) );
+	}
+
+	/**
+	 * Lists canonical Label records for editor pickers.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public static function list_labels_api(): \WP_REST_Response {
+		$posts = get_posts(
+			array(
+				'post_type'              => 'label',
+				'post_status'            => 'publish',
+				'posts_per_page'         => 200,
+				'orderby'                => 'title',
+				'order'                  => 'ASC',
+				'no_found_rows'          => true,
+			)
+		);
+		$labels = array();
+		foreach ( $posts as $post ) {
+			$labels[] = array(
+				'id'   => (int) $post->ID,
+				'uuid' => (string) get_post_meta( $post->ID, \MDS\ReleaseStudio\Core\LabelModel::META_UUID, true ),
+				'name' => (string) $post->post_title,
+				'logo' => (string) get_the_post_thumbnail_url( $post->ID, 'thumbnail' ),
+			);
+		}
+		return new \WP_REST_Response( array( 'labels' => $labels ), 200 );
+	}
+
+	/**
+	 * Returns canonical identity fields for a Label post.
+	 *
+	 * @param \WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function get_label_api( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$post_id = absint( $request->get_param( 'id' ) );
+		$post    = get_post( $post_id );
+		if ( ! $post instanceof \WP_Post || 'label' !== $post->post_type ) {
+			return new \WP_Error( 'mds_rs_invalid_label', __( 'Label not found.', 'mds-release-studio' ), array( 'status' => 404 ) );
+		}
+
+		return new \WP_REST_Response(
+			array(
+				'id'              => $post_id,
+				'title'           => (string) $post->post_title,
+				'uuid'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_UUID, true ),
+				'is_agency'       => '1' === (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_AGENCY, true ),
+				'is_label'        => '1' === (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_LABEL, true ),
+				'parent_agency'   => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PARENT_AGENCY, true ),
+				'parent_label'    => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PARENT_LABEL, true ),
+				'sort_name'       => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_SORT_NAME, true ),
+				'disambiguation'  => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DISAMBIGUATION, true ),
+				'type'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_TYPE, true ),
+				'area'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_AREA, true ),
+				'founded'         => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_FOUNDED, true ),
+				'ended'           => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ENDED, true ),
+				'homepage'        => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE, true ),
+				'label_code'      => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_LC, true ),
+				'isni'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISNI, true ),
+				'ipi'             => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IPI, true ),
+				'mbid'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_MBID, true ),
+				'dpid'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DPID, true ),
+				'catalog_prefix'  => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_CATALOG_PREFIX, true ),
+				'isrc_country'    => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_COUNTRY, true ),
+				'isrc_registrant' => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_REGISTRANT, true ),
+			),
+			200
+		);
+	}
+
+	/**
+	 * Saves canonical identity fields for a Label post.
+	 *
+	 * @param \WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function save_label_api( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$post_id = absint( $request->get_param( 'id' ) );
+		$post    = get_post( $post_id );
+		if ( ! $post instanceof \WP_Post || 'label' !== $post->post_type ) {
+			return new \WP_Error( 'mds_rs_invalid_label', __( 'Label not found.', 'mds-release-studio' ), array( 'status' => 404 ) );
+		}
+		if ( ! \MDS\ReleaseStudio\Core\Sync::is_hub() ) {
+			return new \WP_Error( 'mds_rs_readonly_spoke', __( 'Labels are managed on the hub site.', 'mds-release-studio' ), array( 'status' => 403 ) );
+		}
+
+		$data = $request->get_json_params();
+		if ( ! is_array( $data ) ) {
+			$data = $request->get_body_params();
+		}
+
+		$map = array(
+			'sort_name'       => \MDS\ReleaseStudio\Core\LabelModel::META_SORT_NAME,
+			'disambiguation'  => \MDS\ReleaseStudio\Core\LabelModel::META_DISAMBIGUATION,
+			'type'            => \MDS\ReleaseStudio\Core\LabelModel::META_TYPE,
+			'area'            => \MDS\ReleaseStudio\Core\LabelModel::META_AREA,
+			'founded'         => \MDS\ReleaseStudio\Core\LabelModel::META_FOUNDED,
+			'ended'           => \MDS\ReleaseStudio\Core\LabelModel::META_ENDED,
+			'homepage'        => \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE,
+			'label_code'      => \MDS\ReleaseStudio\Core\LabelModel::META_LC,
+			'isni'            => \MDS\ReleaseStudio\Core\LabelModel::META_ISNI,
+			'ipi'             => \MDS\ReleaseStudio\Core\LabelModel::META_IPI,
+			'mbid'            => \MDS\ReleaseStudio\Core\LabelModel::META_MBID,
+			'dpid'            => \MDS\ReleaseStudio\Core\LabelModel::META_DPID,
+			'catalog_prefix'  => \MDS\ReleaseStudio\Core\LabelModel::META_CATALOG_PREFIX,
+			'isrc_country'    => \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_COUNTRY,
+			'isrc_registrant' => \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_REGISTRANT,
+		);
+		foreach ( $map as $field => $meta_key ) {
+			if ( array_key_exists( $field, $data ) ) {
+				update_post_meta( $post_id, $meta_key, sanitize_text_field( (string) $data[ $field ] ) );
+			}
+		}
+
+		update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_AGENCY, ! empty( $data['is_agency'] ) ? '1' : '0' );
+		update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_LABEL, ! empty( $data['is_label'] ) ? '1' : ( ! empty( $data['is_agency'] ) ? '0' : '1' ) );
+		update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PARENT_AGENCY, sanitize_text_field( (string) ( $data['parent_agency'] ?? '' ) ) );
+		update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PARENT_LABEL, sanitize_text_field( (string) ( $data['parent_label'] ?? '' ) ) );
+
+		\MDS\ReleaseStudio\Core\LabelModel::ensure_label_identity( $post_id, $post );
+		\MDS\ReleaseStudio\Core\Sync::broadcast_to_spokes( $post_id, 'label' );
+
+		return self::get_label_api( $request );
 	}
 
 	/**

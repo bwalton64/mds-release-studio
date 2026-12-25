@@ -60,7 +60,7 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 			},
 			{
 				method: 'post',
-				url: 'http://store.bgw-dev.local/wp-json/mds-system-manager/spoke/v1/system/update',
+				url: 'http://store.bgw-dev.local/wp-json/mds-system-manager/v1/gateway/commands',
 			},
 			{
 				method: 'get',

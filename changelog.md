@@ -3,9 +3,13 @@
 ## [Unreleased]
 
 ### Changed
+- Added a canonical Label / imprint CPT with stable identity, logo and biography support, industry identifiers, Hub/Spoke synchronization, import/export compatibility, and independent Artist roster versus Release catalog ownership.
 - Release Studio is the single owner of Release picker routes and baseline presentation/theme contracts; Frontstage contributes enhancements without duplicate registrations.
 - Dashboard and Label pipeline scans are bounded and report when a result set was truncated.
 - Release workflows now pin actions, audit dependency lockfiles, generate an SPDX SBOM, and attest release artifacts.
+
+### Fixed
+- Restored the WordPress content editor in the Label Biography meta box.
 
 ## [3.2.4] - 2026-12-13
 

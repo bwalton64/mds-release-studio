@@ -467,7 +467,7 @@ final class Sync {
 		}
 
 		$post = get_post( $post_id );
-		if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'release', 'artist' ), true ) ) {
+		if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'release', 'artist', 'label' ), true ) ) {
 			return;
 		}
 
@@ -478,7 +478,11 @@ final class Sync {
 			return;
 		}
 
-		$uuid = (string) get_post_meta( $post_id, 'artist' === $post_type ? '_mds_artist_uuid' : 'upc_ean', true );
+		$uuid = (string) get_post_meta(
+			$post_id,
+			'artist' === $post_type ? '_mds_artist_uuid' : ( 'label' === $post_type ? LabelModel::META_UUID : 'upc_ean' ),
+			true
+		);
 
 		$tombstone = array(
 			'key'             => $post_type . ':' . $post_id,
@@ -526,6 +530,7 @@ final class Sync {
 				'phase'           => 'idle',
 				'driver'          => SyncQueue::driver(),
 				'artists_synced'  => 0,
+				'labels_synced'   => 0,
 				'releases_synced' => 0,
 				'error_count'     => 0,
 				'errors'          => array(),
@@ -575,6 +580,7 @@ final class Sync {
 					'last_id'         => 0,
 					'max_id'          => self::network_sync_max_post_id(),
 					'artists_synced'  => 0,
+					'labels_synced'   => 0,
 					'releases_synced' => 0,
 					'error_count'     => 0,
 					'errors'          => array(),
@@ -590,7 +596,7 @@ final class Sync {
 			$items     = array();
 
 			while ( $remaining > 0 && 'running' === $job['status'] ) {
-				$post_type = 'artists' === $job['phase'] ? 'artist' : 'release';
+				$post_type = 'artists' === $job['phase'] ? 'artist' : ( 'labels' === $job['phase'] ? 'label' : 'release' );
 				$ids       = self::network_sync_batch_ids( $post_type, (int) $job['last_id'], (int) $job['max_id'], $remaining );
 
 				foreach ( $ids as $id ) {
@@ -604,6 +610,9 @@ final class Sync {
 
 				if ( count( $ids ) < ( $remaining + count( $ids ) ) ) {
 					if ( 'artists' === $job['phase'] ) {
+						$job['phase']   = 'labels';
+						$job['last_id'] = 0;
+					} elseif ( 'labels' === $job['phase'] ) {
 						$job['phase']   = 'releases';
 						$job['last_id'] = 0;
 					} else {
@@ -625,7 +634,7 @@ final class Sync {
 							$job['errors'][] = sprintf( '%1$s %2$d: %3$s', ucfirst( $item['post_type'] ), $item['id'], $result->get_error_message() );
 						}
 					} else {
-						$count_key = 'artist' === $item['post_type'] ? 'artists_synced' : 'releases_synced';
+						$count_key = 'artist' === $item['post_type'] ? 'artists_synced' : ( 'label' === $item['post_type'] ? 'labels_synced' : 'releases_synced' );
 						++$job[ $count_key ];
 					}
 				}
@@ -737,7 +746,7 @@ final class Sync {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Snapshot boundary for cursor-based network synchronization.
-		return (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts} WHERE post_type IN ('artist', 'release')" );
+		return (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts} WHERE post_type IN ('artist', 'label', 'release')" );
 	}
 
 	/**
@@ -750,21 +759,24 @@ final class Sync {
 		$done     = 'complete' === ( $job['status'] ?? '' );
 		$phase    = (string) ( $job['phase'] ?? 'artists' );
 		$artists  = (int) ( $job['artists_synced'] ?? 0 );
+		$labels   = (int) ( $job['labels_synced'] ?? 0 );
 		$releases = (int) ( $job['releases_synced'] ?? 0 );
 		$errors   = (int) ( $job['error_count'] ?? 0 );
 		$message  = $done
 			? sprintf(
-				/* translators: %1$d: Release count. %2$d: Artist count. */
-				__( 'Sync completed: %1$d releases and %2$d artists processed.', 'mds-release-studio' ),
+				/* translators: %1$d: Release count. %2$d: Artist count. %3$d: Label count. */
+				__( 'Sync completed: %1$d releases, %2$d artists, and %3$d labels processed.', 'mds-release-studio' ),
 				$releases,
-				$artists
+				$artists,
+				$labels
 			)
 			: sprintf(
-				/* translators: %1$s: Current sync phase. %2$d: Release count. %3$d: Artist count. */
-				__( 'Sync in progress (%1$s): %2$d releases and %3$d artists processed.', 'mds-release-studio' ),
+				/* translators: %1$s: Current sync phase. %2$d: Release count. %3$d: Artist count. %4$d: Label count. */
+				__( 'Sync in progress (%1$s): %2$d releases, %3$d artists, and %4$d labels processed.', 'mds-release-studio' ),
 				$phase,
 				$releases,
-				$artists
+				$artists,
+				$labels
 			);
 
 		if ( $errors ) {
@@ -784,6 +796,7 @@ final class Sync {
 			'driver'          => SyncQueue::driver(),
 			'message'         => $message,
 			'artists_synced'  => $artists,
+			'labels_synced'   => $labels,
 			'releases_synced' => $releases,
 			'error_count'     => $errors,
 			'errors'          => is_array( $job['errors'] ?? null ) ? $job['errors'] : array(),
@@ -933,6 +946,363 @@ final class Sync {
 	}
 
 	/**
+	 * Builds complete, permission-checked snapshots for a bounded reviewed sync.
+	 *
+	 * @param array<int, array<string, mixed>> $items Records and optional target subsets.
+	 * @return array<string, array<string, mixed>>|\WP_Error Snapshots or preflight error.
+	 */
+	public static function preview_reviewed_batch( array $items ): array|\WP_Error {
+		if ( ! is_multisite() || ! self::is_hub() || self::$is_broadcasting ) {
+			return new \WP_Error( 'mds_reviewed_sync_unavailable', __( 'Reviewed synchronization is unavailable on this site.', 'mds-release-studio' ), array( 'status' => 409 ) );
+		}
+		if ( ! $items || count( $items ) > 11 || array_keys( $items ) !== range( 0, count( $items ) - 1 ) ) {
+			return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'Provide one to eleven distinct records.', 'mds-release-studio' ), array( 'status' => 400 ) );
+		}
+
+		$validated = array();
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) || array_diff( array_keys( $item ), array( 'id', 'post_type', 'target_blog_ids' ) ) ||
+				! isset( $item['id'], $item['post_type'] ) || ! is_int( $item['id'] ) || $item['id'] <= 0 ||
+				! in_array( $item['post_type'], array( 'artist', 'release' ), true ) ) {
+				return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'A record selection is invalid.', 'mds-release-studio' ), array( 'status' => 400 ) );
+			}
+			$key  = $item['post_type'] . ':' . $item['id'];
+			$post = get_post( $item['id'] );
+			if ( isset( $validated[ $key ] ) || ! $post instanceof \WP_Post || $post->post_type !== $item['post_type'] ) {
+				return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'A record selection is invalid or duplicated.', 'mds-release-studio' ), array( 'status' => 400 ) );
+			}
+			if ( ! current_user_can( 'edit_post', $item['id'] ) ) {
+				return new \WP_Error( 'mds_reviewed_sync_forbidden', __( 'You cannot review every selected record.', 'mds-release-studio' ), array( 'status' => 403 ) );
+			}
+			if ( array_key_exists( 'target_blog_ids', $item ) ) {
+				$ids = $item['target_blog_ids'];
+				if ( ! is_array( $ids ) || ! $ids || array_keys( $ids ) !== range( 0, count( $ids ) - 1 ) ) {
+					return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'A target selection is invalid.', 'mds-release-studio' ), array( 'status' => 400 ) );
+				}
+				foreach ( $ids as $id ) {
+					if ( ! is_int( $id ) || $id <= 0 ) {
+						return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'A target selection is invalid.', 'mds-release-studio' ), array( 'status' => 400 ) );
+					}
+				}
+				if ( count( array_unique( $ids ) ) !== count( $ids ) ) {
+					return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'A target selection is duplicated.', 'mds-release-studio' ), array( 'status' => 400 ) );
+				}
+			}
+			$validated[ $key ] = $item;
+		}
+
+		$snapshots = array();
+		foreach ( $validated as $key => $item ) {
+			$payload = self::collect_hub_payload( $item['id'], $item['post_type'], self::hub_id() );
+			if ( is_wp_error( $payload ) ) {
+				return $payload;
+			}
+			if ( ! is_array( $payload ) || empty( $payload['targets'] ) || ! is_array( $payload['targets'] ) ) {
+				return new \WP_Error( 'mds_reviewed_sync_unavailable', __( 'A selected record has no available sync targets.', 'mds-release-studio' ), array( 'status' => 409 ) );
+			}
+			$all_targets = array();
+			foreach ( $payload['targets'] as $target ) {
+				if ( ! is_array( $target ) || 2 !== count( $target ) || 'multisite' !== ( $target['type'] ?? null ) ||
+					! isset( $target['blog_id'] ) || ! is_int( $target['blog_id'] ) || $target['blog_id'] <= 0 ||
+					self::hub_id() === $target['blog_id'] || isset( $all_targets[ $target['blog_id'] ] ) ) {
+					return new \WP_Error( 'mds_reviewed_sync_unsupported_target', __( 'Reviewed sync only supports distinct local Multisite targets.', 'mds-release-studio' ), array( 'status' => 409 ) );
+				}
+				$all_targets[ $target['blog_id'] ] = $target;
+			}
+			if ( ! isset( $payload['meta'] ) || ! is_array( $payload['meta'] ) ) {
+				return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'A sync payload is invalid.', 'mds-release-studio' ), array( 'status' => 409 ) );
+			}
+			$artist_uuid_allowed = 'artist' === $item['post_type'] && self::reviewed_artist_uuid_allowed( $item['id'], $payload );
+			foreach ( array_keys( $payload['meta'] ) as $meta_key ) {
+				if ( ! is_string( $meta_key ) || ( ! current_user_can( 'edit_post_meta', $item['id'], $meta_key ) &&
+					! ( '_mds_artist_uuid' === $meta_key && $artist_uuid_allowed ) ) ) {
+					return new \WP_Error( 'mds_reviewed_sync_forbidden_meta', __( 'You cannot review all metadata in a selected record.', 'mds-release-studio' ), array( 'status' => 403 ) );
+				}
+			}
+			$identity_allowed = 'artist' === $item['post_type']
+				? $artist_uuid_allowed
+				: current_user_can( 'edit_post_meta', $item['id'], 'upc_ean' );
+			if ( ! $identity_allowed ||
+				( ! empty( $payload['previous_upcs'] ) && ! current_user_can( 'edit_post_meta', $item['id'], '_mds_previous_upcs' ) ) ||
+				! self::reviewed_media_allowed( $item['id'], $payload ) ||
+				! self::reviewed_term_icons_allowed( $item['id'], $payload ) ) {
+				return new \WP_Error( 'mds_reviewed_sync_forbidden_meta', __( 'You cannot review all metadata in a selected record.', 'mds-release-studio' ), array( 'status' => 403 ) );
+			}
+			$selected_ids = $item['target_blog_ids'] ?? array_keys( $all_targets );
+			foreach ( $selected_ids as $id ) {
+				if ( ! isset( $all_targets[ $id ] ) ) {
+					return new \WP_Error( 'mds_reviewed_sync_stale', __( 'A selected target is no longer available. Preview again.', 'mds-release-studio' ), array( 'status' => 409 ) );
+				}
+			}
+			$payload['targets'] = array_values( array_intersect_key( $all_targets, array_flip( $selected_ids ) ) );
+			$snapshots[ $key ]  = array(
+				'id'               => $item['id'],
+				'post_type'        => $item['post_type'],
+				'resolved_targets' => array_values( $all_targets ),
+				'payload'          => $payload,
+			);
+		}
+
+		if ( false === self::reviewed_json( $snapshots ) ) {
+			return new \WP_Error( 'mds_reviewed_sync_invalid_payload', __( 'The complete sync snapshot cannot be safely represented or is too large.', 'mds-release-studio' ), array( 'status' => 409 ) );
+		}
+		return $snapshots;
+	}
+
+	/**
+	 * Honor the existing Artist picker UUID contract without overriding explicit meta policy.
+	 *
+	 * @param int                  $post_id Artist ID.
+	 * @param array<string, mixed> $payload Collected snapshot.
+	 * @return bool Whether the UUID and its raw meta value may be shown.
+	 */
+	private static function reviewed_artist_uuid_allowed( int $post_id, array $payload ): bool {
+		if ( current_user_can( 'edit_post_meta', $post_id, '_mds_artist_uuid' ) ) {
+			return true;
+		}
+		if ( ! current_user_can( 'edit_posts' ) || ! function_exists( 'get_registered_meta_keys' ) || ! function_exists( 'has_filter' ) ||
+			! class_exists( \MDS\SuiteSdk\Catalog\EntityResolver::class ) ) {
+			return false;
+		}
+		$registered = get_registered_meta_keys( 'post', 'artist' );
+		$generic    = get_registered_meta_keys( 'post' );
+		if ( isset( $registered['_mds_artist_uuid'] ) || isset( $generic['_mds_artist_uuid'] ) ||
+			has_filter( 'auth_post_meta__mds_artist_uuid_for_artist' ) ||
+			has_filter( 'auth_post_meta__mds_artist_uuid' ) ||
+			has_filter( 'auth_post_artist_meta__mds_artist_uuid' ) ) {
+			return false;
+		}
+		$uuid = \MDS\SuiteSdk\Catalog\EntityResolver::resolve_artist_uuid( $post_id );
+		$raw  = get_post_meta( $post_id, '_mds_artist_uuid', false );
+		return '' !== $uuid && is_array( $raw ) && array( $uuid ) === $raw &&
+			( $payload['uuid'] ?? null ) === $uuid &&
+			( ! array_key_exists( '_mds_artist_uuid', $payload['meta'] ) || array( $uuid ) === $payload['meta']['_mds_artist_uuid'] );
+	}
+
+	/**
+	 * Checks access to media-derived values even when their source keys are excluded.
+	 *
+	 * @param int                  $post_id Source record ID.
+	 * @param array<string, mixed> $payload Collected snapshot.
+	 * @return bool Whether the media data may be shown.
+	 */
+	private static function reviewed_media_allowed( int $post_id, array $payload ): bool {
+		$attachment_id = (int) ( $payload['thumbnail_id'] ?? 0 );
+		if ( $attachment_id <= 0 ) {
+			return true;
+		}
+		if ( ! current_user_can( 'edit_post_meta', $post_id, '_thumbnail_id' ) || ! current_user_can( 'read_post', $attachment_id ) ) {
+			return false;
+		}
+		if ( ! empty( $payload['hub_img_url'] ) && ! current_user_can( 'edit_post_meta', $attachment_id, '_wp_attached_file' ) ) {
+			return false;
+		}
+		$media = $payload['media_info'] ?? array();
+		if ( is_array( $media ) && ( isset( $media['width'] ) || isset( $media['height'] ) ) &&
+			! current_user_can( 'edit_post_meta', $attachment_id, '_wp_attachment_metadata' ) ) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Checks access to stored term icons included in the snapshot.
+	 *
+	 * @param int                  $post_id Source record ID.
+	 * @param array<string, mixed> $payload Collected snapshot.
+	 * @return bool Whether the stored icon values may be shown.
+	 */
+	private static function reviewed_term_icons_allowed( int $post_id, array $payload ): bool {
+		$icons = array(
+			'release_media_format' => array(
+				'field'    => 'media_icons',
+				'meta'     => ReleaseModel::MEDIA_FORMAT_ICON_META_KEY,
+				'defaults' => ReleaseModel::DEFAULT_MEDIA_FORMATS,
+				'fallback' => 'fas fa-cart-shopping',
+			),
+			'release_type'         => array(
+				'field'    => 'release_type_icons',
+				'meta'     => ReleaseModel::RELEASE_TYPE_ICON_META_KEY,
+				'defaults' => ReleaseModel::DEFAULT_RELEASE_TYPE_ICONS,
+				'fallback' => 'fas fa-compact-disc',
+			),
+		);
+		foreach ( $icons as $taxonomy => $config ) {
+			if ( empty( $payload[ $config['field'] ] ) ) {
+				continue;
+			}
+			$terms = wp_get_post_terms( $post_id, $taxonomy );
+			if ( is_wp_error( $terms ) || ! is_array( $terms ) ) {
+				return false;
+			}
+			$unchecked = $payload[ $config['field'] ];
+			if ( ! is_array( $unchecked ) ) {
+				return false;
+			}
+			foreach ( $terms as $term ) {
+				$term_id = isset( $term->term_id ) ? (int) $term->term_id : 0;
+				$name    = isset( $term->name ) && is_string( $term->name ) ? $term->name : '';
+				if ( $term_id <= 0 || ! array_key_exists( $name, $unchecked ) ) {
+					return false;
+				}
+				$stored = get_term_meta( $term_id, $config['meta'], true );
+				if ( is_string( $stored ) && '' !== trim( $stored ) ) {
+					if ( ! current_user_can( 'edit_term_meta', $term_id, $config['meta'] ) ) {
+						return false;
+					}
+				} else {
+					$default = $config['fallback'];
+					foreach ( $config['defaults'] as $default_name => $icon ) {
+						if ( 0 === strcasecmp( $default_name, $name ) ) {
+							$default = $icon;
+							break;
+						}
+					}
+					if ( $default !== $unchecked[ $name ] ) {
+						return false;
+					}
+				}
+				unset( $unchecked[ $name ] );
+			}
+			if ( $unchecked ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Applies the supplied snapshots only after the entire batch matches current data.
+	 *
+	 * @param array<string, array<string, mixed>> $previewed Complete reviewed snapshots.
+	 * @return array<string, bool|\WP_Error>|\WP_Error Results or a preflight error.
+	 */
+	public static function broadcast_reviewed_batch( array $previewed ): array|\WP_Error {
+		$given_json = self::reviewed_json( $previewed );
+		if ( false === $given_json || ! $previewed || count( $previewed ) > 11 ) {
+			return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'The reviewed snapshot is invalid.', 'mds-release-studio' ), array( 'status' => 400 ) );
+		}
+		$items = array();
+		foreach ( $previewed as $key => $snapshot ) {
+			if ( ! is_array( $snapshot ) || ! isset( $snapshot['id'], $snapshot['post_type'], $snapshot['payload']['targets'] ) ||
+				! is_int( $snapshot['id'] ) || ! is_string( $snapshot['post_type'] ) ||
+				$key !== $snapshot['post_type'] . ':' . $snapshot['id'] || ! is_array( $snapshot['payload']['targets'] ) ) {
+				return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'The reviewed snapshot is invalid.', 'mds-release-studio' ), array( 'status' => 400 ) );
+			}
+			$ids = array();
+			foreach ( $snapshot['payload']['targets'] as $target ) {
+				if ( ! is_array( $target ) || ! isset( $target['blog_id'] ) || ! is_int( $target['blog_id'] ) ) {
+					return new \WP_Error( 'mds_reviewed_sync_invalid', __( 'The reviewed snapshot is invalid.', 'mds-release-studio' ), array( 'status' => 400 ) );
+				}
+				$ids[] = $target['blog_id'];
+			}
+			$items[] = array(
+				'id'              => $snapshot['id'],
+				'post_type'       => $snapshot['post_type'],
+				'target_blog_ids' => $ids,
+			);
+		}
+		$current = self::preview_reviewed_batch( $items );
+		if ( is_wp_error( $current ) ) {
+			return $current;
+		}
+		if ( self::reviewed_json( $current ) !== $given_json ) {
+			return new \WP_Error( 'mds_reviewed_sync_stale', __( 'The sync data or destinations changed. Preview again.', 'mds-release-studio' ), array( 'status' => 409 ) );
+		}
+
+		$entries = array();
+		$targets = array();
+		$errors  = array_fill_keys( array_keys( $previewed ), array() );
+		foreach ( $previewed as $key => $snapshot ) {
+			foreach ( $snapshot['payload']['targets'] as $target ) {
+				$target_key               = self::target_key( $target );
+				$targets[ $target_key ]   = $target;
+				$entries[ $target_key ][] = array(
+					'key'     => $key,
+					'payload' => $snapshot['payload'],
+				);
+			}
+		}
+		$transports            = self::transports();
+		self::$is_broadcasting = true;
+		try {
+			foreach ( $entries as $target_key => $target_entries ) {
+				$handled = false;
+				foreach ( $transports as $transport ) {
+					try {
+						if ( ! $transport->supports( $targets[ $target_key ] ) ) {
+							continue;
+						}
+						$handled        = true;
+						$target_results = $transport->push_batch( $targets[ $target_key ], $target_entries );
+						foreach ( $target_entries as $entry ) {
+							$key = $entry['key'];
+							if ( ! array_key_exists( $key, $target_results ) || null !== $target_results[ $key ] ) {
+								$errors[ $key ][] = __( 'A target could not apply the reviewed snapshot.', 'mds-release-studio' );
+							}
+						}
+					} catch ( \Throwable $exception ) {
+						$handled = true;
+						foreach ( $target_entries as $entry ) {
+							$errors[ $entry['key'] ][] = __( 'A target could not apply the reviewed snapshot.', 'mds-release-studio' );
+						}
+					}
+					break;
+				}
+				if ( ! $handled ) {
+					foreach ( $target_entries as $entry ) {
+						$errors[ $entry['key'] ][] = __( 'No transport is available for a reviewed target.', 'mds-release-studio' );
+					}
+				}
+			}
+			if ( class_exists( Cache::class ) ) {
+				Cache::queue_blog( self::hub_id() );
+			}
+		} finally {
+			self::$is_broadcasting = false;
+		}
+		$results = array();
+		foreach ( $errors as $key => $record_errors ) {
+			$results[ $key ] = $record_errors ? new \WP_Error( 'mds_sync_failed', implode( ' ', $record_errors ) ) : true;
+		}
+		return $results;
+	}
+
+	/**
+	 * Canonicalizes a bounded JSON-only snapshot without permitting objects or resources.
+	 *
+	 * @param mixed $value Snapshot value.
+	 * @return string|false Canonical JSON or false.
+	 */
+	private static function reviewed_json( mixed $value ): string|false {
+		$normalize = static function ( mixed $part, int $depth ) use ( &$normalize ): mixed {
+			if ( $depth > 32 ) {
+				throw new \UnexpectedValueException();
+			}
+			if ( is_array( $part ) ) {
+				if ( $part && array_keys( $part ) !== range( 0, count( $part ) - 1 ) ) {
+					ksort( $part, SORT_STRING );
+				}
+				foreach ( $part as $key => $value ) {
+					$part[ $key ] = $normalize( $value, $depth + 1 );
+				}
+				return $part;
+			}
+			if ( null === $part || is_string( $part ) || is_int( $part ) || is_bool( $part ) || ( is_float( $part ) && is_finite( $part ) ) ) {
+				return $part;
+			}
+			throw new \UnexpectedValueException();
+		};
+		try {
+			// Reject invalid UTF-8 rather than allowing WordPress to replace characters.
+			$json = json_encode( $normalize( $value, 0 ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
+			return is_string( $json ) && strlen( $json ) <= 2097152 ? $json : false;
+		} catch ( \Throwable $exception ) {
+			return false;
+		}
+	}
+
+	/**
 	 * Builds normalized target descriptors (local Multisite blogs + any extension remote targets).
 	 *
 	 * @param int    $post_id   Hub post ID.
@@ -987,13 +1357,13 @@ final class Sync {
 	 * Collects all Hub post, meta, taxonomy, icon, and thumbnail data into a JSON-serializable payload.
 	 *
 	 * @param int    $post_id       Hub post ID.
-	 * @param string $post_type     Post type (`release` or `artist`).
+	 * @param string $post_type     Post type (`release`, `artist`, or `label`).
 	 * @param int    $master_hub_id Hub blog ID.
 	 * @return array<string, mixed>|\WP_Error|null Payload array, \WP_Error on validation failure, or null if not applicable.
 	 */
 	public static function collect_hub_payload( int $post_id, string $post_type, int $master_hub_id ): array|\WP_Error|null {
 		$post = get_post( $post_id );
-		if ( ! $post instanceof \WP_Post || ! in_array( $post_type, array( 'release', 'artist' ), true ) ) {
+		if ( ! $post instanceof \WP_Post || ! in_array( $post_type, array( 'release', 'artist', 'label' ), true ) ) {
 			return null;
 		}
 
@@ -1002,7 +1372,11 @@ final class Sync {
 			return null;
 		}
 
-		$uuid = get_post_meta( $post_id, 'artist' === $post_type ? '_mds_artist_uuid' : 'upc_ean', true );
+		$uuid = get_post_meta(
+			$post_id,
+			'artist' === $post_type ? '_mds_artist_uuid' : ( 'label' === $post_type ? LabelModel::META_UUID : 'upc_ean' ),
+			true
+		);
 		if ( '' === (string) $uuid ) {
 			return new \WP_Error( 'mds_sync_missing_identity', __( 'Cannot synchronize a record without its identifier.', 'mds-release-studio' ) );
 		}

@@ -45,10 +45,14 @@ final class AdminInterface {
 		add_action( 'manage_artist_posts_custom_column', array( self::class, 'render_artist_overview_columns' ), 5, 2 );
 		add_action( 'add_meta_boxes', array( self::class, 'add_meta_boxes' ), 10, 2 );
 		add_action( 'save_post_artist', array( self::class, 'save_artist_meta_data' ) );
+		add_action( 'save_post_label', array( self::class, 'save_label_meta_data' ) );
 		add_action( 'admin_init', array( self::class, 'remove_legacy_artist_images' ) );
 		add_action( 'save_post_release', array( self::class, 'save_release_meta_data' ) );
 		add_action( 'admin_menu', array( self::class, 'register_settings_page' ) );
-		add_action( 'admin_menu', array( self::class, 'organize_releases_submenu' ), 999 );
+		add_action( 'admin_menu', array( self::class, 'register_tools_page' ) );
+		add_action( 'admin_menu', array( self::class, 'register_group_launchers' ), PHP_INT_MAX - 1 );
+		add_action( 'admin_menu', array( self::class, 'organize_releases_submenu' ), PHP_INT_MAX );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_grouped_navigation_page' ) );
 		add_action( 'all_admin_notices', array( self::class, 'render_core_screen_header' ), 1 );
 		add_filter( 'admin_body_class', array( self::class, 'add_catalog_body_class' ) );
 	}
@@ -589,11 +593,70 @@ final class AdminInterface {
 			add_meta_box( 'mds_artist_settings', __( 'Artist Manager', 'mds-release-studio' ), array( self::class, 'render_artist_settings_box' ), 'artist', 'normal', 'high' );
 		}
 
+		if ( 'label' === $post_type ) {
+			add_meta_box( 'mds_label_identity', __( 'Label Identity', 'mds-release-studio' ), array( self::class, 'render_label_identity_box' ), 'label', 'side', 'high' );
+			add_meta_box( 'mds_label_biography', __( 'Label Biography', 'mds-release-studio' ), array( self::class, 'render_label_biography_box' ), 'label', 'normal', 'high' );
+		}
+
 		/**
 		 * Hook: mds_rs_register_custom_meta_boxes
 		 * Allows feature plugins to register custom meta boxes to the CPTs.
 		 */
 		do_action( 'mds_rs_register_custom_meta_boxes', $post );
+	}
+
+	/**
+	 * Renders the SDK-owned Label identity editor mount.
+	 *
+	 * @param WP_Post $post Label post.
+	 * @return void
+	 */
+	public static function render_label_identity_box( WP_Post $post ): void {
+		printf(
+			'<div id="mds-label-editor-root" data-post-id="%d"></div>',
+			(int) $post->ID
+		);
+	}
+
+	/**
+	 * Renders the Label biography content editor.
+	 *
+	 * @param WP_Post $post Label post.
+	 * @return void
+	 */
+	public static function render_label_biography_box( WP_Post $post ): void {
+		wp_editor(
+			(string) $post->post_content,
+			'content',
+			array(
+				'textarea_name' => 'content',
+				'media_buttons' => true,
+				'textarea_rows' => 12,
+				'tinymce'       => array( 'height' => 300 ),
+				'quicktags'     => true,
+			)
+		);
+	}
+
+	/**
+	 * Saves core Label identity state and broadcasts the Label on the Hub.
+	 *
+	 * @param int $post_id Label post ID.
+	 * @return void
+	 */
+	public static function save_label_meta_data( int $post_id ): void {
+		if ( ! \MDS\ReleaseStudio\Core\Sync::is_hub() ) {
+			return;
+		}
+		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) ) {
+			return;
+		}
+		$post = get_post( $post_id );
+		if ( ! $post instanceof WP_Post || 'label' !== $post->post_type ) {
+			return;
+		}
+		\MDS\ReleaseStudio\Core\LabelModel::ensure_label_identity( $post_id, $post );
+		\MDS\ReleaseStudio\Core\Sync::broadcast_to_spokes( $post_id, 'label' );
 	}
 
 	/**
@@ -668,6 +731,8 @@ final class AdminInterface {
 			);
 		}
 
+		$artist_label = \MDS\ReleaseStudio\Core\LabelModel::get_related_label( $post->ID, 'artist' );
+
 		return array(
 			'postId'                    => (int) $post->ID,
 			'defaultTab'                => (string) ( Editor::get_layout_config( 'artist' )['default_tab'] ?? 'about' ),
@@ -684,6 +749,9 @@ final class AdminInterface {
 			'artistModes'               => $artist_modes,
 			'releaseModes'              => $release_modes,
 			'releases'                  => $releases,
+			'artistLabelId'             => (int) $artist_label['id'],
+			'artistLabelUuid'           => (string) $artist_label['uuid'],
+			'artistLabelName'           => (string) $artist_label['name'],
 			'settingsUrl'               => admin_url( 'admin.php?page=mds-release-settings' ),
 		);
 	}
@@ -944,6 +1012,7 @@ final class AdminInterface {
 
 		$upc_ean           = get_post_meta( $post->ID, 'upc_ean', true );
 		$record_label      = get_post_meta( $post->ID, 'record_label', true );
+		$release_label     = \MDS\ReleaseStudio\Core\LabelModel::get_related_label( $post->ID, 'release' );
 		$distributor       = get_post_meta( $post->ID, 'distributor', true );
 		$buy_now_link      = get_post_meta( $post->ID, 'buy_now_link', true );
 		$audio_preview_url = get_post_meta( $post->ID, 'audio_preview_url', true );
@@ -999,6 +1068,9 @@ final class AdminInterface {
 			'streaming_links'          => $streaming_links,
 			'upc_ean'                  => $upc_ean,
 			'record_label'             => $record_label,
+			'release_label_id'         => (int) $release_label['id'],
+			'release_label_uuid'       => (string) $release_label['uuid'],
+			'release_label_name'       => (string) $release_label['name'],
 			'distributor'              => $distributor,
 			'buy_now_link'             => $buy_now_link,
 			'buy_now_links'            => $buy_now_links,
@@ -1080,6 +1152,10 @@ final class AdminInterface {
 
 		if ( isset( $_POST['artist_default_store_url'] ) && is_string( $_POST['artist_default_store_url'] ) ) {
 			update_post_meta( $post_id, 'artist_default_store_url', esc_url_raw( wp_unslash( $_POST['artist_default_store_url'] ) ) );
+		}
+
+		if ( isset( $_POST['artist_label_id'] ) && is_string( $_POST['artist_label_id'] ) ) {
+			\MDS\ReleaseStudio\Core\LabelModel::set_artist_label( $post_id, sanitize_text_field( wp_unslash( $_POST['artist_label_id'] ) ) );
 		}
 
 		update_post_meta( $post_id, 'artist_homepage_routing', isset( $_POST['artist_homepage_routing'] ) ? '1' : '0' );
@@ -1179,6 +1255,10 @@ final class AdminInterface {
 
 			if ( isset( $_POST['record_label'] ) && is_string( $_POST['record_label'] ) ) {
 				update_post_meta( $post_id, 'record_label', sanitize_text_field( wp_unslash( $_POST['record_label'] ) ) );
+			}
+
+			if ( isset( $_POST['release_label_id'] ) && is_string( $_POST['release_label_id'] ) ) {
+				\MDS\ReleaseStudio\Core\LabelModel::set_release_label( $post_id, sanitize_text_field( wp_unslash( $_POST['release_label_id'] ) ), true );
 			}
 
 			if ( isset( $_POST['distributor'] ) && is_string( $_POST['distributor'] ) ) {
@@ -1396,12 +1476,148 @@ final class AdminInterface {
 			'mds-release-settings',
 			array( self::class, 'settings_page' )
 		);
+		self::require_navigation_registry();
+		if ( class_exists( \MDS\AdminUi\NavigationRegistry::class ) ) {
+			\MDS\AdminUi\NavigationRegistry::register_item(
+				'release-studio',
+				array(
+					'id'         => 'settings',
+					'label'      => __( 'Settings', 'mds-release-studio' ),
+					'slug'       => 'mds-release-settings',
+					'capability' => 'manage_options',
+					'priority'   => 90,
+				)
+			);
+		}
+	}
+
+	/**
+	 * Registers the companion-extensible Tools page.
+	 *
+	 * @return void
+	 */
+	public static function register_tools_page(): void {
+		self::require_navigation_registry();
+	}
+
+	/**
+	 * Register Tools and Add-ons launchers only when providers are active.
+	 *
+	 * @return void
+	 */
+	public static function register_group_launchers(): void {
+		self::require_navigation_registry();
+		if ( ! class_exists( \MDS\AdminUi\NavigationRegistry::class ) ) {
+			return;
+		}
+
+		$groups = array(
+			'tools'  => array(
+				'title'      => __( 'Release Studio Tools', 'mds-release-studio' ),
+				'label'      => __( 'Tools', 'mds-release-studio' ),
+				'capability' => 'edit_posts',
+				'slug'       => 'mds-release-tools',
+				'callback'   => array( self::class, 'tools_page' ),
+			),
+			'addons' => array(
+				'title'      => __( 'Release Studio Add-ons', 'mds-release-studio' ),
+				'label'      => __( 'Add-ons', 'mds-release-studio' ),
+				'capability' => 'edit_posts',
+				'slug'       => 'mds-release-addons',
+				'callback'   => array( self::class, 'render_grouped_navigation_page' ),
+			),
+		);
+		foreach ( $groups as $group_id => $group ) {
+			if ( empty( \MDS\AdminUi\NavigationRegistry::group_items( 'release-studio', $group_id ) ) ) {
+				continue;
+			}
+			add_submenu_page(
+				Dashboard::MENU_SLUG,
+				$group['title'],
+				$group['label'],
+				$group['capability'],
+				$group['slug'],
+				$group['callback']
+			);
+		}
+	}
+
+	/**
+	 * Render a grouped navigation launcher page.
+	 *
+	 * @return void
+	 */
+	public static function render_grouped_navigation_page(): void {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$group  = $screen && str_ends_with( (string) $screen->id, '_page_mds-release-addons' )
+			? 'addons'
+			: 'manage';
+		echo '<div class="wrap mds-rs-navigation-wrap"><div id="mds-rs-navigation-root" data-group="' . esc_attr( $group ) . '"></div></div>';
+	}
+
+	/**
+	 * Enqueue the shared grouped-navigation launcher UI.
+	 *
+	 * @param string $hook Current admin hook suffix.
+	 * @return void
+	 */
+	public static function enqueue_grouped_navigation_page( string $hook ): void {
+		if ( ! str_ends_with( $hook, '_page_mds-release-manage' )
+			&& ! str_ends_with( $hook, '_page_mds-release-addons' ) ) {
+			return;
+		}
+
+		$loader = MDS_RS_PATH . 'sdk/ui/AdminUiLoader.php';
+		if ( ! class_exists( \MDS\AdminUi\AdminUiLoader::class ) && is_readable( $loader ) ) {
+			require_once $loader;
+		}
+		if ( class_exists( \MDS\AdminUi\AdminUiLoader::class ) ) {
+			\MDS\AdminUi\AdminUiLoader::register(
+				\MDS\AdminUi\AdminUiLoader::VERSION,
+				MDS_RS_URL . 'sdk/ui/',
+				MDS_RS_PATH . 'sdk/ui/'
+			);
+			\MDS\AdminUi\AdminUiLoader::enqueue();
+		}
+
+		$script = MDS_RS_PATH . 'js/rs-navigation-app.js';
+		if ( ! is_readable( $script ) ) {
+			return;
+		}
+		wp_enqueue_script(
+			'mds-rs-navigation',
+			MDS_RS_URL . 'js/rs-navigation-app.js',
+			array( 'wp-element', 'wp-i18n', \MDS\AdminUi\AdminUiLoader::SCRIPT_HANDLE ),
+			(string) filemtime( $script ),
+			true
+		);
+		wp_localize_script(
+			'mds-rs-navigation',
+			'mdsRsNavigationConfig',
+			array(
+				'version' => defined( 'MDS_RS_VERSION' ) ? MDS_RS_VERSION : '',
+				'env'     => SettingsApi::detect_env(),
+				'iconSvg' => \MDS\ReleaseStudio\Core\BrandIcon::svg(),
+			)
+		);
+	}
+
+	/**
+	 * Load the shared grouped navigation registry.
+	 *
+	 * @return void
+	 */
+	private static function require_navigation_registry(): void {
+		$navigation_file = MDS_RS_PATH . 'sdk/ui/NavigationRegistry.php';
+		if ( is_readable( $navigation_file ) ) {
+			require_once $navigation_file;
+		}
 	}
 
 	/**
 	 * Enforces a consistent Release Studio submenu order: Dashboard first,
 	 * All Releases & All Artists next, taxonomies/extensions in the middle,
-	 * and Settings & Import/Export at the bottom. Also migrates any third-party
+	 * with Settings last. Also migrates any third-party
 	 * items still registered under the legacy `edit.php?post_type=release` parent.
 	 *
 	 * @since 2.1.0
@@ -1436,10 +1652,13 @@ final class AdminInterface {
 			Dashboard::MENU_SLUG,
 			'edit.php?post_type=release',
 			'edit.php?post_type=artist',
+			'edit.php?post_type=label',
 		);
 		$bottom_slugs = array(
-			'mds-release-settings',
+			'mds-release-tools',
+			'mds-release-addons',
 			'mds-release-csv',
+			'mds-release-settings',
 		);
 
 		$top_items    = array();
@@ -1488,10 +1707,14 @@ final class AdminInterface {
 		if ( ! $screen ) {
 			return $classes;
 		}
+		if ( in_array( $screen->post_type, array( 'artist', 'label' ), true )
+			&& in_array( $screen->base, array( 'edit', 'post' ), true ) ) {
+			$classes .= ' mds-ui-native-screen-frame-host';
+		}
 		if ( self::is_framed_catalog_screen( $screen ) ) {
 			$classes .= ' mds-rs-catalog-screen';
 		}
-		if ( 'post' === $screen->base && in_array( $screen->post_type, array( 'release', 'artist' ), true ) ) {
+		if ( 'post' === $screen->base && in_array( $screen->post_type, array( 'release', 'artist', 'label' ), true ) ) {
 			$classes .= ' mds-rs-editor-screen';
 		}
 		return $classes;
@@ -1534,6 +1757,22 @@ final class AdminInterface {
 			$title      = ( 'add' === $screen->action )
 				? __( 'Add New Artist', 'mds-release-studio' )
 				: __( 'Edit Artist', 'mds-release-studio' );
+		} elseif ( 'edit' === $screen->base && 'label' === $screen->post_type ) {
+			$active_key = 'labels';
+			$title      = __( 'All Labels', 'mds-release-studio' );
+		} elseif ( 'post' === $screen->base && 'label' === $screen->post_type ) {
+			$active_key = 'labels';
+			$title      = ( 'add' === $screen->action )
+				? __( 'Add New Label', 'mds-release-studio' )
+				: __( 'Edit Label', 'mds-release-studio' );
+		} elseif ( 'edit' === $screen->base && 'mds_campaign' === $screen->post_type ) {
+			$active_key = 'campaigns';
+			$title      = __( 'All Campaigns', 'mds-release-studio' );
+		} elseif ( 'post' === $screen->base && 'mds_campaign' === $screen->post_type ) {
+			$active_key = 'campaigns';
+			$title      = ( 'add' === $screen->action )
+				? __( 'Add New Campaign', 'mds-release-studio' )
+				: __( 'Edit Campaign', 'mds-release-studio' );
 		} elseif ( 'release_type' === $screen->taxonomy ) {
 			$active_key = 'release_type';
 			$title      = __( 'Release Types', 'mds-release-studio' );
@@ -1545,83 +1784,42 @@ final class AdminInterface {
 			$title      = __( 'Release Tags', 'mds-release-studio' );
 		}
 
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Shared suite-wide optional white-label branding filter.
-		$brand_cfg  = apply_filters( 'mds_admin_brand_config', array() );
-		$brand_logo = ( is_array( $brand_cfg ) && ! empty( $brand_cfg['logo_url'] ) ) ? esc_url( (string) $brand_cfg['logo_url'] ) : '';
-
-		$nav_items = array(
-			array(
-				'key'   => 'dashboard',
-				'label' => __( 'Dashboard', 'mds-release-studio' ),
-				'url'   => admin_url( 'admin.php?page=' . Dashboard::MENU_SLUG ),
-				'cap'   => 'edit_posts',
-			),
-			array(
-				'key'   => 'releases',
-				'label' => __( 'Releases', 'mds-release-studio' ),
-				'url'   => admin_url( 'edit.php?post_type=release' ),
-				'cap'   => 'edit_posts',
-			),
-			array(
-				'key'   => 'artists',
-				'label' => __( 'Artists', 'mds-release-studio' ),
-				'url'   => admin_url( 'edit.php?post_type=artist' ),
-				'cap'   => 'edit_posts',
-			),
-			array(
-				'key'   => 'release_type',
-				'label' => __( 'Types', 'mds-release-studio' ),
-				'url'   => admin_url( 'edit-tags.php?taxonomy=release_type&post_type=release' ),
-				'cap'   => 'manage_categories',
-			),
-			array(
-				'key'   => 'release_media_format',
-				'label' => __( 'Formats', 'mds-release-studio' ),
-				'url'   => admin_url( 'edit-tags.php?taxonomy=release_media_format&post_type=release' ),
-				'cap'   => 'manage_categories',
-			),
-			array(
-				'key'   => 'release_tag',
-				'label' => __( 'Tags', 'mds-release-studio' ),
-				'url'   => admin_url( 'edit-tags.php?taxonomy=release_tag&post_type=release' ),
-				'cap'   => 'manage_categories',
-			),
-			array(
-				'key'   => 'settings',
-				'label' => __( 'Settings', 'mds-release-studio' ),
-				'url'   => admin_url( 'admin.php?page=mds-release-settings' ),
-				'cap'   => 'manage_options',
-			),
-		);
-		?>
-		<div class="mds-core-header" role="region" aria-label="<?php esc_attr_e( 'Release Studio Navigation', 'mds-release-studio' ); ?>">
-			<div class="mds-core-header__inner">
-				<div class="mds-core-header__brand">
-					<?php if ( '' !== $brand_logo ) : ?>
-						<img src="<?php echo $brand_logo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped via esc_url() above. ?>" alt="" class="mds-core-header__logo-img" aria-hidden="true" />
-					<?php else : ?>
-						<span class="mds-brand-icon mds-core-header__logo" aria-hidden="true"></span>
-					<?php endif; ?>
-					<strong class="mds-core-header__title"><?php echo esc_html( $title ); ?></strong>
-					<?php if ( defined( 'MDS_RS_VERSION' ) ) : ?>
-						<span class="mds-core-header__ver"><?php echo esc_html( 'v' . MDS_RS_VERSION ); ?></span>
-					<?php endif; ?>
-				</div>
-				<nav class="mds-core-header__nav" aria-label="<?php esc_attr_e( 'Catalog Sections', 'mds-release-studio' ); ?>">
-					<?php foreach ( $nav_items as $item ) : ?>
-						<?php if ( ! current_user_can( $item['cap'] ) ) : ?>
-							<?php continue; ?>
-						<?php endif; ?>
-						<a
-							href="<?php echo esc_url( $item['url'] ); ?>"
-							class="mds-core-header__link<?php echo $active_key === $item['key'] ? ' is-active' : ''; ?>"
-							<?php echo $active_key === $item['key'] ? 'aria-current="page"' : ''; ?>
-						><?php echo esc_html( $item['label'] ); ?></a>
-					<?php endforeach; ?>
-				</nav>
-			</div>
-		</div>
-		<?php
+		$classic_header = MDS_RS_PATH . 'sdk/ui/ClassicScreenHeader.php';
+		if ( is_readable( $classic_header ) ) {
+			require_once $classic_header;
+		}
+		if ( class_exists( \MDS\AdminUi\ClassicScreenHeader::class ) ) {
+			$active_slug = match ( $active_key ) {
+				'releases'             => 'edit.php?post_type=release',
+				'artists'              => 'edit.php?post_type=artist',
+				'labels'               => 'edit.php?post_type=label',
+				'release_type'         => 'edit-tags.php?taxonomy=release_type&post_type=release',
+				'release_media_format' => 'edit-tags.php?taxonomy=release_media_format&post_type=release',
+				'release_tag'          => 'edit-tags.php?taxonomy=release_tag&post_type=release',
+				'campaigns'            => 'edit.php?post_type=mds_campaign',
+				default                => Dashboard::MENU_SLUG,
+			};
+			\MDS\AdminUi\ClassicScreenHeader::render(
+				Dashboard::MENU_SLUG,
+				array(
+					'title'             => $title,
+					'version'           => defined( 'MDS_RS_VERSION' ) ? 'v' . MDS_RS_VERSION : '',
+					'active_key'        => $active_slug,
+					'aria_label'        => __( 'Release Studio Navigation', 'mds-release-studio' ),
+					'nav_label'         => __( 'Catalog Sections', 'mds-release-studio' ),
+					'class_name'        => 'mds-rs-classic-screen-header',
+					'context'           => 'backstage',
+					'navigation_scope'  => 'release-studio',
+					'fallback_icon_svg' => \MDS\ReleaseStudio\Core\BrandIcon::svg(
+						array(
+							'class'  => 'mds-ui-classic-screen-header__logo-svg',
+							'width'  => '24',
+							'height' => '24',
+						)
+					),
+				)
+			);
+		}
 	}
 
 	/**
@@ -1632,7 +1830,7 @@ final class AdminInterface {
 	 * @return bool
 	 */
 	private static function is_framed_catalog_screen( \WP_Screen $screen ): bool {
-		if ( in_array( $screen->base, array( 'edit', 'post' ), true ) && in_array( $screen->post_type, array( 'release', 'artist' ), true ) ) {
+		if ( in_array( $screen->base, array( 'edit', 'post' ), true ) && in_array( $screen->post_type, array( 'release', 'artist', 'label', 'mds_campaign' ), true ) ) {
 			return true;
 		}
 		if ( in_array( $screen->base, array( 'edit-tags', 'term' ), true )
@@ -1653,6 +1851,15 @@ final class AdminInterface {
 		echo '<div id="mds-rs-settings-root"></div>';
 		do_action( 'mds_rs_settings_after_root' );
 		echo '</div>';
+	}
+
+	/**
+	 * Renders the Tools page mount.
+	 *
+	 * @return void
+	 */
+	public static function tools_page(): void {
+		echo '<div class="wrap"><div id="mds-rs-tools-root"></div></div>';
 	}
 
 	/**

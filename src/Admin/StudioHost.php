@@ -39,7 +39,7 @@ final class StudioHost {
 	}
 
 	/**
-	 * Enqueue `sdk/ui` and fire `mds_rs_cpt_enqueue` on `release` and `artist` edit screens.
+	 * Enqueue `sdk/ui` and fire `mds_rs_cpt_enqueue` on `release`, `artist`, and `label` edit screens.
 	 *
 	 * @param string $hook Current WP Admin page hook.
 	 * @return void
@@ -50,7 +50,7 @@ final class StudioHost {
 		}
 
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( ! $screen || ! in_array( $screen->post_type, array( 'release', 'artist' ), true ) ) {
+		if ( ! $screen || ! in_array( $screen->post_type, array( 'release', 'artist', 'label' ), true ) ) {
 			return;
 		}
 
@@ -65,12 +65,34 @@ final class StudioHost {
 
 		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only post ID inspection.
 
+		if ( 'label' === (string) $screen->post_type ) {
+			$handle = 'mds-rs-label-editor';
+			wp_enqueue_script(
+				$handle,
+				MDS_RS_URL . 'js/label-editor.js',
+				array( 'wp-element', 'wp-components', 'wp-i18n', 'wp-api-fetch', AdminUiLoader::SCRIPT_HANDLE ),
+				defined( 'MDS_RS_VERSION' ) ? MDS_RS_VERSION : '1.0.0',
+				true
+			);
+			wp_add_inline_script(
+				$handle,
+				'window.mdsLabelEditorData = ' . wp_json_encode(
+					array(
+						'postId'  => $post_id,
+						'restUrl' => esc_url_raw( rest_url( 'mds/v1/labels/' ) ),
+						'nonce'   => wp_create_nonce( 'wp_rest' ),
+					)
+				) . ';',
+				'before'
+			);
+		}
+
 		/**
 		 * Fires on `release` and `artist` edit screens after the shared UI is enqueued so
 		 * extensions can register neutral CPT editor surfaces.
 		 *
 		 * @since 3.3.0
-		 * @param string $post_type     Active CPT slug (`release` or `artist`).
+		 * @param string $post_type     Active CPT slug (`release`, `artist`, or `label`).
 		 * @param int    $post_id       Current post ID (0 on post-new.php).
 		 * @param string $script_handle Shared UI script handle.
 		 */

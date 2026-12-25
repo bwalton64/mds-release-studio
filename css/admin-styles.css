@@ -2756,101 +2756,6 @@ dialog.mds-preview-dialog::backdrop {
 	margin-top: 0;
 }
 
-/* ==========================================================================
-   Unified Core CPT & Taxonomy Screen Header Bar + Tokenized Accents
-   (Releases, Artists, Release Types, Media Formats, Release Tags)
-   ========================================================================== */
-.mds-core-header {
-	margin: 0 0 0 -20px;
-	padding: 12px 24px;
-	background: var(--mds-admin-header-bg, #1d2327);
-	color: var(--mds-admin-header-text, #fff);
-	border-bottom: 3px solid var(--mds-admin-accent, #2271b1);
-}
-
-@media (max-width: 782px) {
-
-	.mds-core-header {
-		margin-left: -10px;
-		padding: 12px 14px;
-	}
-}
-
-.mds-core-header__inner {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px 18px;
-}
-
-.mds-core-header__brand {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-}
-
-.mds-core-header__logo,
-.mds-core-header__logo-img {
-	width: 24px;
-	height: 24px;
-	font-size: 24px;
-	object-fit: contain;
-	color: var(--mds-admin-header-text, #fff);
-	flex-shrink: 0;
-}
-
-.mds-core-header__title {
-	font-size: 16px;
-	font-weight: 600;
-	line-height: 1.2;
-	color: var(--mds-admin-header-text, #fff);
-}
-
-.mds-core-header__ver {
-	display: inline-block;
-	padding: 2px 7px;
-	border-radius: 999px;
-	background: rgba(255, 255, 255, 0.14);
-	color: var(--mds-admin-header-text, #fff);
-	font-size: 10.5px;
-	font-weight: 700;
-}
-
-.mds-core-header__nav {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px;
-}
-
-.mds-core-header__link {
-	display: inline-block;
-	padding: 5px 11px;
-	border-radius: var(--mds-admin-radius, 6px);
-	color: var(--mds-admin-header-text, #fff);
-	opacity: 0.84;
-	font-size: 12.5px;
-	font-weight: 600;
-	text-decoration: none;
-	transition: background-color 0.12s ease, opacity 0.12s ease;
-}
-
-.mds-core-header__link:hover,
-.mds-core-header__link:focus-visible {
-	background: rgba(255, 255, 255, 0.14);
-	color: var(--mds-admin-header-text, #fff);
-	opacity: 1;
-	outline: 2px solid var(--mds-admin-header-text, #fff);
-	outline-offset: 2px;
-}
-
-.mds-core-header__link.is-active {
-	background: var(--mds-admin-accent, #2271b1);
-	color: #fff;
-	opacity: 1;
-}
-
 /* Subtle, non-destructive token accents on framed list and taxonomy screens. */
 body.mds-rs-catalog-screen .wrap .page-title-action {
 	border-color: var(--mds-admin-accent, #2271b1);
@@ -2903,6 +2808,33 @@ body.mds-rs-editor-screen .postbox[id^="mds_"] .button-primary:hover {
 	border-color: var(--mds-admin-accent-hover, #135e96);
 }
 
+/*
+ * Label CPT workspace chrome only. Native WordPress tables, buttons, inputs,
+ * postboxes, and editors keep their core presentation.
+ */
+body.post-type-label.mds-rs-editor-screen #poststuff {
+	padding-top: 4px;
+}
+
+.mds-artist-section-stack {
+	display: grid;
+	gap: 0;
+	max-width: 1100px;
+}
+
+.mds-artist-section-stack .mds-ui-settings-section {
+	padding-right: 0;
+	padding-left: 0;
+}
+
+.mds-artist-section-stack .mds-ui-settings-section-head {
+	max-width: 720px;
+}
+
+.mds-artist-section-stack .mds-ui-settings-fields {
+	padding: 0;
+}
+
 .mds-dash-header__title,
 .mds-dash-header__logo {
 	color: var(--mds-admin-header-text, #fff);
@@ -2918,7 +2850,7 @@ body.mds-rs-editor-screen .postbox[id^="mds_"] .button-primary:hover {
 /* ==========================================================================
    Release & Artist Overview / Editor Layman-First UX & WCAG 2.2 AA Styles
    ========================================================================== */
-body.mds-rs-catalog-screen .mds-core-header {
+body.mds-rs-catalog-screen .mds-ui-classic-screen-header {
 	margin: 8px 20px 12px 0;
 	border-radius: 6px;
 	clear: both;
@@ -3058,6 +2990,11 @@ body.mds-rs-catalog-screen .mds-core-header {
 	gap: 6px;
 	margin-left: 10px;
 	vertical-align: middle;
+}
+
+.post-type-label .mds-editor-readiness-inline.is-on-title-row {
+	margin: 0 0 0 10px;
+	transform: translateY(-1px);
 }
 
 /* Overhauled Live Preview Modal Toolbar & Device Icons */

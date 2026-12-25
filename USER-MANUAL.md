@@ -43,6 +43,10 @@ On WordPress Multisite, manage the catalog on the Hub site and activate Release 
 
 ## Core Workflows
 
+### Run Bulk Tools
+
+Open **Release Studio > Tools** and select an available bulk tool. Tabs appear only when the plugin providing the tool is active. The address updates when you select a tool, so you can bookmark or share a link to it with another authorized user.
+
 ### Work in Artist Mode
 
 Open **Release Studio â†’ Dashboard** and keep **Artist** mode selected. The dashboard helps you choose the next useful task:
@@ -53,7 +57,10 @@ Open **Release Studio â†’ Dashboard** and keep **Artist** mode selected. Th
 - Review **Upcoming** Releases and dates.
 - Open **Needs Attention** for missing cover art, barcodes, Artist connections, or optional companion information.
 - Filter the activity cards to a specific Artist.
+- Select **Edit Selected Artist** to open that Artist's editor.
 - Expand **Healthy / Completed** when you want to review finished catalog work.
+
+Artist totals use the selected Artist's scanned Releases that you can edit. Activity cards are a short, recent dashboard sample rather than a complete Artist catalog; use **Releases** for the full list. A message appears if the catalog scan itself is truncated.
 
 ### Work in Label Mode
 
@@ -68,6 +75,7 @@ Administrators can switch to **Label** on **Release Studio â†’ Dashboard**.
 7. Select the saved name from **Private view** later.
 
 Private views are available only to the WordPress user who created them. Label mode also displays catalog totals, readiness goals, recent Releases, and information contributed by active optional plugins.
+Use **Add Label** or **All Labels** to go directly to Label management.
 
 ### Create or Update an Artist
 
@@ -79,7 +87,30 @@ Private views are available only to the WordPress user who created them. Label m
 4. Select **Live Artist Preview** to review desktop, tablet, and mobile layouts.
 5. Select **Publish** or **Update**.
 
+When an active companion supplies **Identifiers & Royalties**, open that section in **About Me** to manage its information. Follow the companion's own save controls; the Artist's **Publish** and **Update** buttons do not save companion data.
+
+After saving an Artist or Release, use the available workspace links beside its title to open companion workflows on their own pages. Those pages use saved record data, so save editor changes before switching.
+
 Public Artist pages can display the portrait, biography, sharing controls, discography, official website, store, and booking or press links. A long biography uses a **Read more** control.
+
+### Create or Update a Label
+
+1. Open **Release Studio â†’ Labels** and select **Add Label**.
+2. Enter the official Label or imprint name.
+3. Add the Label biography and set the Label Logo from the featured image control.
+4. In **Label Identity**, set sort name, disambiguation, country or region, website, agency/Label roles, industry identifiers, and catalog settings.
+5. Select **Publish** or **Update**.
+
+An agency grouping can use the same combined identity as its Label. Sub-labels and imprints should be created as separate Labels.
+
+### Assign Labels Safely
+
+1. Open an Artist and choose **Active Label** in the Artist workspace.
+2. Saving the Artist changes that Artist's current Label only.
+3. Open a Release and choose **Record Label** in **Label & Distribution**.
+4. The Release keeps that historical Label relationship even if the Artist later changes Labels.
+
+Existing text entered in the legacy Record Label field remains available during migration. Ambiguous legacy names are preserved for review rather than guessed.
 
 ### Create or Update a Release
 
@@ -91,6 +122,12 @@ Public Artist pages can display the portrait, biography, sharing controls, disco
    - **Store & Buy Links:** Add media formats, store or edition names, purchase addresses, and a Release-specific routing choice when needed.
 4. Select **Live Release Preview** to review the public presentation.
 5. Select **Publish** or **Update**.
+
+When Backstage is active, expand **Tracklist** to manage tracks and recording codes. Select **Save Tracklist** separately; **Publish** and **Update** do not save tracklist changes.
+
+If Backstage reserves a barcode for an empty Release field, review it and select **Publish** or **Update** to save it to the Release. Reserving a code does not save the Release.
+
+When Rights Studio is active, read-only rights checks and a summary appear in the Release editor, including **Rights & Ownership**. Catalog Studio can show saved canonical evidence under **Industry Codes** and neutral readiness observations. These observations reflect saved data, not unsaved editor changes; unavailable sources are identified rather than recreated.
 
 The UPC/EAN and release date determine whether catalog work is treated as in preparation, upcoming, or released. WordPress draft, pending, scheduled, private, published, and trashed states remain separate controls for editorial visibility.
 
@@ -128,6 +165,10 @@ The blocks normally detect the current Release or Artist. On another page, choos
 ## Settings & Customization
 
 Open **Release Studio â†’ Settings**. Core settings are grouped on the **General** tab. Some installations also show extra tabs supplied by active MDS plugins.
+
+When installed, Backstage adds **Label Defaults**, while Commerce, Frontstage, and Promote each add their own settings tab.
+
+On development sites, administrators with System Manager active can use **Capabilities** to search installed plugin dictionaries or the published Gateway catalog. These lists are read-only and do not show tier assignments.
 
 ### Catalog Behavior
 

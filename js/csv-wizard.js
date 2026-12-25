@@ -114,12 +114,10 @@
 			PageShell,
 			{
 				title: __( 'Import / Export', 'mds-release-studio' ),
-				subtitle: __(
-					'Catalog Data Tools — CSV, Lossless JSON Backups & Structured XML',
-					'mds-release-studio'
-				),
 				version: config.version || '',
 				iconSvg: config.iconSvg || '',
+				navigationScope: 'release-studio',
+				navigationActiveSlug: 'mds-release-csv',
 			},
 			content
 		);

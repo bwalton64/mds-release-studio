@@ -596,7 +596,14 @@ if ( ! class_exists( __NAMESPACE__ . '\EntitlementResolver', false ) ) {
 		 * @return int
 		 */
 		private static function get_fresh_ttl(): int {
-			$ttl = self::DEFAULT_FRESH_TTL;
+			$snapshot = self::get_durable_snapshot();
+			$ttl      = max(
+				300,
+				min(
+					86400,
+					(int) ( $snapshot['client_fresh_ttl'] ?? self::DEFAULT_FRESH_TTL )
+				)
+			);
 			if ( function_exists( 'apply_filters' ) ) {
 				$ttl = (int) apply_filters( 'mds_suite_entitlement_fresh_ttl', $ttl );
 			}

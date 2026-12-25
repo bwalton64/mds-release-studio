@@ -179,6 +179,7 @@ final class MultisiteTransport implements SyncTransportInterface {
 
 		$maps = array(
 			'artist_by_uuid'     => array(),
+			'label_by_uuid'      => array(),
 			'release_by_hub_key' => array(),
 			'release_by_upc'     => array(),
 		);
@@ -188,6 +189,7 @@ final class MultisiteTransport implements SyncTransportInterface {
 		}
 
 		$artist_uuids = array();
+		$label_uuids  = array();
 		$hub_keys     = array();
 		$upcs         = array();
 
@@ -198,6 +200,11 @@ final class MultisiteTransport implements SyncTransportInterface {
 				$uuid = (string) ( $payload['uuid'] ?? '' );
 				if ( '' !== $uuid ) {
 					$artist_uuids[] = $uuid;
+				}
+			} elseif ( 'label' === $post_type ) {
+				$uuid = (string) ( $payload['uuid'] ?? '' );
+				if ( '' !== $uuid ) {
+					$label_uuids[] = $uuid;
 				}
 			} elseif ( 'release' === $post_type ) {
 				$hub_key = (string) ( $payload['hub_release_key'] ?? '' );
@@ -217,6 +224,7 @@ final class MultisiteTransport implements SyncTransportInterface {
 		}
 
 		$artist_uuids = array_values( array_unique( $artist_uuids ) );
+		$label_uuids  = array_values( array_unique( $label_uuids ) );
 		$hub_keys     = array_values( array_unique( $hub_keys ) );
 		$upcs         = array_values( array_unique( $upcs ) );
 
@@ -226,6 +234,15 @@ final class MultisiteTransport implements SyncTransportInterface {
 			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, pm.meta_value FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON (pm.post_id = p.ID AND pm.meta_key = '_mds_artist_uuid') WHERE p.post_type = 'artist' AND pm.meta_value IN ({$placeholders}) ORDER BY p.post_date DESC, p.ID DESC", ...$artist_uuids ), ARRAY_A );
 			foreach ( (array) $rows as $row ) {
 				$maps['artist_by_uuid'][ (string) $row['meta_value'] ][] = (int) $row['ID'];
+			}
+
+			if ( $label_uuids ) {
+				$placeholders = implode( ',', array_fill( 0, count( $label_uuids ), '%s' ) );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, pm.meta_value FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON (pm.post_id = p.ID AND pm.meta_key = '_mds_label_uuid') WHERE p.post_type = 'label' AND pm.meta_value IN ({$placeholders}) ORDER BY p.post_date DESC, p.ID DESC", ...$label_uuids ), ARRAY_A );
+				foreach ( (array) $rows as $row ) {
+					$maps['label_by_uuid'][ (string) $row['meta_value'] ][] = (int) $row['ID'];
+				}
 			}
 		}
 
@@ -282,6 +299,13 @@ final class MultisiteTransport implements SyncTransportInterface {
 
 		if ( 'artist' === $post_type ) {
 			$matched = $shadow_maps['artist_by_uuid'][ $uuid ] ?? array();
+			if ( count( $matched ) > 1 ) {
+				$sync_conflict = true;
+			} elseif ( $matched ) {
+				$shadow_post_id = (int) $matched[0];
+			}
+		} elseif ( 'label' === $post_type ) {
+			$matched = $shadow_maps['label_by_uuid'][ $uuid ] ?? array();
 			if ( count( $matched ) > 1 ) {
 				$sync_conflict = true;
 			} elseif ( $matched ) {
@@ -500,14 +524,21 @@ final class MultisiteTransport implements SyncTransportInterface {
 	/**
 	 * Resolves a single shadow post ID on the currently switched spoke for lifecycle operations.
 	 *
-	 * @param string $post_type       Post type (`artist` or `release`).
+	 * @param string $post_type       Post type (`artist`, `label`, or `release`).
 	 * @param string $hub_release_key Stable `{hub_id}:{post_id}` key.
 	 * @param string $uuid            Artist UUID or Release UPC.
 	 * @return int Shadow post ID, or 0 if not found.
 	 */
 	private static function find_single_shadow_id( string $post_type, string $hub_release_key, string $uuid ): int {
-		$meta_key   = 'artist' === $post_type ? '_mds_artist_uuid' : '_mds_hub_release_key';
-		$meta_value = 'artist' === $post_type ? $uuid : $hub_release_key;
+		$meta_key = '_mds_hub_release_key';
+		$meta_value = $hub_release_key;
+		if ( 'artist' === $post_type ) {
+			$meta_key   = '_mds_artist_uuid';
+			$meta_value = $uuid;
+		} elseif ( 'label' === $post_type ) {
+			$meta_key   = '_mds_label_uuid';
+			$meta_value = $uuid;
+		}
 
 		if ( '' === $meta_value ) {
 			return 0;

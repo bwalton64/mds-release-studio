@@ -29,7 +29,7 @@ final class Editor {
 	 *
 	 * @var string[]
 	 */
-	private const POST_TYPES = array( 'release', 'artist' );
+	private const POST_TYPES = array( 'release', 'artist', 'label' );
 
 	/**
 	 * Registers the editor hooks.
@@ -46,6 +46,7 @@ final class Editor {
 		add_action( 'admin_notices', array( self::class, 'render_spoke_notice' ) );
 		add_filter( 'bulk_actions-edit-release', array( self::class, 'remove_bulk_actions_on_spokes' ) );
 		add_filter( 'bulk_actions-edit-artist', array( self::class, 'remove_bulk_actions_on_spokes' ) );
+		add_filter( 'bulk_actions-edit-label', array( self::class, 'remove_bulk_actions_on_spokes' ) );
 		add_filter( 'enter_title_here', array( self::class, 'title_placeholder' ), 10, 2 );
 		add_filter( 'get_user_option_meta-box-order_release', array( self::class, 'default_release_box_order' ) );
 		add_filter( 'get_user_option_meta-box-order_artist', array( self::class, 'default_artist_box_order' ) );
@@ -201,7 +202,7 @@ final class Editor {
 		$hub_url = get_admin_url( \MDS\ReleaseStudio\Core\Sync::hub_id(), 'edit.php?post_type=' . $screen->post_type );
 		printf(
 			'<div class="notice notice-info"><p>%s <a href="%s">%s</a></p></div>',
-			esc_html__( 'Releases and Artists are managed on the hub site and are read-only here.', 'mds-release-studio' ),
+			esc_html__( 'Labels, Artists, and Releases are managed on the hub site and are read-only here.', 'mds-release-studio' ),
 			esc_url( $hub_url ),
 			esc_html__( 'Edit them on the hub site.', 'mds-release-studio' )
 		);
@@ -222,6 +223,10 @@ final class Editor {
 
 		if ( 'artist' === $post->post_type ) {
 			return __( 'Artist name', 'mds-release-studio' );
+		}
+
+		if ( 'label' === $post->post_type ) {
+			return __( 'Label name', 'mds-release-studio' );
 		}
 
 		return $placeholder;
@@ -488,6 +493,25 @@ final class Editor {
 				array(
 					'label' => __( 'Links', 'mds-release-studio' ),
 					'done'  => $has_links,
+				),
+			);
+		} elseif ( 'label' === $post->post_type ) {
+			$has_logo    = has_post_thumbnail( $post->ID );
+			$has_bio     = '' !== trim( wp_strip_all_tags( (string) $post->post_content ) );
+			$has_website = '' !== trim( (string) get_post_meta( $post->ID, \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE, true ) );
+
+			$checks = array(
+				array(
+					'label' => __( 'Logo', 'mds-release-studio' ),
+					'done'  => $has_logo,
+				),
+				array(
+					'label' => __( 'Bio', 'mds-release-studio' ),
+					'done'  => $has_bio,
+				),
+				array(
+					'label' => __( 'Website', 'mds-release-studio' ),
+					'done'  => $has_website,
 				),
 			);
 		} else {

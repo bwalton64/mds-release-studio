@@ -84,37 +84,10 @@ final class Assets {
 	 * @return string|null Human-readable provider label when detected, or null.
 	 */
 	public static function detect_font_awesome_plugin(): ?string {
-		$detected = null;
-
-		if (
-			class_exists( 'FortAwesome\\FontAwesome' )
-			|| defined( 'FORTAWESOME_FONT_AWESOME_VERSION' )
-			|| function_exists( 'FortAwesome\\fa' )
-		) {
-			$detected = __( 'Font Awesome (Official)', 'mds-release-studio' );
-		} elseif ( class_exists( 'Better_Font_Awesome_Library' ) || defined( 'BFA_VERSION' ) ) {
-			$detected = __( 'Better Font Awesome', 'mds-release-studio' );
-		} elseif ( class_exists( 'FontAwesome_Integration' ) || class_exists( 'FontAwesomeFour' ) ) {
-			$detected = __( 'Font Awesome Plugin', 'mds-release-studio' );
-		} elseif ( function_exists( 'wp_style_is' ) ) {
-			$known_handles = array(
-				'font-awesome-official',
-				'font-awesome',
-				'fontawesome',
-				'bfa-font-awesome',
-				'elementor-icons-fa-solid',
-			);
-			foreach ( $known_handles as $handle ) {
-				if ( wp_style_is( $handle, 'enqueued' ) || wp_style_is( $handle, 'registered' ) ) {
-					$detected = sprintf(
-						/* translators: %s: Registered WordPress stylesheet handle. */
-						__( 'Active stylesheet (%s)', 'mds-release-studio' ),
-						$handle
-					);
-					break;
-				}
-			}
-		}
+		$provider = self::sdk_font_awesome_status();
+		$detected = is_array( $provider['provider'] ?? null )
+			? (string) $provider['provider']['label']
+			: null;
 
 		/**
 		 * Filters the detected Font Awesome provider label.
@@ -167,7 +140,12 @@ final class Assets {
 	 * Enqueues Font Awesome from the public CDN when the resolved source is 'cdn'.
 	 */
 	public static function enqueue_font_awesome(): void {
-		if ( 'cdn' !== self::resolve_font_awesome_source() ) {
+		$source = self::resolve_font_awesome_source();
+		$file   = self::sdk_font_awesome_file();
+		if ( is_readable( $file ) ) {
+			require_once $file;
+		}
+		if ( ! class_exists( '\MDS\AdminUi\FontAwesome' ) || 'cdn' !== $source ) {
 			return;
 		}
 
@@ -182,13 +160,47 @@ final class Assets {
 			return;
 		}
 
-		wp_register_style(
-			'mds-font-awesome',
-			$cdn_url,
-			array(),
-			null // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Version is pinned in the CDN path for cache hits and SRI integrity.
+		\MDS\AdminUi\FontAwesome::enqueue(
+			'cdn',
+			array(
+				'cdn_url'   => $cdn_url,
+				'integrity' => self::FA_CDN_INTEGRITY,
+			)
 		);
-		wp_enqueue_style( 'mds-font-awesome' );
+	}
+
+	/**
+	 * Read shared SDK provider and source status.
+	 *
+	 * @return array{configured:string,source:string,provider:array|null}
+	 */
+	private static function sdk_font_awesome_status(): array {
+		$file = self::sdk_font_awesome_file();
+		if ( is_readable( $file ) ) {
+			require_once $file;
+		}
+		if ( ! class_exists( '\MDS\AdminUi\FontAwesome' ) ) {
+			return array(
+				'configured' => 'none',
+				'source'     => 'none',
+				'provider'   => null,
+			);
+		}
+		return \MDS\AdminUi\FontAwesome::resolve(
+			get_option( 'mds_rs_fa_support', 'auto' )
+		);
+	}
+
+	/**
+	 * Locate the generated SDK helper in production and standalone tests.
+	 *
+	 * @return string
+	 */
+	private static function sdk_font_awesome_file(): string {
+		$root = defined( 'MDS_RS_PATH' )
+			? MDS_RS_PATH
+			: rtrim( dirname( __DIR__, 2 ), '/\\' ) . DIRECTORY_SEPARATOR;
+		return $root . 'sdk/ui/FontAwesome.php';
 	}
 
 	/**
@@ -272,6 +284,9 @@ final class Assets {
 		$is_content_screen   = $screen
 			&& in_array( $screen->base, array( 'post', 'edit' ), true )
 			&& in_array( $screen->post_type, array( 'release', 'artist' ), true );
+		$is_label_screen     = $screen
+			&& in_array( $screen->base, array( 'post', 'edit' ), true )
+			&& 'label' === $screen->post_type;
 		$is_taxonomy_screen  = $screen
 			&& in_array( $screen->base, array( 'edit-tags', 'term' ), true )
 			&& in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag' ), true );
@@ -279,7 +294,7 @@ final class Assets {
 		$is_settings_screen  = $screen && str_ends_with( (string) $screen->id, '_page_mds-release-settings' );
 		$is_csv_screen       = $screen && str_ends_with( (string) $screen->id, '_page_mds-release-csv' );
 
-		if ( $is_dashboard_screen || $is_settings_screen || $is_csv_screen || $is_content_screen || $is_taxonomy_screen ) {
+		if ( $is_dashboard_screen || $is_settings_screen || $is_csv_screen || $is_content_screen || $is_label_screen || $is_taxonomy_screen ) {
 			$sdk_ui = MDS_RS_PATH . 'sdk/ui/AdminUiLoader.php';
 			if ( file_exists( $sdk_ui ) ) {
 				require_once $sdk_ui;
@@ -316,7 +331,7 @@ final class Assets {
 			}
 		}
 
-		if ( $is_content_screen || $is_settings_screen || $is_csv_screen ) {
+		if ( $is_content_screen || $is_label_screen || $is_settings_screen || $is_csv_screen ) {
 			$stylesheet = 'css/admin-styles.css';
 			wp_enqueue_style( 'mds-admin-view-styles', MDS_RS_URL . $stylesheet, array(), filemtime( MDS_RS_PATH . $stylesheet ) );
 			\MDS\ReleaseStudio\Core\TemplateLoader::enqueue_editable_style( 'mds-admin-styles', $stylesheet, array( 'mds-admin-view-styles' ), 'css/admin-defaults.css' );

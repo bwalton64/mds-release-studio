@@ -113,21 +113,7 @@ if ( ! class_exists( __NAMESPACE__ . '\DiagnosticsEngine', false ) ) {
 		 * @return mixed Redacted structure.
 		 */
 		public static function redact( mixed $data ): mixed {
-			if ( is_array( $data ) ) {
-				$clean = array();
-				foreach ( $data as $k => $v ) {
-					$key_str = (string) $k;
-					if ( 1 === preg_match( '/(key|secret|token|password|auth|nonce|sig|cookie|pat)/i', $key_str )
-						&& ! in_array( strtolower( $key_str ), array( 'masked_key', 'key_masked', 'feature_key', 'has_gemini_key', 'has_openai_key' ), true )
-					) {
-						$clean[ $k ] = '****[REDACTED]';
-					} else {
-						$clean[ $k ] = self::redact( $v );
-					}
-				}
-				return $clean;
-			}
-			return $data;
+			return Redactor::redact( $data, '****[REDACTED]' );
 		}
 
 		/**
@@ -261,11 +247,12 @@ if ( ! class_exists( __NAMESPACE__ . '\DiagnosticsEngine', false ) ) {
 		/**
 		 * Submit a redacted diagnostics bundle to Cloud Gateway (`POST /mds-gw/v1/diagnostics/report`).
 		 *
-		 * @param string               $gateway_url Gateway base URL.
-		 * @param array<string, mixed> $bundle      Redacted diagnostics bundle.
+		 * @param string                $gateway_url Gateway base URL.
+		 * @param array<string, mixed>  $bundle      Redacted diagnostics bundle.
+		 * @param array<string, string> $headers     Additional request headers.
 		 * @return array<string, mixed>
 		 */
-		public static function submit_report( string $gateway_url, array $bundle ): array {
+		public static function submit_report( string $gateway_url, array $bundle, array $headers = array() ): array {
 			$url = rtrim( trim( $gateway_url ), '/' );
 			if ( '' === $url || ! function_exists( 'wp_remote_post' ) ) {
 				return array(
@@ -279,7 +266,7 @@ if ( ! class_exists( __NAMESPACE__ . '\DiagnosticsEngine', false ) ) {
 				array(
 					'timeout'   => 8,
 					'sslverify' => ! self::is_local_url( $url ),
-					'headers'   => array( 'Content-Type' => 'application/json' ),
+					'headers'   => array_merge( array( 'Content-Type' => 'application/json' ), $headers ),
 					'body'      => wp_json_encode( $safe ),
 				)
 			);

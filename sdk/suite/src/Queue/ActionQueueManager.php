@@ -41,23 +41,65 @@ if ( ! class_exists( __NAMESPACE__ . '\ActionQueueManager', false ) ) {
 		/**
 		 * Enqueue an async action (runs ASAP in background via Action Scheduler or WP-Cron).
 		 *
-		 * @param string               $hook  Action hook name.
-		 * @param array<string, mixed> $args  Hook arguments.
-		 * @param string               $group Queue group (`mds-gateway` or `mds-suite`).
-		 * @return int Action ID (or 0 on WP-Cron fallback).
+		 * @param string            $hook  Action hook name.
+		 * @param array<int, mixed> $args Hook arguments.
+		 * @param string            $group Queue group (`mds-gateway` or `mds-suite`).
+		 * @return array<string, mixed> Stable enqueue result.
 		 */
-		public static function enqueue( string $hook, array $args = array(), string $group = self::GROUP_SUITE ): int {
-			$action_id = 0;
+		public static function enqueue( string $hook, array $args = array(), string $group = self::GROUP_SUITE ): array {
+			$hook            = sanitize_key( $hook );
+			$args            = array_values( $args );
+			$result          = array(
+				'ok'        => false,
+				'engine'    => 'none',
+				'id'        => 0,
+				'action_id' => 0,
+				'hook'      => $hook,
+				'args'      => $args,
+				'group'     => $group,
+				'duplicate' => false,
+			);
+			$group           = sanitize_key( $group );
+			$result['group'] = $group;
+			if ( '' === $hook ) {
+				$result['error'] = __( 'A queue hook is required.', 'mds-backstage' );
+				return $result;
+			}
+
 			if ( function_exists( 'as_enqueue_async_action' ) ) {
-				$action_id = (int) as_enqueue_async_action( $hook, $args, $group );
+				$existing_id         = function_exists( 'as_has_scheduled_action' ) && as_has_scheduled_action( $hook, $args, $group );
+				$action_id           = $existing_id ? 0 : (int) as_enqueue_async_action( $hook, $args, $group );
+				$result['engine']    = 'action_scheduler';
+				$result['id']        = $action_id;
+				$result['action_id'] = $result['id'];
+				$result['ok']        = (bool) $existing_id || $action_id > 0;
+				$result['duplicate'] = (bool) $existing_id;
 			} elseif ( function_exists( 'wp_schedule_single_event' ) ) {
-				wp_schedule_single_event( time() + 5, $hook, array( $args ) );
+				$existing = function_exists( 'wp_next_scheduled' )
+					? wp_next_scheduled( $hook, $args )
+					: false;
+				if ( false !== $existing ) {
+					$result['engine']    = 'wp_cron';
+					$result['id']        = md5( (string) wp_json_encode( array( $hook, $args ) ) );
+					$result['action_id'] = $result['id'];
+					$result['ok']        = true;
+					$result['duplicate'] = true;
+				} else {
+					$scheduled           = wp_schedule_single_event( time() + 5, $hook, $args );
+					$result['engine']    = 'wp_cron';
+					$result['id']        = md5( (string) wp_json_encode( array( $hook, $args ) ) );
+					$result['action_id'] = $result['id'];
+					$result['ok']        = false !== $scheduled;
+				}
 			}
 
 			if ( class_exists( QueryMonitorBridge::class ) ) {
-				QueryMonitorBridge::record_queue_dispatch( $hook, $group, 'id=' . $action_id );
+				QueryMonitorBridge::record_queue_dispatch( $hook, $group, 'id=' . $result['id'] );
 			}
-			return $action_id;
+			if ( empty( $result['ok'] ) ) {
+				$result['error'] = __( 'The background action could not be queued.', 'mds-backstage' );
+			}
+			return $result;
 		}
 
 		/**
@@ -174,6 +216,15 @@ if ( ! class_exists( __NAMESPACE__ . '\ActionQueueManager', false ) ) {
 				return array(
 					'ok'      => true,
 					'message' => __( 'Action canceled.', 'mds-backstage' ),
+				);
+			}
+
+			if ( 'delete' === $operation && method_exists( $store, 'delete_action' ) ) {
+				$store->delete_action( $action_id );
+				MdsLogger::info( $group, 'Deleted queued action row.', array( 'action_id' => $action_id ) );
+				return array(
+					'ok'      => true,
+					'message' => __( 'Action row removed.', 'mds-backstage' ),
 				);
 			}
 

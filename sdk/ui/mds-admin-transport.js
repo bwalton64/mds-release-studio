@@ -106,6 +106,17 @@
 				responseCache.delete( key );
 			}
 		} );
+		if (
+			window &&
+			'function' === typeof window.dispatchEvent &&
+			'function' === typeof window.CustomEvent
+		) {
+			window.dispatchEvent(
+				new window.CustomEvent( 'mds:transport-invalidated', {
+					detail: { tags: selected },
+				} )
+			);
+		}
 	};
 
 	const register = ( path, options ) => {
@@ -156,17 +167,22 @@
 						controller.abort();
 				  }, timeoutMs )
 				: 0;
-		const sequence = ( latestRequests.get( descriptor.resource ) || 0 ) + 1;
-		if ( descriptor.resource ) {
-			latestRequests.set( descriptor.resource, sequence );
+		const latestKey =
+			descriptor.latestWins &&
+			'GET' === descriptor.method &&
+			descriptor.resource
+				? descriptor.resource + ' ' + canonical.split( '?' )[ 0 ]
+				: '';
+		const sequence = ( latestRequests.get( latestKey ) || 0 ) + 1;
+		if ( latestKey ) {
+			latestRequests.set( latestKey, sequence );
 		}
 
 		const pending = next( requestOptions )
 			.then( ( value ) => {
 				if (
-					descriptor.latestWins &&
-					descriptor.resource &&
-					latestRequests.get( descriptor.resource ) !== sequence
+					latestKey &&
+					latestRequests.get( latestKey ) !== sequence
 				) {
 					throw asError(
 						new Error( 'Superseded response.' ),

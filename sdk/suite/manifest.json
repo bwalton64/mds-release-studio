@@ -1,6 +1,6 @@
 {
     "schema_version":  1,
-    "sdk_version":  "1.10.0",
+    "sdk_version":  "1.12.0",
     "files":  [
                   {
                       "path":  "assets/help-tray.css",
@@ -58,9 +58,14 @@
                       "bytes":  4291
                   },
                   {
+                      "path":  "src/Design/BrandingProfile.php",
+                      "sha256":  "bc76be1a0422e511dabd3ecfe1d44161ab62d4bc35ef36150d2d905e31a1a09f",
+                      "bytes":  12537
+                  },
+                  {
                       "path":  "src/Design/ComponentRegistry.php",
-                      "sha256":  "f6514672bef8f10c1aa2051f32365f5eadd2e8b87ea6152d892f18c9bd8494f0",
-                      "bytes":  7415
+                      "sha256":  "aaf15f8ae37eccf387e0e62968526087ed51599da7770a6aea2e39deeaac532f",
+                      "bytes":  7605
                   },
                   {
                       "path":  "src/Design/FixtureLibrary.php",
@@ -69,8 +74,8 @@
                   },
                   {
                       "path":  "src/Diagnostics/AdminBarTray.php",
-                      "sha256":  "4ee52188ee0e2055e87d882dc6e0c283b11efeabd3f253e8919db663b0ebce00",
-                      "bytes":  33855
+                      "sha256":  "74826813c03c1f3013d73d9c79a7b9b5b72da6d89ff32b1ad3e66bea91094364",
+                      "bytes":  84539
                   },
                   {
                       "path":  "src/Diagnostics/DebugFlags.php",
@@ -84,8 +89,8 @@
                   },
                   {
                       "path":  "src/Diagnostics/DiagnosticsEngine.php",
-                      "sha256":  "1dffda52d7a9776b591bddd812d0a847e2ebf8d0f14fa5ffc92c9d8d47cb4581",
-                      "bytes":  14190
+                      "sha256":  "367b1aed2e54dcec3eb85d53ac2d2d612ceb6d04ec07781f7cb1866b7d0252fc",
+                      "bytes":  13860
                   },
                   {
                       "path":  "src/Diagnostics/MdsLogger.php",
@@ -96,6 +101,11 @@
                       "path":  "src/Diagnostics/QueryMonitorBridge.php",
                       "sha256":  "2cd5c182ec61af48dc325f114565250a58c8ff04f70c10515876e78986e7a477",
                       "bytes":  11962
+                  },
+                  {
+                      "path":  "src/Diagnostics/Redactor.php",
+                      "sha256":  "4e2826cb94456e09df0a83955bb501a25ea0c95da827f68a217d3887198a3fc5",
+                      "bytes":  4044
                   },
                   {
                       "path":  "src/Diagnostics/RequestTrace.php",
@@ -114,8 +124,8 @@
                   },
                   {
                       "path":  "src/Http/RateLimiter.php",
-                      "sha256":  "e4fc956b07dd90afeb2f524ea5fe93f51b26cb4377881880dbdda61db2b5d083",
-                      "bytes":  6497
+                      "sha256":  "a017a8b5777843bd9a47a0af7692926a3061f5ace56fc2bced7ae1beb71d1600",
+                      "bytes":  12710
                   },
                   {
                       "path":  "src/Integrations/CredentialResolverInterface.php",
@@ -134,8 +144,8 @@
                   },
                   {
                       "path":  "src/Licensing/EntitlementResolver.php",
-                      "sha256":  "4b59e46db52f3cabdc2dffc35bb0d32f2ed9c57e9519bee57969fdbfc042016a",
-                      "bytes":  27621
+                      "sha256":  "eda9a79a29b38fa1e9f86ca43f481dec6f3c03af892b4982c8e65953d2b44e7c",
+                      "bytes":  27765
                   },
                   {
                       "path":  "src/Licensing/TierRank.php",
@@ -184,8 +194,13 @@
                   },
                   {
                       "path":  "src/Queue/ActionQueueManager.php",
-                      "sha256":  "66ae61231c3c4bf12e9b70747375b54e64498e96009f90092ef774490e35f002",
-                      "bytes":  7253
+                      "sha256":  "8bc5444bcecca1e212b24817bbec2bb5532852aab7c2c28c114c2adf6718dc2b",
+                      "bytes":  9250
+                  },
+                  {
+                      "path":  "src/Queue/OutboxPolicy.php",
+                      "sha256":  "d7b0fa1b0693352e2eff04f8fc9eabe4fc6b66be931b88bda897154ea16e390d",
+                      "bytes":  2664
                   },
                   {
                       "path":  "src/Rest/Permissions.php",
@@ -208,13 +223,18 @@
                       "bytes":  2096
                   },
                   {
+                      "path":  "src/Transport/NodeDispatcherInterface.php",
+                      "sha256":  "6a347ffedb40495ca5cc16edffa72ce1b072acf5c72450f320da1feda51950f3",
+                      "bytes":  1219
+                  },
+                  {
                       "path":  "SuiteSdkLoader.php",
-                      "sha256":  "effc360fcd4252902cf1191c0960968feb307b723389d96543dc698218070668",
+                      "sha256":  "2c5761fdf332b94acd908ebb49e43a698272244bf32ce81599352c5c4f193782",
                       "bytes":  4375
                   },
                   {
                       "path":  "version.php",
-                      "sha256":  "22f735cc22d8f50c2fadfffdfb8bafcdf12bf40d15a5a25e69517d0c854d301c",
+                      "sha256":  "6e7ae8c432d5f2d106c64f117be90dd5b293632296d1483995b800dd05e9fc8f",
                       "bytes":  263
                   }
               ]

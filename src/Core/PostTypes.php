@@ -111,7 +111,7 @@ final class PostTypes {
 			}
 		}
 
-		foreach ( array( 'release', 'artist' ) as $post_type ) {
+		foreach ( array( 'release', 'artist', 'label' ) as $post_type ) {
 			if ( post_type_exists( $post_type ) ) {
 				unregister_post_type( $post_type );
 			}
@@ -235,6 +235,38 @@ final class PostTypes {
 				'supports'     => array( 'title', 'editor', 'thumbnail', 'excerpt' ),
 				'menu_icon'    => 'dashicons-groups',
 				'rewrite'      => array( 'slug' => 'artist' ),
+			) + $spoke_caps
+		);
+
+		register_post_type(
+			'label',
+			array(
+				'labels'       => array(
+					'name'                  => __( 'Labels', 'mds-release-studio' ),
+					'singular_name'         => __( 'Label', 'mds-release-studio' ),
+					'add_new'               => __( 'Add Label', 'mds-release-studio' ),
+					'add_new_item'          => __( 'Add New Label', 'mds-release-studio' ),
+					'edit_item'             => __( 'Edit Label', 'mds-release-studio' ),
+					'new_item'              => __( 'New Label', 'mds-release-studio' ),
+					'view_item'             => __( 'View Label', 'mds-release-studio' ),
+					'search_items'          => __( 'Search Labels', 'mds-release-studio' ),
+					'not_found'             => __( 'No labels found.', 'mds-release-studio' ),
+					'not_found_in_trash'    => __( 'No labels found in Trash.', 'mds-release-studio' ),
+					'all_items'             => __( 'All Labels', 'mds-release-studio' ),
+					'menu_name'             => __( 'Labels', 'mds-release-studio' ),
+					'featured_image'        => __( 'Label Logo', 'mds-release-studio' ),
+					'set_featured_image'    => __( 'Set label logo', 'mds-release-studio' ),
+					'remove_featured_image' => __( 'Remove label logo', 'mds-release-studio' ),
+					'use_featured_image'    => __( 'Use as label logo', 'mds-release-studio' ),
+				),
+				'public'       => true,
+				'randomable'   => false,
+				'has_archive'  => true,
+				'show_in_rest' => true,
+				'show_in_menu' => false,
+				'supports'     => array( 'title', 'editor', 'thumbnail', 'excerpt', 'revisions' ),
+				'menu_icon'    => 'dashicons-networking',
+				'rewrite'      => array( 'slug' => 'label' ),
 			) + $spoke_caps
 		);
 

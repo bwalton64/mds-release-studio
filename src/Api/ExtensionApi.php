@@ -16,6 +16,7 @@ namespace MDS\ReleaseStudio\Api;
 use MDS\ReleaseStudio\Blocks\ReleaseMeta;
 use MDS\ReleaseStudio\Core\BrandIcon;
 use MDS\ReleaseStudio\Core\Cache;
+use MDS\ReleaseStudio\Core\LabelModel;
 use MDS\ReleaseStudio\Core\ReleaseModel;
 use MDS\ReleaseStudio\Core\ReleaseSearch;
 use MDS\ReleaseStudio\Core\Sync;
@@ -78,6 +79,29 @@ final class ExtensionApi {
 	 */
 	public static function hub_id(): int {
 		return (int) apply_filters( 'mds_rs_hub_id', (int) get_current_blog_id() );
+	}
+
+	/**
+	 * Return the Label associated with a Release and its industry identifiers.
+	 *
+	 * The Release relationship is independent of the Artist's current Label.
+	 * A legacy text-only Label may have a name but no identity fields.
+	 *
+	 * @param int $release_id Release post ID.
+	 * @return array{id: int, name: string, dpid: string, ipi: string, isrc_country: string, isrc_registrant: string, catalog_prefix: string}
+	 */
+	public static function release_label_identity( int $release_id ): array {
+		$related  = LabelModel::get_related_label( $release_id, 'release' );
+		$label_id = (int) ( $related['id'] ?? 0 );
+		return array(
+			'id'              => $label_id,
+			'name'            => (string) ( $related['name'] ?? '' ),
+			'dpid'            => $label_id > 0 ? (string) get_post_meta( $label_id, LabelModel::META_DPID, true ) : '',
+			'ipi'             => $label_id > 0 ? (string) get_post_meta( $label_id, LabelModel::META_IPI, true ) : '',
+			'isrc_country'    => $label_id > 0 ? (string) get_post_meta( $label_id, LabelModel::META_ISRC_COUNTRY, true ) : '',
+			'isrc_registrant' => $label_id > 0 ? (string) get_post_meta( $label_id, LabelModel::META_ISRC_REGISTRANT, true ) : '',
+			'catalog_prefix'  => $label_id > 0 ? (string) get_post_meta( $label_id, LabelModel::META_CATALOG_PREFIX, true ) : '',
+		);
 	}
 
 	/**
@@ -285,6 +309,34 @@ final class ExtensionApi {
 	 */
 	public static function broadcast_batch_to_spokes( array $items ): array {
 		return Sync::broadcast_batch_to_spokes( $items );
+	}
+
+	/**
+	 * Preview complete, local Multisite sync snapshots for up to eleven editable records.
+	 *
+	 * Each item has `id`, `post_type` (artist or release), and an optional nonempty
+	 * `target_blog_ids` subset. Omission selects all resolved targets. The caller must
+	 * restrict disclosure of the returned full payloads and obtain explicit approval.
+	 *
+	 * @param array<int, array<string, mixed>> $items Records and optional target subsets.
+	 * @return array<string, array<string, mixed>>|\WP_Error Snapshots keyed by type and ID, or an error.
+	 */
+	public static function preview_reviewed_batch( array $items ): array|\WP_Error {
+		return Sync::preview_reviewed_batch( $items );
+	}
+
+	/**
+	 * Revalidate and broadcast exactly the previously previewed local sync snapshots.
+	 *
+	 * This verifies all records before writing, but does not lock source or destination
+	 * records. Transport failures may leave a partially applied batch. This method does
+	 * not prove that the caller actually displayed or approved the preview.
+	 *
+	 * @param array<string, array<string, mixed>> $previewed Entire preview returned above.
+	 * @return array<string, bool|\WP_Error>|\WP_Error Per-record results or preflight error.
+	 */
+	public static function broadcast_reviewed_batch( array $previewed ): array|\WP_Error {
+		return Sync::broadcast_reviewed_batch( $previewed );
 	}
 
 	/**

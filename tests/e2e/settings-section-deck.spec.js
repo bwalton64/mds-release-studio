@@ -57,11 +57,55 @@ test( 'About Release uses the persisted settings section deck', async ( {
 			page.getByRole( 'tab', { name: 'Industry Codes' } )
 		).toHaveCount( 0 );
 		await expect(
-			page.getByRole( 'heading', { name: 'Copyright & Legal Notices' } )
+			page.getByRole( 'heading', { name: 'Rights & Ownership' } )
 		).toBeVisible();
 		await expect(
 			page.getByRole( 'heading', { name: 'Industry Codes' } )
 		).toBeVisible();
+		await page.evaluate( () => {
+			[
+				'release.rights-ownership',
+				'release.research',
+				'release.store-buy-links',
+			].forEach( ( slot ) => {
+				window.MdsAdminUi.ExtensionRegistry.registerEditorContribution(
+					'release-studio',
+					{
+						id: 'slot-contract-test',
+						owner: 'slot-contract-test',
+						slot,
+						postTypes: [ 'release' ],
+						contexts: [ 'edit' ],
+						render: ( props ) =>
+							window.wp.element.createElement(
+								'span',
+								{ 'data-testid': slot },
+								`${ props.core }:${ props.postType }:${ props.context }:${ props.renderContext.postId }`
+							),
+					}
+				);
+			} );
+		} );
+		await expect(
+			deck
+				.locator( '.mds-ui-settings-section-card' )
+				.filter( { hasText: 'Rights & Ownership' } )
+				.getByTestId( 'release.rights-ownership' )
+		).toHaveText( 'release-studio:release:edit:92' );
+		await expect(
+			deck
+				.locator( '.mds-ui-settings-section-card' )
+				.filter( { hasText: 'Industry Codes' } )
+				.getByTestId( 'release.research' )
+		).toHaveText( 'release-studio:release:edit:92' );
+		await page.getByRole( 'tab', { name: 'Store & Buy Links' } ).click();
+		await expect(
+			page
+				.locator( '.mds-ui-settings-section-card' )
+				.filter( { hasText: 'Purchase Formats' } )
+				.getByTestId( 'release.store-buy-links' )
+		).toHaveText( 'release-studio:release:edit:92' );
+		await page.getByRole( 'tab', { name: 'About Release' } ).click();
 		await expect(
 			deck.locator( '.mds-ui-settings-section-card' )
 		).toHaveCount( 7 );
@@ -171,14 +215,22 @@ test( 'About Release uses the persisted settings section deck', async ( {
 			page.locator( '.mds-release-tab-body .mds-section-info' )
 		).toHaveCount( 0 );
 		await expect( page.locator( '.mds-ui-tip-btn' ) ).not.toHaveCount( 0 );
-		const artistDeck = page.locator( '.mds-ui-settings-deck' ).first();
-		await expect( artistDeck.locator( '#content' ) ).toBeHidden();
+		await expect( page.locator( '.mds-ui-settings-deck' ) ).toHaveCount(
+			0
+		);
+		const artistStack = page.locator( '.mds-artist-section-stack:visible' );
 		await expect(
-			artistDeck.locator( '[aria-label^="Reorder Biography"]' )
-		).toBeVisible();
+			artistStack.locator( '> .mds-ui-settings-section' )
+		).toHaveCount( 4 );
 		await expect(
-			artistDeck.locator( '.mds-ui-settings-section-card' )
-		).toHaveCount( 3 );
+			artistStack.locator( '.mds-ui-settings-section-head h2' )
+		).toHaveText( [
+			'Biography',
+			'Label',
+			'Official Website & Store',
+			'Contact & Booking',
+			'Identifiers & Royalties',
+		] );
 		await expect( page.locator( '.mds-editor-about-divider' ) ).toHaveCount(
 			0
 		);
@@ -227,9 +279,13 @@ test( 'About Release uses the persisted settings section deck', async ( {
 			'http://bgw-dev.local/wp-admin/post.php?post=70&action=edit',
 			{ waitUntil: 'domcontentloaded' }
 		);
+		const takeOver = page.getByRole( 'link', { name: 'Take over' } );
+		if ( await takeOver.isVisible().catch( () => false ) ) {
+			await takeOver.click();
+		}
 		await page.getByRole( 'tab', { name: /^Discography/ } ).click();
 		const bulkRouting = page
-			.locator( '.mds-ui-settings-section-card' )
+			.locator( '.mds-ui-settings-section' )
 			.filter( { hasText: 'Bulk Routing Action' } );
 		await expect( bulkRouting ).toBeVisible();
 		await expect(

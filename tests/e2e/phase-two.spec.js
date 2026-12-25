@@ -138,9 +138,7 @@ test( 'Backstage manual sync processes a bounded network batch', async ( {
 	await login( page, fixture );
 	await page.goto( '/wp-admin/options-general.php?page=mds-system-manager' );
 	await page
-		.locator( '.mds-ui-tabs .mds-ui-tab' )
-		.filter( { hasText: 'Network Manager' } )
-		.first()
+		.getByRole( 'tab', { name: 'Sites & Sync', exact: true } )
 		.click();
 	const [ response ] = await Promise.all( [
 		page.waitForResponse(
@@ -149,7 +147,8 @@ test( 'Backstage manual sync processes a bounded network batch', async ( {
 				res.url().includes( '/mds-system-manager/v1/multisite/sync' )
 		),
 		page
-			.getByRole( 'button', { name: 'Sync All Spokes Now', exact: true } )
+			.getByRole( 'button', { name: 'Sync now', exact: true } )
+			.first()
 			.click(),
 	] );
 	expect( response.status() ).toBe( 200 );
