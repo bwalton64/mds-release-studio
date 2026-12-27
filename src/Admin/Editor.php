@@ -50,8 +50,10 @@ final class Editor {
 		add_filter( 'enter_title_here', array( self::class, 'title_placeholder' ), 10, 2 );
 		add_filter( 'get_user_option_meta-box-order_release', array( self::class, 'default_release_box_order' ) );
 		add_filter( 'get_user_option_meta-box-order_artist', array( self::class, 'default_artist_box_order' ) );
+		add_filter( 'get_user_option_meta-box-order_label', array( self::class, 'default_label_box_order' ) );
 		add_filter( 'get_user_option_metaboxhidden_release', array( self::class, 'filter_release_hidden_boxes' ) );
 		add_filter( 'get_user_option_metaboxhidden_artist', array( self::class, 'filter_artist_hidden_boxes' ) );
+		add_filter( 'get_user_option_metaboxhidden_label', array( self::class, 'filter_label_hidden_boxes' ) );
 		add_filter( 'default_hidden_meta_boxes', array( self::class, 'default_hidden_editor_boxes' ), 10, 2 );
 		add_action( 'edit_form_after_title', array( self::class, 'render_editor_guidance_banner' ) );
 		add_filter( 'admin_post_thumbnail_html', array( self::class, 'enhance_featured_image_dropzone' ), 10, 3 );
@@ -257,19 +259,28 @@ final class Editor {
 	public static function get_layout_config( string $post_type ): array {
 		if ( 'artist' === $post_type ) {
 			$config = array(
-				'normal'               => array( 'mds_artist_settings' ),
-				'side'                 => array( 'submitdiv', 'postimagediv', 'postexcerpt' ),
+				'normal'               => array( 'mds_artist_details' ),
+				'side'                 => array( 'postimagediv', 'submitdiv', 'mds_artwork_gallery', 'postexcerpt' ),
 				'default_hidden_boxes' => array( 'pageparentdiv' ),
-				'always_visible_boxes' => array( 'postexcerpt' ),
+				'always_visible_boxes' => array( 'postimagediv', 'submitdiv', 'mds_artwork_gallery', 'postexcerpt' ),
 				'enforce_order'        => true,
 				'default_tab'          => 'about',
 			);
+		} elseif ( 'label' === $post_type ) {
+			$config = array(
+				'normal'               => array( 'mds_label_details' ),
+				'side'                 => array( 'postimagediv', 'submitdiv', 'mds_artwork_gallery', 'postexcerpt' ),
+				'default_hidden_boxes' => array( 'pageparentdiv' ),
+				'always_visible_boxes' => array( 'postimagediv', 'submitdiv', 'mds_artwork_gallery', 'postexcerpt' ),
+				'enforce_order'        => true,
+				'default_tab'          => 'info',
+			);
 		} else {
 			$config = array(
-				'normal'               => array( 'mds_release_identity' ),
-				'side'                 => array( 'submitdiv', 'postimagediv', 'postexcerpt' ),
+				'normal'               => array( 'mds_release_details' ),
+				'side'                 => array( 'postimagediv', 'submitdiv', 'mds_artwork_gallery', 'postexcerpt' ),
 				'default_hidden_boxes' => array( 'pageparentdiv' ),
-				'always_visible_boxes' => array( 'postexcerpt' ),
+				'always_visible_boxes' => array( 'postimagediv', 'submitdiv', 'mds_artwork_gallery', 'postexcerpt' ),
 				'enforce_order'        => true,
 				'default_tab'          => 'about',
 			);
@@ -309,6 +320,16 @@ final class Editor {
 	}
 
 	/**
+	 * Applies the canonical meta-box column order for Label edit screens.
+	 *
+	 * @param mixed $order The saved order, or false.
+	 * @return array<string, string>
+	 */
+	public static function default_label_box_order( $order ) {
+		return self::apply_layout_box_order( $order, 'label' );
+	}
+
+	/**
 	 * Ensures required boxes remain visible on Release edit screens even with legacy user meta.
 	 *
 	 * @since 3.2.2
@@ -328,6 +349,16 @@ final class Editor {
 	 */
 	public static function filter_artist_hidden_boxes( $hidden ) {
 		return self::apply_hidden_boxes_policy( $hidden, 'artist' );
+	}
+
+	/**
+	 * Ensures required Label boxes remain visible.
+	 *
+	 * @param mixed $hidden Saved hidden boxes.
+	 * @return mixed
+	 */
+	public static function filter_label_hidden_boxes( $hidden ) {
+		return self::apply_hidden_boxes_policy( $hidden, 'label' );
 	}
 
 	/**
@@ -470,83 +501,8 @@ final class Editor {
 			return;
 		}
 
-		if ( 'release' === $post->post_type ) {
-			$has_art    = has_post_thumbnail( $post->ID );
-			$has_upc    = '' !== trim( (string) get_post_meta( $post->ID, 'upc_ean', true ) );
-			$has_artist = '' !== trim( (string) get_post_meta( $post->ID, 'artist_id', true ) );
-			$raw_links  = json_decode( (string) get_post_meta( $post->ID, 'streaming_links', true ), true );
-			$has_links  = is_array( $raw_links ) && ! empty( $raw_links );
-
-			$checks = array(
-				array(
-					'label' => __( 'Cover Art', 'mds-release-studio' ),
-					'done'  => $has_art,
-				),
-				array(
-					'label' => __( 'UPC', 'mds-release-studio' ),
-					'done'  => $has_upc,
-				),
-				array(
-					'label' => __( 'Artist', 'mds-release-studio' ),
-					'done'  => $has_artist,
-				),
-				array(
-					'label' => __( 'Links', 'mds-release-studio' ),
-					'done'  => $has_links,
-				),
-			);
-		} elseif ( 'label' === $post->post_type ) {
-			$has_logo    = has_post_thumbnail( $post->ID );
-			$has_bio     = '' !== trim( wp_strip_all_tags( (string) $post->post_content ) );
-			$has_website = '' !== trim( (string) get_post_meta( $post->ID, \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE, true ) );
-
-			$checks = array(
-				array(
-					'label' => __( 'Logo', 'mds-release-studio' ),
-					'done'  => $has_logo,
-				),
-				array(
-					'label' => __( 'Bio', 'mds-release-studio' ),
-					'done'  => $has_bio,
-				),
-				array(
-					'label' => __( 'Website', 'mds-release-studio' ),
-					'done'  => $has_website,
-				),
-			);
-		} else {
-			$has_photo   = has_post_thumbnail( $post->ID );
-			$has_bio     = '' !== trim( wp_strip_all_tags( (string) $post->post_content ) );
-			$has_website = '' !== trim( (string) get_post_meta( $post->ID, 'artist_homepage_url', true ) );
-
-			$checks = array(
-				array(
-					'label' => __( 'Photo', 'mds-release-studio' ),
-					'done'  => $has_photo,
-				),
-				array(
-					'label' => __( 'Bio', 'mds-release-studio' ),
-					'done'  => $has_bio,
-				),
-				array(
-					'label' => __( 'Website', 'mds-release-studio' ),
-					'done'  => $has_website,
-				),
-			);
-		}
-
-		echo '<span id="mds-editor-readiness-strip" class="mds-editor-readiness-inline" role="region" aria-label="' . esc_attr__( 'Readiness Checklist', 'mds-release-studio' ) . '">';
-		foreach ( $checks as $c ) {
-			$cls  = $c['done'] ? 'is-done' : 'is-todo';
-			$icon = $c['done'] ? '&#10003;' : '&#9675;';
-			printf(
-				'<span class="mds-editor-readiness-pill %1$s"><span aria-hidden="true">%2$s</span> %3$s</span>',
-				esc_attr( $cls ),
-				$icon, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static HTML entity.
-				esc_html( $c['label'] )
-			);
-		}
-		echo '</span>';
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside ReadinessEvaluator::render_badge().
+		echo \MDS\ReleaseStudio\Core\ReadinessEvaluator::render_badge( (int) $post->ID, 'editor' );
 	}
 
 	/**

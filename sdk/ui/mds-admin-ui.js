@@ -18,6 +18,7 @@
 		Fragment,
 		useState,
 		useEffect,
+		useCallback,
 		useMemo,
 		useRef,
 		createPortal,
@@ -1839,6 +1840,49 @@
 	}
 
 	/**
+	 * Fixed, non-collapsible grouping card for record-editor details.
+	 *
+	 * @param {Object} root0
+	 * @param {string} root0.title
+	 * @param {string} root0.description
+	 * @param {string} root0.className
+	 * @param {*} root0.children
+	 */
+	function DetailCard( {
+		title = '',
+		description = '',
+		className = '',
+		children,
+	} ) {
+		return el(
+			'section',
+			{
+				className:
+					'mds-ui-detail-card' +
+					( className ? ' ' + className : '' ),
+			},
+			( title || description ) &&
+				el(
+					'header',
+					{ className: 'mds-ui-detail-card-head' },
+					title &&
+						el(
+							'h2',
+							{ className: 'mds-ui-detail-card-title' },
+							title
+						),
+					description &&
+						el(
+							'p',
+							{ className: 'mds-ui-detail-card-description' },
+							description
+						)
+				),
+			el( 'div', { className: 'mds-ui-detail-card-body' }, children )
+		);
+	}
+
+	/**
 	 * Dense administrator data workspace. Existing tables/DataViews render in the
 	 * body while title, filters, actions, and feedback share one stable frame.
 	 * @param {Object} root0
@@ -3051,7 +3095,6 @@
 						type: 'button',
 						role: 'tab',
 						'data-mds-context': t.id,
-						'data-mds-context': t.id,
 						tabIndex: activeTab === t.id ? 0 : -1,
 						'aria-selected': activeTab === t.id ? 'true' : 'false',
 						'aria-controls': t.panelId || undefined,
@@ -3290,26 +3333,27 @@
 				className:
 					'mds-ui-settings-table' +
 					( className ? ' ' + className : '' ),
-				role: 'table',
+				role: 'region',
 				'aria-label': label,
 			},
-			list.map( ( section, sectionIndex ) =>
-				el(
+			list.map( ( section, sectionIndex ) => {
+				const headId =
+					section.title || section.description
+						? 'mds-settings-table-section-' +
+						  String( section.id || sectionIndex )
+						: undefined;
+				return el(
 					'section',
 					{
 						key: section.id || sectionIndex,
 						className: 'mds-ui-settings-table-section',
-						'aria-labelledby':
-							'mds-settings-table-section-' +
-							String( section.id || sectionIndex ),
+						'aria-labelledby': headId,
 					},
 					( section.title || section.description ) &&
 						el(
 							'header',
 							{
-								id:
-									'mds-settings-table-section-' +
-									String( section.id || sectionIndex ),
+								id: headId,
 								className:
 									'mds-ui-settings-table-section-head',
 							},
@@ -3322,70 +3366,79 @@
 							section.description &&
 								el( 'p', null, section.description )
 						),
-					( Array.isArray( section.rows )
-						? section.rows
-						: []
-					).map( ( row, rowIndex ) =>
-						el(
-							'div',
-							{
-								key: row.id || rowIndex,
-								className:
-									'mds-ui-settings-table-row' +
-									( row.action
-										? ' has-action'
-										: '' ),
-								role: 'row',
-							},
+					el(
+						'div',
+						{
+							className: 'mds-ui-settings-table-rows',
+							role: 'table',
+							'aria-labelledby': headId,
+							'aria-label': headId ? undefined : label,
+						},
+						( Array.isArray( section.rows )
+							? section.rows
+							: []
+						).map( ( row, rowIndex ) =>
 							el(
 								'div',
 								{
+									key: row.id || rowIndex,
 									className:
-										'mds-ui-settings-table-label',
-									role: 'rowheader',
+										'mds-ui-settings-table-row' +
+										( row.action
+											? ' has-action'
+											: '' ),
+									role: 'row',
 								},
-								el( FieldLabel, {
-									label: row.label,
-									tooltip: row.tooltip || row.help || '',
-								} ),
-								row.description &&
-									el(
-										'p',
-										{ className: 'description' },
-										row.description
-									)
-							),
-							el(
-								'div',
-								{
-									className:
-										'mds-ui-settings-table-control',
-									role: 'cell',
-								},
-								'function' === typeof row.render
-									? row.render()
-									: row.control
-							),
-							row.action &&
 								el(
 									'div',
 									{
 										className:
-											'mds-ui-settings-table-action',
+											'mds-ui-settings-table-label',
+										role: 'rowheader',
+									},
+									el( FieldLabel, {
+										label: row.label,
+										tooltip: row.tooltip || row.help || '',
+									} ),
+									row.description &&
+										el(
+											'p',
+											{ className: 'description' },
+											row.description
+										)
+								),
+								el(
+									'div',
+									{
+										className:
+											'mds-ui-settings-table-control',
 										role: 'cell',
 									},
-									el( IconButton, {
-										...row.action,
-										density: 'compact',
-										ariaLabel:
-											row.action.ariaLabel ||
-											row.action.label,
-									} )
-								)
+									'function' === typeof row.render
+										? row.render()
+										: row.control
+								),
+								row.action &&
+									el(
+										'div',
+										{
+											className:
+												'mds-ui-settings-table-action',
+											role: 'cell',
+										},
+										el( IconButton, {
+											...row.action,
+											density: 'compact',
+											ariaLabel:
+												row.action.ariaLabel ||
+												row.action.label,
+										} )
+									)
+							)
 						)
 					)
-				)
-			)
+				);
+			} )
 		);
 	}
 
@@ -6869,6 +6922,7 @@
 		cpt: {},
 		editor: {},
 		editorContributions: {},
+		checklist: {},
 		notices: {},
 		contributions: {},
 		toolkit: {},
@@ -6992,6 +7046,60 @@
 		} );
 	}
 
+	function registerChecklistProvider( core, provider ) {
+		if (
+			! core ||
+			! provider ||
+			! provider.id ||
+			'function' !== typeof provider.getGoals
+		) {
+			return () => undefined;
+		}
+		const normalized = Object.assign( {}, provider, {
+			id: String( provider.id ),
+			owner: String( provider.owner || '' ),
+			order: Number.isFinite( Number( provider.order ) )
+				? Number( provider.order )
+				: 50,
+			postTypes: Array.isArray( provider.postTypes )
+				? provider.postTypes.map( String )
+				: [ '*' ],
+		} );
+		upsertExt( 'checklist', core, normalized );
+		return () => {
+			if (
+				! extStore.checklist ||
+				! Array.isArray( extStore.checklist[ core ] )
+			) {
+				return;
+			}
+			extStore.checklist[ core ] = extStore.checklist[ core ].filter(
+				( item ) => item.id !== normalized.id
+			);
+			notifyExt();
+		};
+	}
+
+	function getChecklistProviders( core, postType ) {
+		return readExt( 'checklist', core )
+			.filter(
+				( item ) =>
+					! postType ||
+					item.postTypes.includes( '*' ) ||
+					item.postTypes.includes( postType )
+			)
+			.sort( ( a, b ) => ( a.order || 50 ) - ( b.order || 50 ) );
+	}
+
+	function subscribeChecklistProviders( core, postType, fn ) {
+		if ( 'function' !== typeof fn ) {
+			return () => undefined;
+		}
+		const listener = () => fn( getChecklistProviders( core, postType ) );
+		extListeners.add( listener );
+		return () => extListeners.delete( listener );
+	}
+
 	function registerEditorTab( core, tab ) {
 		const normalized = normalizeEditorTab( tab );
 		if ( normalized ) {
@@ -7039,6 +7147,16 @@
 			owner: String( contribution.owner || 'extension' ),
 			order: Number.isFinite( order ) ? order : 50,
 			priority: Number.isFinite( order ) ? order : 50,
+			modalId: contribution.modalId
+				? String( contribution.modalId )
+				: '',
+			placement: [ 'preamble', 'tab', 'inline', 'sidebar' ].includes(
+				contribution.placement
+			)
+				? contribution.placement
+				: String( contribution.slot ).endsWith( '.context-actions' )
+				? 'preamble'
+				: 'inline',
 			postTypes: Array.isArray( contribution.postTypes )
 				? contribution.postTypes.map( ( postType ) =>
 						String( postType )
@@ -7058,6 +7176,42 @@
 		const normalized = normalizeEditorContribution( contribution );
 		if ( ! core || ! normalized ) {
 			return () => undefined;
+		}
+		if (
+			'preamble' === contribution.placement &&
+			! normalized.modalId
+		) {
+			/* eslint-disable no-console */
+			console.warn(
+				'MdsExtensionRegistry requires modalId for preamble contribution "' +
+					normalized.id +
+					'".'
+			);
+			/* eslint-enable no-console */
+			return () => undefined;
+		}
+		if ( normalized.modalId ) {
+			const duplicate = Object.values(
+				extStore.editorContributions
+			)
+				.flat()
+				.find(
+					( item ) =>
+						item.modalId === normalized.modalId &&
+						( item.owner !== normalized.owner ||
+							item.placement !== normalized.placement ||
+							item.slot !== normalized.slot )
+				);
+			if ( duplicate ) {
+				/* eslint-disable no-console */
+				console.warn(
+					'MdsExtensionRegistry rejected duplicate modal placement for "' +
+						normalized.modalId +
+						'".'
+				);
+				/* eslint-enable no-console */
+				return () => undefined;
+			}
 		}
 		const list = extStore.editorContributions[ core ] || [];
 		const next = list.filter(
@@ -7243,6 +7397,9 @@
 		registerEditorTab,
 		getEditorTabs,
 		subscribeEditorTabs,
+		registerChecklistProvider,
+		getChecklistProviders,
+		subscribeChecklistProviders,
 		registerEditorContribution,
 		getEditorContributions,
 		subscribeEditorContributions,
@@ -7328,19 +7485,22 @@
 	 * @param {*}      root0.renderTab
 	 * @param {*}      root0.children
 	 */
+	function EditorTabRenderer( { renderFn, payload } ) {
+		return renderFn( payload );
+	}
+
 	function EditorTabs( {
 		core,
 		postType,
 		coreTabs = [],
 		initialTabName = '',
 		className = '',
-		activeClass = '',
 		renderContext = {},
+		keepMounted = false,
 		onSelect,
 		renderTab,
 		children,
 	} ) {
-		const TabPanel = wp.components && wp.components.TabPanel;
 		const [ registryVersion, setRegistryVersion ] = useState( 0 );
 		useEffect( () => {
 			if ( ! core ) {
@@ -7399,41 +7559,127 @@
 			return merged;
 		}, [ core, coreTabs, postType, registryVersion ] );
 
+		const resolveInitial = () => {
+			if (
+				initialTabName &&
+				tabs.some( ( entry ) => entry.id === String( initialTabName ) )
+			) {
+				return String( initialTabName );
+			}
+			return tabs.length ? tabs[ 0 ].id : '';
+		};
+		const [ activeId, setActiveId ] = useState( resolveInitial );
+		useEffect( () => {
+			if (
+				tabs.length &&
+				! tabs.some( ( entry ) => entry.id === activeId )
+			) {
+				setActiveId( resolveInitial() );
+			}
+		}, [ tabs, activeId ] );
+
 		const render = typeof renderTab === 'function' ? renderTab : children;
-		if ( ! TabPanel || 'function' !== typeof render ) {
+		if ( 'function' !== typeof render || ! tabs.length ) {
 			return null;
 		}
-		return el(
-			TabPanel,
-			{
-				className,
-				activeClass,
-				initialTabName,
-				onSelect,
-				tabs: tabs.map( ( entry ) => entry.item ),
-			},
-			( wpTab ) => {
-				const id = wpTab && ( wpTab.id || wpTab.name );
-				const entry = tabs.find( ( item ) => item.id === String( id ) );
-				if (
-					entry &&
-					entry.isExtension &&
-					'function' === typeof entry.item.render
-				) {
-					return entry.item.render( {
-						core,
-						postType,
-						tab: entry.item,
-						renderContext,
-					} );
-				}
-				return render( entry ? entry.item : wpTab, {
-					core,
-					postType,
-					isExtension: !! ( entry && entry.isExtension ),
-					renderContext,
-				} );
+		const handleSelect = ( nextId ) => {
+			setActiveId( nextId );
+			if ( 'function' === typeof onSelect ) {
+				onSelect( nextId );
 			}
+		};
+		const renderEntry = ( entry ) => {
+			if (
+				entry &&
+				entry.isExtension &&
+				'function' === typeof entry.item.render
+			) {
+				return el(
+					EditorSlotErrorBoundary,
+					{
+						key: 'boundary:' + entry.id,
+						slot: 'tab:' + entry.id,
+						contributionId: entry.id,
+					},
+					el( EditorTabRenderer, {
+						renderFn: entry.item.render,
+						payload: {
+							core,
+							postType,
+							tab: entry.item,
+							renderContext,
+						},
+					} )
+				);
+			}
+			return render( entry.item, {
+				core,
+				postType,
+				isExtension: !! ( entry && entry.isExtension ),
+				renderContext,
+			} );
+		};
+		const subTabItems = tabs.map( ( entry ) => ( {
+			id: entry.id,
+			label: entry.item.label || entry.item.title || entry.id,
+			ai: !! entry.item.ai,
+			panelId: 'mds-editor-tab-' + entry.id + '-view',
+		} ) );
+		const currentEntry =
+			tabs.find( ( item ) => item.id === activeId ) || tabs[ 0 ];
+
+		return el(
+			'div',
+			{
+				className:
+					'mds-ui-editor-tabs' +
+					( className ? ' ' + className : '' ),
+			},
+			el( SubTabs, {
+				tabs: subTabItems,
+				activeTab: currentEntry ? currentEntry.id : '',
+				onChange: handleSelect,
+				divider: true,
+			} ),
+			el(
+				'div',
+				{ className: 'mds-ui-settings-content' },
+				keepMounted
+					? tabs.map( ( entry ) =>
+							el(
+								'div',
+								{
+									key: entry.id,
+									id: 'mds-editor-tab-' + entry.id + '-view',
+									role: 'tabpanel',
+									'aria-labelledby':
+										'mds-subtab-' + entry.id,
+									hidden:
+										! currentEntry ||
+										entry.id !== currentEntry.id,
+									className: 'mds-ui-editor-tab-pane',
+									'data-mds-tab-id': entry.id,
+								},
+								renderEntry( entry )
+							)
+					  )
+					: currentEntry &&
+						el(
+							'div',
+							{
+								id:
+									'mds-editor-tab-' +
+									currentEntry.id +
+									'-view',
+								role: 'tabpanel',
+								'aria-labelledby':
+									'mds-subtab-' + currentEntry.id,
+								className: 'mds-ui-editor-tab-pane',
+								'data-mds-tab-id': currentEntry.id,
+							},
+							renderEntry( currentEntry )
+						)
+			)
 		);
 	}
 
@@ -7568,6 +7814,619 @@
 						postType,
 						context,
 						slot,
+						renderContext,
+						contribution,
+					} )
+				)
+			)
+		);
+	}
+
+	function PostTypePreambleActions( {
+		core,
+		postType,
+		renderContext = {},
+		previewAction = null,
+		maxVisible = 2,
+	} ) {
+		const [ target, setTarget ] = useState( null );
+		const [ , setRegistryVersion ] = useState( 0 );
+		const actionSlot = postType + '.context-actions';
+
+		useEffect( () => {
+			const wrap = document.querySelector( '#wpbody-content > .wrap' );
+			const addNew = wrap && wrap.querySelector( '.page-title-action' );
+			const headerEnd = wrap && wrap.querySelector( '.wp-header-end' );
+			if ( ! wrap || ! addNew || ! headerEnd ) {
+				return undefined;
+			}
+			const host = document.createElement( 'span' );
+			host.className = 'mds-ui-post-type-preamble-actions';
+			host.setAttribute( 'role', 'toolbar' );
+			host.setAttribute(
+				'aria-label',
+				__( 'Record actions', 'mds-admin-ui' )
+			);
+			addNew.insertAdjacentElement( 'afterend', host );
+			const readiness = document.getElementById(
+				'mds-editor-readiness-strip'
+			);
+			if ( readiness ) {
+				readiness.classList.add( 'is-on-title-row' );
+				host.insertAdjacentElement( 'afterend', readiness );
+			}
+			setTarget( host );
+			return () => host.remove();
+		}, [ postType ] );
+
+		useEffect( () => {
+			return subscribeEditorContributions(
+				core,
+				actionSlot,
+				{ postType, context: 'edit' },
+				() => setRegistryVersion( ( value ) => value + 1 )
+			);
+		}, [ core, actionSlot, postType ] );
+
+		const contributions = getEditorContributions( core, actionSlot, {
+			postType,
+			context: 'edit',
+		} ).filter( ( contribution ) => 'preamble' === contribution.placement );
+		const hasChecklist = Boolean(
+			document.getElementById( 'mds-editor-readiness-strip' )
+		);
+		const hasPreview =
+			previewAction && 'function' === typeof previewAction.onClick;
+		if (
+			! target ||
+			( ! contributions.length && ! hasPreview && ! hasChecklist ) ||
+			! wp.element.createPortal
+		) {
+			return null;
+		}
+		const visible = contributions.slice( 0, maxVisible );
+		const overflow = contributions.slice( maxVisible );
+		const renderContribution = ( contribution ) =>
+			el(
+				EditorSlotErrorBoundary,
+				{ key: contribution.owner + ':' + contribution.id },
+				el( EditorSlotRenderer, {
+					core,
+					postType,
+					context: 'edit',
+					slot: contribution.slot,
+					renderContext,
+					contribution,
+				} )
+			);
+
+		return createPortal(
+			el(
+				Fragment,
+				null,
+				visible.map( renderContribution ),
+				overflow.length > 0 &&
+					el(
+						'details',
+						{ className: 'mds-ui-post-type-preamble-overflow' },
+						el(
+							'summary',
+							{ className: 'page-title-action' },
+							__( 'More…', 'mds-admin-ui' )
+						),
+						el(
+							'div',
+							{ className: 'mds-ui-post-type-preamble-menu' },
+							overflow.map( renderContribution )
+						)
+					),
+				hasChecklist &&
+					el(
+						'a',
+						{
+							href: '#',
+							role: 'button',
+							className: 'page-title-action',
+							onClick: ( event ) => {
+								event.preventDefault();
+								window.dispatchEvent(
+									new CustomEvent(
+										'mds-editor:open-checklist'
+									)
+								);
+							},
+							onKeyDown: ( event ) => {
+								if ( ' ' === event.key ) {
+									event.preventDefault();
+									window.dispatchEvent(
+										new CustomEvent(
+											'mds-editor:open-checklist'
+										)
+									);
+								}
+							},
+						},
+						__( 'Readiness Checklist', 'mds-admin-ui' )
+					),
+				hasPreview &&
+					el(
+						'a',
+						{
+							href: '#',
+							role: 'button',
+							className: 'page-title-action',
+							'aria-disabled': previewAction.disabled
+								? 'true'
+								: undefined,
+							'aria-label':
+								previewAction.ariaLabel ||
+								previewAction.label ||
+								__( 'Live Preview', 'mds-admin-ui' ),
+							onClick: ( event ) => {
+								event.preventDefault();
+								if ( ! previewAction.disabled ) {
+									previewAction.onClick( event );
+								}
+							},
+							onKeyDown: ( event ) => {
+								if ( ' ' === event.key ) {
+									event.preventDefault();
+									if ( ! previewAction.disabled ) {
+										previewAction.onClick( event );
+									}
+								}
+							},
+						},
+						previewAction.label ||
+							__( 'Live Preview', 'mds-admin-ui' )
+					)
+			),
+			target
+		);
+	}
+
+	/**
+	 * Canonical inner workspace for one Release Studio CPT editor.
+	 *
+	 * WordPress title/permalink, artwork, Publish box, and save lifecycle remain
+	 * host-owned. This composition owns contextual actions and the Details tabs.
+	 *
+	 * @param {Object} root0
+	 * @param {string} root0.core
+	 * @param {string} root0.postType
+	 * @param {Object} root0.renderContext
+	 * @param {Array} root0.coreTabs
+	 * @param {string} root0.initialTabName
+	 * @param {Function} root0.onSelect
+	 * @param {Function} root0.renderTab
+	 * @param {string} root0.className
+	 */
+	function PostTypeChecklistDrawer( {
+		core = 'release-studio',
+		postType,
+		renderContext = {},
+	} ) {
+		const [ open, setOpen ] = useState( () => {
+			if ( typeof window === 'undefined' || ! window.location ) {
+				return false;
+			}
+			const params = new URLSearchParams( window.location.search || '' );
+			if ( '1' === params.get( 'mds_open_checklist' ) ) {
+				params.delete( 'mds_open_checklist' );
+				const qs = params.toString();
+				const nextUrl =
+					window.location.pathname +
+					( qs ? '?' + qs : '' ) +
+					( window.location.hash || '' );
+				if ( window.history && window.history.replaceState ) {
+					window.history.replaceState( null, '', nextUrl );
+				}
+				return true;
+			}
+			return false;
+		} );
+		const [ loading, setLoading ] = useState( false );
+		const [ goals, setGoals ] = useState( [] );
+		const [ refreshTick, setRefreshTick ] = useState( 0 );
+		const [ registryVersion, setRegistryVersion ] = useState( 0 );
+
+		useEffect( () => {
+			const strip = document.getElementById(
+				'mds-editor-readiness-strip'
+			);
+			const openDrawer = () => setOpen( true );
+			const onKeyDown = ( event ) => {
+				if ( 'Enter' === event.key || ' ' === event.key ) {
+					event.preventDefault();
+					setOpen( true );
+				}
+			};
+			if ( strip ) {
+				strip.setAttribute( 'role', 'button' );
+				strip.setAttribute( 'tabindex', '0' );
+				strip.setAttribute(
+					'title',
+					__( 'Open Guided Readiness Checklist', 'mds-admin-ui' )
+				);
+				strip.classList.add( 'mds-ui-checklist-trigger' );
+				strip.addEventListener( 'click', openDrawer );
+				strip.addEventListener( 'keydown', onKeyDown );
+			}
+			window.addEventListener( 'mds-editor:open-checklist', openDrawer );
+			return () => {
+				if ( strip ) {
+					strip.removeEventListener( 'click', openDrawer );
+					strip.removeEventListener( 'keydown', onKeyDown );
+				}
+				window.removeEventListener(
+					'mds-editor:open-checklist',
+					openDrawer
+				);
+			};
+		}, [ postType ] );
+
+		useEffect( () => {
+			return subscribeChecklistProviders( core, postType, () =>
+				setRegistryVersion( ( value ) => value + 1 )
+			);
+		}, [ core, postType ] );
+
+		const selectTab = useCallback( ( tabId ) => {
+			setOpen( false );
+			if ( ! tabId ) {
+				return;
+			}
+			window.setTimeout( () => {
+				const btn =
+					document.querySelector(
+						'.mds-ui-editor-tabs #mds-subtab-' + tabId
+					) || document.getElementById( 'mds-subtab-' + tabId );
+				if ( btn ) {
+					btn.click();
+					if ( typeof btn.scrollIntoView === 'function' ) {
+						btn.scrollIntoView( {
+							behavior: 'smooth',
+							block: 'nearest',
+						} );
+					}
+					btn.focus();
+				}
+			}, 60 );
+		}, [] );
+
+		const readinessTierClass = ( pct ) => {
+			if ( pct >= 100 ) {
+				return 'is-tier-100';
+			}
+			if ( pct >= 75 ) {
+				return 'is-tier-75';
+			}
+			if ( pct >= 40 ) {
+				return 'is-tier-40';
+			}
+			return 'is-tier-0';
+		};
+
+		const syncPreambleStrip = useCallback( ( list ) => {
+			const strip = document.getElementById(
+				'mds-editor-readiness-strip'
+			);
+			if ( ! strip || ! Array.isArray( list ) || ! list.length ) {
+				return;
+			}
+			const reqList = list.filter( ( g ) => false !== g.required );
+			const groList = list.filter( ( g ) => false === g.required );
+			const isDone = ( g ) => !! g.done || 'pass' === g.status;
+			const reqDone = reqList.filter( isDone ).length;
+			const reqTotal = reqList.length;
+			const groDone = groList.filter( isDone ).length;
+			const groTotal = groList.length;
+			const reqPct =
+				reqTotal > 0 ? Math.round( ( reqDone / reqTotal ) * 100 ) : 100;
+			const groPct =
+				groTotal > 0 ? Math.round( ( groDone / groTotal ) * 100 ) : 0;
+
+			const reqPill = strip.querySelector(
+				'[data-mds-readiness-kind="required"]'
+			);
+			if ( reqPill && reqTotal > 0 ) {
+				const ok = reqDone >= reqTotal;
+				reqPill.className =
+					'mds-editor-readiness-pill ' + readinessTierClass( reqPct );
+				reqPill.innerHTML =
+					'<span aria-hidden="true">' +
+					( ok ? '&#10003;' : '&#9888;' ) +
+					'</span> ' +
+					__( 'Required', 'mds-admin-ui' ) +
+					' ' +
+					reqPct +
+					'%';
+			}
+			const groPill = strip.querySelector(
+				'[data-mds-readiness-kind="growth"]'
+			);
+			if ( groPill && groTotal > 0 ) {
+				const ok = groDone >= groTotal;
+				groPill.className =
+					'mds-editor-readiness-pill ' + readinessTierClass( groPct );
+				groPill.innerHTML =
+					'<span aria-hidden="true">' +
+					( ok ? '&#10003;' : '&#9733;' ) +
+					'</span> ' +
+					__( 'Growth', 'mds-admin-ui' ) +
+					' ' +
+					groPct +
+					'%';
+			}
+			const tip =
+				reqDone +
+				'/' +
+				reqTotal +
+				' ' +
+				__( 'Required', 'mds-admin-ui' ) +
+				' · ' +
+				groDone +
+				'/' +
+				groTotal +
+				' ' +
+				__( 'Growth', 'mds-admin-ui' ) +
+				' — ' +
+				__( 'Click to open Guided Readiness Checklist', 'mds-admin-ui' );
+			strip.setAttribute( 'title', tip );
+			strip.setAttribute( 'aria-label', tip );
+		}, [] );
+
+		useEffect( () => {
+			let active = true;
+			const providers = getChecklistProviders( core, postType );
+			if ( ! providers.length ) {
+				return undefined;
+			}
+			if ( open ) {
+				setLoading( true );
+			}
+			Promise.allSettled(
+				providers.map( ( provider ) =>
+					Promise.resolve(
+						provider.getGoals( {
+							core,
+							postType,
+							postId: Number(
+								( renderContext && renderContext.postId ) || 0
+							),
+							renderContext,
+							selectTab,
+							closeDrawer: () => setOpen( false ),
+						} )
+					)
+				)
+			)
+				.then( ( results ) => {
+					if ( ! active ) {
+						return;
+					}
+					const collected = [];
+					const seen = new Set();
+					results.forEach( ( res ) => {
+						if (
+							'fulfilled' === res.status &&
+							Array.isArray( res.value )
+						) {
+							res.value.forEach( ( item ) => {
+								if ( ! item || ! item.id || seen.has( item.id ) ) {
+									return;
+								}
+								seen.add( item.id );
+								collected.push( item );
+							} );
+						}
+					} );
+					setGoals( collected );
+					syncPreambleStrip( collected );
+				} )
+				.finally( () => {
+					if ( active ) {
+						setLoading( false );
+					}
+				} );
+			return () => {
+				active = false;
+			};
+		}, [
+			open,
+			core,
+			postType,
+			refreshTick,
+			registryVersion,
+			selectTab,
+			syncPreambleStrip,
+		] );
+
+		if ( ! open ) {
+			return null;
+		}
+		const requiredGoals = goals.filter( ( g ) => false !== g.required );
+		const growthGoals = goals.filter( ( g ) => false === g.required );
+		const typeLabel =
+			'artist' === postType
+				? __( 'Artist', 'mds-admin-ui' )
+				: 'label' === postType
+				? __( 'Label', 'mds-admin-ui' )
+				: __( 'Release', 'mds-admin-ui' );
+
+		return el(
+			DrawerShell,
+			{
+				isOpen: true,
+				onClose: () => setOpen( false ),
+				title: typeLabel + ' ' + __( 'Readiness Checklist', 'mds-admin-ui' ),
+				subtitle: __(
+					'Step-by-step guidance to prepare, distribute, and grow this record.',
+					'mds-admin-ui'
+				),
+				side: 'right',
+				width: 'clamp(480px, 28vw, 920px)',
+				loading,
+				headerActions: el(
+					ActionButton,
+					{
+						intent: 'secondary',
+						density: 'compact',
+						disabled: loading,
+						onClick: () => setRefreshTick( ( n ) => n + 1 ),
+					},
+					__( 'Refresh', 'mds-admin-ui' )
+				),
+			},
+			el(
+				'div',
+				{ className: 'mds-ui-checklist-drawer-body' },
+				requiredGoals.length > 0 &&
+					el( GoalsCard, {
+						title: __(
+							'Required to Publish & Distribute',
+							'mds-admin-ui'
+						),
+						subtitle: __(
+							'Complete these essentials so your record is ready for streaming platforms and catalogs.',
+							'mds-admin-ui'
+						),
+						goals: requiredGoals,
+					} ),
+				growthGoals.length > 0 &&
+					el( GoalsCard, {
+						title: __(
+							'Recommended for Growth & Revenue',
+							'mds-admin-ui'
+						),
+						subtitle: __(
+							'Complete these steps to promote your release, engage fans, and earn revenue.',
+							'mds-admin-ui'
+						),
+						goals: growthGoals,
+						style: { marginTop: '16px' },
+					} ),
+				! loading &&
+					! goals.length &&
+					el(
+						'p',
+						{ className: 'description' },
+						__(
+							'No checklist goals are registered for this record yet.',
+							'mds-admin-ui'
+						)
+					)
+			)
+		);
+	}
+
+	function PostTypeEditorWorkspace( {
+		core = 'release-studio',
+		postType,
+		renderContext = {},
+		previewAction = null,
+		coreTabs = [],
+		initialTabName = '',
+		onSelect,
+		renderTab,
+		className = '',
+	} ) {
+		return el(
+			'section',
+			{
+				className:
+					'mds-ui-post-type-editor-workspace' +
+					( className ? ' ' + className : '' ),
+				'data-post-type': postType,
+			},
+			el( PostTypePreambleActions, {
+				core,
+				postType,
+				renderContext,
+				previewAction,
+			} ),
+			el( PostTypeChecklistDrawer, {
+				core,
+				postType,
+				renderContext,
+			} ),
+			el(
+				EditorTabs,
+				{
+					core,
+					postType,
+					coreTabs,
+					initialTabName,
+					renderContext,
+					keepMounted: true,
+					onSelect,
+					renderTab,
+					className:
+						'mds-ui-post-type-editor-tabs mds-release-tabs',
+				}
+			)
+		);
+	}
+
+	function PostTypeInfoExtensions( {
+		core = 'release-studio',
+		postType,
+		renderContext = {},
+	} ) {
+		const [ , setRegistryVersion ] = useState( 0 );
+		const extensionSlot = postType + '.info.extensions';
+		const readinessSlot = postType + '.readiness';
+		useEffect( () => {
+			const unsubscribe = [
+				subscribeEditorContributions(
+					core,
+					extensionSlot,
+					{ postType, context: 'edit' },
+					() => setRegistryVersion( ( value ) => value + 1 )
+				),
+				subscribeEditorContributions(
+					core,
+					readinessSlot,
+					{ postType, context: 'edit' },
+					() => setRegistryVersion( ( value ) => value + 1 )
+				),
+			];
+			return () => unsubscribe.forEach( ( fn ) => fn() );
+		}, [ core, extensionSlot, readinessSlot, postType ] );
+		const contributions = [
+			...getEditorContributions( core, extensionSlot, {
+				postType,
+				context: 'edit',
+			} ),
+			...getEditorContributions( core, readinessSlot, {
+				postType,
+				context: 'edit',
+			} ),
+		];
+		if ( ! contributions.length ) {
+			return null;
+		}
+		return contributions.map( ( contribution ) =>
+			el(
+				StandardCard,
+				{
+					key: contribution.owner + ':' + contribution.id,
+					title:
+						contribution.title ||
+						contribution.label ||
+						( contribution.owner
+							? contribution.owner + ': ' + contribution.id
+							: __( 'Additional Details', 'mds-admin-ui' ) ),
+					className: 'mds-ui-post-type-extension-card',
+				},
+				el(
+					EditorSlotErrorBoundary,
+					null,
+					el( EditorSlotRenderer, {
+						core,
+						postType,
+						context: 'edit',
+						slot: contribution.slot,
 						renderContext,
 						contribution,
 					} )
@@ -7990,14 +8849,11 @@
 						),
 						g.href &&
 							el(
-								'a',
+								LinkButton,
 								{
 									href: g.href,
-									className:
-										'button button-small ' +
-										( isDone
-											? 'button-secondary'
-											: 'button-primary' ),
+									intent: isDone ? 'secondary' : 'primary',
+									density: 'condensed',
 								},
 								g.actionLabel ||
 									( isDone
@@ -8007,14 +8863,10 @@
 						! g.href &&
 							g.onAction &&
 							el(
-								'button',
+								ActionButton,
 								{
-									type: 'button',
-									className:
-										'button button-small ' +
-										( isDone
-											? 'button-secondary'
-											: 'button-primary' ),
+									intent: isDone ? 'secondary' : 'primary',
+									density: 'condensed',
 									onClick: g.onAction,
 								},
 								g.actionLabel ||
@@ -11695,6 +12547,7 @@
 		SettingsShell,
 		WorkspaceShell,
 		StandardCard,
+		DetailCard,
 		DataViewWorkspace,
 		CollectionView,
 		DataViewActionMenu,
@@ -11713,6 +12566,8 @@
 		DashboardNoticeCenter,
 		DashboardFrame,
 		EditorTabs,
+		PostTypeEditorWorkspace,
+		PostTypeInfoExtensions,
 		EditorSlot,
 		KpiGrid,
 		KpiCard,

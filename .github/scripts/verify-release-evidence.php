@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-$repo = dirname( __DIR__, 2 );
-$file = $repo . '/.agents/release-evidence.json';
+$repo      = dirname( __DIR__, 2 );
+$file      = $repo . '/.agents/release-evidence.json';
 $arguments = getopt( '', array( 'plugin:', 'version:' ) );
 if ( ! is_file( $file ) ) {
 	fwrite( STDERR, "ERROR: Missing .agents/release-evidence.json.\n" );
 	exit( 1 );
 }
-$raw = file_get_contents( $file );
+$raw      = file_get_contents( $file );
 $evidence = is_string( $raw ) ? json_decode( $raw, true ) : null;
 if ( ! is_array( $evidence ) || 1 !== (int) ( $evidence['schema_version'] ?? 0 ) ) {
 	fwrite( STDERR, "ERROR: Invalid release evidence schema.\n" );
@@ -92,4 +92,4 @@ if ( 'passed' !== (string) ( $evidence['artifact']['rehearsal']['status'] ?? '' 
 	exit( 1 );
 }
 
-echo "Release evidence verified for " . (string) ( $evidence['plugin'] ?? '' ) . ' ' . (string) ( $evidence['version'] ?? '' ) . PHP_EOL;
+echo 'Release evidence verified for ' . (string) ( $evidence['plugin'] ?? '' ) . ' ' . (string) ( $evidence['version'] ?? '' ) . PHP_EOL;

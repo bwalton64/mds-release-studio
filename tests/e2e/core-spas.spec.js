@@ -229,7 +229,7 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 			.then( ( box ) => box.height );
 		await expect(
 			page.locator( '.mds-ui-header-navigation__trigger' )
-		).toHaveCount( 8 );
+		).toHaveCount( 7 );
 		await page
 			.locator( '.mds-ui-header-navigation__group' )
 			.first()
@@ -249,7 +249,7 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 			{ waitUntil: 'domcontentloaded' }
 		);
 		await expect( page.locator( 'body' ) ).toHaveClass(
-			/mds-ui-native-screen-frame-host/
+			/mds-ui-post-type-frame-host/
 		);
 		expect(
 			await page
@@ -259,25 +259,25 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 				)
 		).not.toBe( 'rgba(0, 0, 0, 0)' );
 		await expect(
-			page.locator( '.mds-ui-classic-screen-header' )
+			page.locator( '.mds-ui-post-type-header' )
 		).toBeVisible();
 		const classicHeight = await page
-			.locator( '.mds-ui-classic-screen-header' )
+			.locator( '.mds-ui-post-type-header' )
 			.boundingBox()
 			.then( ( box ) => box.height );
 		expect( Math.abs( pageShellHeight - classicHeight ) ).toBeLessThanOrEqual(
 			2
 		);
 		const brandLogo = page.locator(
-			'.mds-ui-classic-screen-header__logo svg'
+			'.mds-ui-post-type-header__logo svg'
 		);
 		await expect( brandLogo ).toBeVisible();
 		const logoColors = await page.evaluate( () => {
 			const title = document.querySelector(
-				'.mds-ui-classic-screen-header__title'
+				'.mds-ui-post-type-header__title'
 			);
 			const path = document.querySelector(
-				'.mds-ui-classic-screen-header__logo path'
+				'.mds-ui-post-type-header__logo path'
 			);
 			return {
 				path: path ? getComputedStyle( path ).fill : '',
@@ -302,7 +302,7 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 				waitUntil: 'domcontentloaded',
 			} );
 			await expect(
-				page.locator( '.mds-ui-classic-screen-header' )
+				page.locator( '.mds-ui-post-type-header' )
 			).toBeVisible();
 			if ( route.includes( 'edit-tags.php' ) ) {
 				const termEditorLink = page.locator(
@@ -311,7 +311,7 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 				if ( ( await termEditorLink.count() ) > 0 ) {
 					await termEditorLink.first().click();
 					await expect(
-						page.locator( '.mds-ui-classic-screen-header' )
+						page.locator( '.mds-ui-post-type-header' )
 					).toBeVisible();
 				}
 			}
@@ -346,7 +346,7 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 		const menuParity = await page.evaluate( () => {
 			const header = [
 				...document.querySelectorAll(
-					'.mds-ui-classic-screen-header .mds-ui-header-navigation > .mds-ui-classic-screen-header__link, .mds-ui-classic-screen-header .mds-ui-header-navigation > .mds-ui-header-navigation__group > summary'
+					'.mds-ui-post-type-header .mds-ui-header-navigation > .mds-ui-post-type-header__link, .mds-ui-post-type-header .mds-ui-header-navigation > .mds-ui-header-navigation__group > summary'
 				),
 			].map( ( link ) => ( {
 				label: link.textContent.trim(),
@@ -370,37 +370,31 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 			'Releases',
 			'Artists',
 			'Labels',
-			'Manage',
+			'Attributes',
 			'Tools',
-			'Add-ons',
 			'Settings',
 		] );
 		const manageMenu = page
 			.locator( '.mds-ui-header-navigation__group' )
-			.filter( { hasText: 'Manage' } );
+			.filter( { hasText: 'Attributes' } );
 		await manageMenu.locator( 'summary' ).click();
 		await expect(
 			manageMenu.locator( '.mds-ui-header-navigation__item' )
 		).toHaveText( [ 'Types', 'Formats', 'Tags' ] );
-		const addonsMenu = page
-			.locator( '.mds-ui-header-navigation__group' )
-			.filter( { hasText: 'Add-ons' } );
-		await addonsMenu.locator( 'summary' ).click();
-		await expect(
-			addonsMenu.locator( '.mds-ui-header-navigation__item' )
-		).toContainText( [ 'Backstage Toolkit', 'Campaigns' ] );
 		await expect(
 			page.locator( '.mds-ui-header-navigation__group[open]' )
 		).toHaveCount( 1 );
-		await page
+		const toolsMenu = page
 			.locator( '.mds-ui-header-navigation__group' )
-			.filter( { hasText: 'Tools' } )
-			.locator( 'summary' )
-			.click();
+			.filter( { hasText: 'Tools' } );
+		await toolsMenu.locator( 'summary' ).click();
+		await expect(
+			toolsMenu.locator( '.mds-ui-header-navigation__item' )
+		).toContainText( [ 'Campaigns' ] );
 		await expect(
 			page.locator( '.mds-ui-header-navigation__group[open]' )
 		).toHaveCount( 1 );
-		await expect( addonsMenu ).not.toHaveAttribute( 'open', '' );
+		await expect( manageMenu ).not.toHaveAttribute( 'open', '' );
 		await page.goto(
 			'http://bgw-dev.local/wp-admin/post.php?post=70&action=edit',
 			{ waitUntil: 'domcontentloaded' }
@@ -412,14 +406,33 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 			await artistTakeOver.click();
 		}
 		await expect(
-			page.locator( '.mds-artist-section-stack:visible' )
-		).toHaveCount( 2 );
+			page.locator( '#mds_artist_details .mds-ui-post-type-editor-workspace' )
+		).toBeVisible();
+		await expect(
+			page.locator(
+				'#mds_artist_details .mds-ui-post-type-editor-tabs > .mds-ui-subtabs [role="tab"]'
+			)
+		).toHaveText( [
+			'Info',
+			/Discography/,
+			'Rights & Identity',
+			'Commerce',
+			'Campaign',
+			'Press Kit & Links',
+		] );
 		await expect( page.locator( '.mds-ui-settings-deck' ) ).toHaveCount( 0 );
 		await expect(
 			page.locator(
-				'.mds-artist-section-stack:visible > .mds-ui-settings-section'
-			)
-		).toHaveCount( 5 );
+				'#mds_artist_details .mds-ui-standard-card:visible'
+			).first()
+		).toBeVisible();
+		const sideBoxes = await page
+			.locator( '#side-sortables > .postbox:visible' )
+			.evaluateAll( ( boxes ) => boxes.map( ( box ) => box.id ) );
+		expect( sideBoxes.slice( 0, 2 ) ).toEqual( [
+			'postimagediv',
+			'submitdiv',
+		] );
 		await page.goto(
 			'http://bgw-dev.local/wp-admin/edit.php?post_type=label',
 			{ waitUntil: 'domcontentloaded' }
@@ -429,7 +442,23 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 			.filter( { hasText: 'Musty Dungeon Studios' } )
 			.click();
 		await expect(
-			page.locator( '#mds-label-editor-root .mds-ui-settings-table' )
+			page.locator( '#mds_label_details .mds-ui-post-type-editor-workspace' )
+		).toBeVisible();
+		await expect(
+			page.locator(
+				'#mds_label_details .mds-ui-post-type-editor-tabs > .mds-ui-subtabs [role="tab"]'
+			)
+		).toHaveText( [
+			'Info',
+			/Roster & Catalog/,
+			'Identifier Pools',
+			'Campaign',
+		] );
+		await expect(
+			page.locator( '#mds_label_identity, #mds_label_biography' )
+		).toHaveCount( 0 );
+		await expect(
+			page.locator( '#mds-label-editor-root .mds-ui-settings-table' ).first()
 		).toBeVisible( { timeout: 15000 } );
 		expect(
 			await page.locator( '#title' ).evaluate(
@@ -449,31 +478,6 @@ test( 'Release Studio General uses SettingsTable', async ( { browser } ) => {
 				};
 			} );
 		expect( labelSectionTypography ).toEqual( settingsSectionTypography );
-		const readiness = page.locator( '#mds-editor-readiness-strip' );
-		await expect( readiness ).toHaveClass( /is-on-title-row/ );
-		await expect(
-			readiness.locator( '.mds-editor-readiness-pill' )
-		).toHaveText( [ /Logo/, /Bio/, /Website/ ] );
-		expect(
-			await readiness.evaluate(
-				( strip ) => strip.parentElement.classList.contains( 'wrap' )
-			)
-		).toBe( true );
-		await page.goto(
-			'http://bgw-dev.local/wp-admin/admin.php?page=mds-release-addons',
-			{ waitUntil: 'domcontentloaded' }
-		);
-		await expect( page.locator( '.mds-ui-header' ) ).toBeVisible();
-		await expect( page.locator( '.mds-ui-standard-card' ) ).toHaveCount(
-			2
-		);
-		await page.goto(
-			'http://bgw-dev.local/wp-admin/admin.php?page=mds-backstage-toolkit',
-			{ waitUntil: 'domcontentloaded' }
-		);
-		await expect( page.locator( '.mds-ui-header-title' ) ).toHaveText(
-			'Backstage Toolkit'
-		);
 		await context.close();
 	} finally {
 		runHelper( [ 'cleanup' ] );

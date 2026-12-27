@@ -19,10 +19,7 @@
 		const nodes = navigation[ 'release-studio' ] || [];
 		const node = nodes.find( ( item ) => item.id === group );
 		const items = node && Array.isArray( node.items ) ? node.items : [];
-		const title =
-			'manage' === group
-				? __( 'Manage', 'mds-release-studio' )
-				: __( 'Add-ons', 'mds-release-studio' );
+		const title = __( 'Attributes', 'mds-release-studio' );
 		return el(
 			PageShell,
 			{
@@ -31,10 +28,7 @@
 				env: config.env,
 				iconSvg: config.iconSvg,
 				navigationScope: 'release-studio',
-				navigationActiveSlug:
-					'manage' === group
-						? 'mds-release-manage'
-						: 'mds-release-addons',
+				navigationActiveSlug: 'mds-release-manage',
 			},
 			el(
 				'div',

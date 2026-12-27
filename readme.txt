@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.2.4
+Stable tag: 3.3.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -66,6 +66,12 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
+= 3.3.0 =
+* Rebuilt the Release Studio Dashboard into a focused, layman-first workspace with all-entity Needs Attention (Releases, Artists, Labels), Jump-to-Record search, conditional Upcoming Releases, and a clean PageShell header.
+* Overhauled Release, Artist, and Label CPT editors using unified SDK StandardCard, SettingsTable, SubmenuToolbar, ActionButton, and LinkButton components with full ISWC support.
+* Renamed the Manage menu group to Attributes and retired the redundant Add-ons navigation group.
+* Enhanced ReadinessEvaluator with unified Required and Growth summaries across Releases, Artists, and Labels.
+
 = 3.2.4 =
 * Fixed: Made proxied Help tray topic cards show useful descriptions and authoritative documentation excerpts consistently, with safe fallback when relay transport is unavailable.
 = 3.2.3 =

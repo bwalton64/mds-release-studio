@@ -1,7 +1,7 @@
 const { test, expect } = require( '@playwright/test' );
 const { runSuiteHelper } = require( './helpers/localwp-env' );
 
-test( 'About Release uses the persisted settings section deck', async ( {
+test( 'Post type editor workspaces use fixed detail cards', async ( {
 	browser,
 } ) => {
 	test.setTimeout( 240000 );
@@ -29,7 +29,7 @@ test( 'About Release uses the persisted settings section deck', async ( {
 			'http://bgw-dev.local/wp-admin/post.php?post=92&action=edit',
 			{ waitUntil: 'domcontentloaded' }
 		);
-		await page.getByRole( 'tab', { name: 'About Release' } ).click();
+		await page.getByRole( 'tab', { name: 'Info' } ).click();
 		await expect(
 			page
 				.locator( 'iframe#content_ifr' )
@@ -41,14 +41,10 @@ test( 'About Release uses the persisted settings section deck', async ( {
 		).toHaveCount( 0 );
 		await expect( page.locator( '.mds-ui-tip-btn' ) ).not.toHaveCount( 0 );
 
-		const deck = page.locator( '.mds-ui-settings-deck' ).first();
 		const section = page
-			.locator( '.mds-ui-settings-section-card' )
+			.locator( '.mds-ui-detail-card' )
 			.filter( { hasText: 'Label & Distribution' } );
-		await expect( deck ).toBeVisible();
-		await expect( page.locator( '.mds-ui-settings-deck' ) ).toHaveCount(
-			1
-		);
+		await expect( page.locator( '.mds-ui-settings-deck' ) ).toHaveCount( 0 );
 		await expect( section ).toBeVisible();
 		await expect(
 			page.getByRole( 'tab', { name: 'Copyright' } )
@@ -87,104 +83,41 @@ test( 'About Release uses the persisted settings section deck', async ( {
 			} );
 		} );
 		await expect(
-			deck
-				.locator( '.mds-ui-settings-section-card' )
+			page
+				.locator( '.mds-ui-detail-card' )
 				.filter( { hasText: 'Rights & Ownership' } )
 				.getByTestId( 'release.rights-ownership' )
 		).toHaveText( 'release-studio:release:edit:92' );
 		await expect(
-			deck
-				.locator( '.mds-ui-settings-section-card' )
+			page
+				.locator( '.mds-ui-detail-card' )
 				.filter( { hasText: 'Industry Codes' } )
 				.getByTestId( 'release.research' )
 		).toHaveText( 'release-studio:release:edit:92' );
 		await page.getByRole( 'tab', { name: 'Store & Buy Links' } ).click();
 		await expect(
 			page
-				.locator( '.mds-ui-settings-section-card' )
+				.locator( '.mds-ui-detail-card' )
 				.filter( { hasText: 'Purchase Formats' } )
 				.getByTestId( 'release.store-buy-links' )
 		).toHaveText( 'release-studio:release:edit:92' );
-		await page.getByRole( 'tab', { name: 'About Release' } ).click();
+		await page.getByRole( 'tab', { name: 'Info' } ).click();
 		await expect(
-			deck.locator( '.mds-ui-settings-section-card' )
+			page.locator( '.mds-release-detail-stack .mds-ui-detail-card' )
 		).toHaveCount( 7 );
-		await expect( deck.locator( '#content' ) ).toBeHidden();
-		await expect(
-			deck.locator( '[aria-label^="Reorder Release Description"]' )
-		).toBeVisible();
+		await expect( page.locator( '#content' ) ).toBeHidden();
 
 		await page.getByRole( 'button', { name: 'Screen Options' } ).click();
-		await expect(
-			page.locator( '.mds-ui-settings-visible-sections' )
-		).toHaveCount( 0 );
-		await expect(
-			page.getByText( 'Section Order', { exact: true } )
-		).toHaveCount( 0 );
-		await expect(
-			page.getByRole( 'button', { name: 'Collapse All' } )
-		).toHaveCount( 0 );
-		await expect(
-			section.getByRole( 'button', {
-				name: /Reorder Label & Distribution/,
-			} )
-		).toBeVisible();
+		await expect( page.locator( '.mds-ui-settings-section-card' ) ).toHaveCount( 0 );
 		await expect(
 			page.getByRole( 'heading', {
 				name: 'Label & Distribution',
 				exact: true,
 			} )
 		).toHaveCSS( 'font-weight', '700' );
-		await page.locator( 'input[name="screen_columns"][value="1"]' ).check();
-		await expect(
-			deck.locator( '.mds-ui-settings-deck-grid' )
-		).toHaveAttribute( 'aria-busy', 'false' );
-		await expect(
-			deck.locator( '.mds-ui-settings-deck-grid' )
-		).toHaveClass( /cols-1/ );
-
-		await page.reload( { waitUntil: 'domcontentloaded' } );
-		await page.getByRole( 'tab', { name: 'About Release' } ).click();
-		await expect(
-			deck.locator( '.mds-ui-settings-deck-grid' )
-		).toHaveClass( /cols-1/ );
-
-		await page.getByRole( 'button', { name: 'Screen Options' } ).click();
-		await page.getByRole( 'button', { name: 'Reset Layout' } ).click();
-		await expect(
-			deck.locator( '.mds-ui-settings-deck-grid' )
-		).toHaveClass( /cols-2/ );
-
-		const identityCard = deck
-			.locator( '.mds-ui-settings-section-card' )
-			.first();
-		const identityHandle = identityCard.locator(
-			'.mds-ui-settings-section-grip'
-		);
-		const handles = deck.locator( '.mds-ui-settings-section-grip' );
-		const initialOrder = await handles.evaluateAll( ( items ) =>
-			items.map( ( item ) => item.getAttribute( 'aria-label' ) )
-		);
-		await identityHandle.focus();
-		await identityHandle.press( 'ArrowDown' );
-		await expect
-			.poll( () =>
-				handles.evaluateAll( ( items ) =>
-					items.map( ( item ) => item.getAttribute( 'aria-label' ) )
-				)
-			)
-			.not.toEqual( initialOrder );
-		await page.getByRole( 'button', { name: 'Reset Layout' } ).click();
-
 		await page.setViewportSize( { width: 782, height: 900 } );
-		await expect(
-			section.locator( '.mds-ui-settings-section-grip' )
-		).toHaveCount( 0 );
-		await expect( section ).not.toHaveAttribute( 'draggable', 'true' );
 		const overflow = await page.evaluate(
-			() =>
-				document.querySelector( '.mds-ui-settings-deck' ).scrollWidth >
-				document.querySelector( '.mds-ui-settings-deck' ).clientWidth
+			() => document.documentElement.scrollWidth > document.documentElement.clientWidth
 		);
 		expect( overflow ).toBe( false );
 
@@ -220,10 +153,12 @@ test( 'About Release uses the persisted settings section deck', async ( {
 		);
 		const artistStack = page.locator( '.mds-artist-section-stack:visible' );
 		await expect(
-			artistStack.locator( '> .mds-ui-settings-section' )
+			artistStack.locator(
+				'> .mds-artist-section.mds-ui-detail-card:visible'
+			)
 		).toHaveCount( 4 );
 		await expect(
-			artistStack.locator( '.mds-ui-settings-section-head h2' )
+			artistStack.locator( '.mds-ui-detail-card-title' )
 		).toHaveText( [
 			'Biography',
 			'Label',

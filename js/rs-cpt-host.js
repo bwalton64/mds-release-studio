@@ -1,251 +1,273 @@
 /**
- * Links record editors to companion workspaces.
- * @param {Object} wp WordPress global APIs.
+ * Ensures the Readiness Checklist stays at the end of the CPT preamble row
+ * and registers core Release, Artist, and Label checklist goals for the
+ * guided Readiness Drawer.
  */
 ( function ( wp ) {
 	'use strict';
 
-	if (
-		! wp ||
-		! wp.element ||
-		! window.MdsAdminUi ||
-		! window.mdsRsCptHost
-	) {
-		return;
-	}
+	const __ = wp && wp.i18n && wp.i18n.__ ? wp.i18n.__ : ( text ) => text;
 
-	const { createElement: el } = wp.element;
-	const __ = wp.i18n && wp.i18n.__ ? wp.i18n.__ : ( text ) => text;
-	const cfg = window.mdsRsCptHost;
-	const registry = window.MdsExtensionRegistry;
-	let root;
-
-	function workspaceLinks() {
-		const toolkit =
-			registry && typeof registry.getToolkitConfig === 'function'
-				? registry.getToolkitConfig( 'release-studio' )
-				: null;
-		if ( ! toolkit || ! Object.keys( toolkit ).length ) {
-			return [];
-		}
-
-		const namespaces =
-			Array.isArray( cfg.modalHosts ) && cfg.modalHosts.length
-				? cfg.modalHosts
-				: [ 'release-studio' ];
-		const canReadModals =
-			registry && typeof registry.getCptModals === 'function';
-		const modals = canReadModals
-			? namespaces.reduce(
-					( list, namespace ) =>
-						list.concat(
-							registry.getCptModals( namespace, cfg.postType ) || []
-						),
-					[]
-			  )
-			: [];
-		const links = [];
-		let needsCompatibility = ! canReadModals;
-		modals.forEach( ( modal, index ) => {
-			let href = modal && modal.workspaceUrl;
-			if ( typeof href === 'function' ) {
-				try {
-					href = href( {
-						postId: cfg.postId,
-						postType: cfg.postType,
-						postTitle: cfg.postTitle,
-					} );
-				} catch ( error ) {
-					if (
-						window.console &&
-						typeof window.console.error === 'function'
-					) {
-						window.console.error(
-							'MDS record workspace URL failed:',
-							modal.id,
-							error
-						);
-					}
-					links.push( {
-						key: 'workspace-error-' + index,
-						error: true,
-						message:
-							( modal.label ||
-								modal.id ||
-								__( 'Workspace', 'mds-release-studio' ) ) +
-							': ' +
-							__(
-								'Could not open this workspace. Use the Toolkit link if available, or contact the plugin provider.',
-								'mds-release-studio'
-							),
-					} );
-					href = '';
-				}
-			}
-			if ( typeof href !== 'string' || ! href ) {
-				needsCompatibility = true;
-				return;
-			}
-			if ( ! links.some( ( link ) => link.href === href ) ) {
-				links.push( {
-					href,
-					label:
-						modal.label ||
-						modal.group ||
-						__( 'Workspace', 'mds-release-studio' ),
-				} );
-			}
-		} );
-
-		const legacy = window.MdsStudioRegistry;
-		if (
-			legacy &&
-			typeof legacy.getSections === 'function' &&
-			legacy.getSections( cfg.postType ).length
-		) {
-			needsCompatibility = true;
-		}
-		if ( needsCompatibility ) {
-			if ( toolkit.recordWorkspaceUrl ) {
-				if (
-					! links.some(
-						( link ) => link.href === toolkit.recordWorkspaceUrl
-					)
-				) {
-					links.push( {
-						href: toolkit.recordWorkspaceUrl,
-						label:
-							toolkit.triggerLabel ||
-							toolkit.title ||
-							__( 'Toolkit', 'mds-release-studio' ),
-					} );
-				}
-			} else {
-				links.push( {
-					message: cfg.postId
-						? __(
-								'Update the Toolkit provider to access legacy record workspaces.',
-								'mds-release-studio'
-						  )
-						: __(
-								'Save this record to access its workspaces.',
-								'mds-release-studio'
-						  ),
-				} );
-			}
-		}
-		return links;
-	}
-
-	function linkElements( links, className ) {
-		return links.map( ( link ) =>
-			link.message
-				? el(
-						'span',
-						{
-							key: link.key || 'workspace-notice',
-							role: link.error ? 'alert' : undefined,
-						},
-						link.message
-				  )
-				: el(
-						'a',
-						{ key: link.href, className, href: link.href },
-						link.label
-				  )
-		);
-	}
-
-	function renderHeader() {
-		const links = workspaceLinks();
-		const anchor =
-			document.querySelector( '.wrap .page-title-action' ) ||
-			document.querySelector( '.wrap h1' );
-		if ( ! anchor ) {
+	function placeReadinessInPreamble() {
+		const strip = document.getElementById( 'mds-editor-readiness-strip' );
+		const wrap = document.querySelector( '#wpbody-content > .wrap' );
+		if ( ! strip || ! wrap ) {
 			return;
 		}
-		let host = document.getElementById( 'mds-rs-cpt-host-mount' );
-		if ( ! host ) {
-			host = document.createElement( 'span' );
-			host.id = 'mds-rs-cpt-host-mount';
-			anchor.insertAdjacentElement( 'afterend', host );
-			root = wp.element.createRoot ? wp.element.createRoot( host ) : null;
-		}
-		const app = el(
-			'span',
-			null,
-			linkElements( links, 'page-title-action' )
+		const preamble = wrap.querySelector(
+			'.mds-ui-post-type-preamble-actions'
 		);
-		if ( root ) {
-			root.render( app );
-		} else {
-			wp.element.render( app, host );
+		const addNew = wrap.querySelector( '.page-title-action' );
+		const anchor = preamble || addNew;
+		if ( anchor ) {
+			strip.classList.add( 'is-on-title-row' );
+			anchor.insertAdjacentElement( 'afterend', strip );
 		}
 	}
 
-	function subscribe( callback ) {
-		const unsubscribers = [];
-		[ registry, window.MdsStudioRegistry ].forEach( ( source ) => {
-			if ( source && typeof source.subscribe === 'function' ) {
-				unsubscribers.push( source.subscribe( callback ) );
-			}
-		} );
-		return () =>
-			unsubscribers.forEach(
-				( unsubscribe ) => unsubscribe && unsubscribe()
-			);
+	function readEditorContent() {
+		if ( window.tinymce && window.tinymce.get( 'content' ) ) {
+			return String( window.tinymce.get( 'content' ).getContent( { format: 'text' } ) || '' ).trim();
+		}
+		const ta = document.getElementById( 'content' );
+		return ta ? String( ta.value || '' ).replace( /<[^>]*>/g, '' ).trim() : '';
 	}
 
-	function WorkspacePanel() {
-		const { useEffect, useState } = wp.element;
-		const [ links, setLinks ] = useState( workspaceLinks );
-		useEffect( () => subscribe( () => setLinks( workspaceLinks() ) ), [] );
-		return el( 'div', null, linkElements( links, 'button' ) );
+	function hasFeaturedImage() {
+		const thumb = document.getElementById( '_thumbnail_id' );
+		return Boolean( thumb && parseInt( thumb.value, 10 ) > 0 );
+	}
+
+	function hasTitle() {
+		const titleEl = document.getElementById( 'title' );
+		return Boolean( titleEl && String( titleEl.value || '' ).trim() );
+	}
+
+	function focusElement( id, closeDrawer ) {
+		if ( typeof closeDrawer === 'function' ) {
+			closeDrawer();
+		}
+		window.setTimeout( () => {
+			const el = document.getElementById( id );
+			if ( el ) {
+				if ( typeof el.scrollIntoView === 'function' ) {
+					el.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+				}
+				if ( typeof el.focus === 'function' ) {
+					el.focus();
+				}
+			}
+		}, 60 );
+	}
+
+	function registerCoreChecklists() {
+		const registry =
+			( window.MdsAdminUi && window.MdsAdminUi.ExtensionRegistry ) ||
+			window.MdsExtensionRegistry;
+		if (
+			! registry ||
+			typeof registry.registerChecklistProvider !== 'function'
+		) {
+			return;
+		}
+
+		registry.registerChecklistProvider( 'release-studio', {
+			id: 'rs-core-release-goals',
+			owner: 'release-studio',
+			postTypes: [ 'release' ],
+			order: 10,
+			getGoals: ( { selectTab, closeDrawer } ) => {
+				const upcInput = document.querySelector( 'input[name="upc_ean"]' );
+				const artistInput = document.querySelector( 'input[name="artist_id"]' );
+				const tracklistInput = document.querySelector( 'input[name="mds_rs_tracklist_json"]' );
+				const streamInputs = Array.from( document.querySelectorAll( 'input[name="mds_streaming_url[]"]' ) );
+				const buyInputs = Array.from( document.querySelectorAll( 'input[name="mds_buy_now_url[]"]' ) );
+				let trackCount = 0;
+				if ( tracklistInput && tracklistInput.value ) {
+					try {
+						const parsed = JSON.parse( tracklistInput.value );
+						if ( Array.isArray( parsed ) ) {
+							trackCount = parsed.filter( ( row ) => row && String( row.title || '' ).trim() ).length;
+						}
+					} catch ( e ) {
+						trackCount = 0;
+					}
+				}
+				return [
+					{
+						id: 'rs-release-title',
+						label: __( 'Add a release title', 'mds-release-studio' ),
+						hint: __( 'The album, EP, or single title shown on streaming platforms and fan pages.', 'mds-release-studio' ),
+						done: hasTitle(),
+						required: true,
+						actionLabel: __( 'Edit Title', 'mds-release-studio' ),
+						onAction: () => focusElement( 'title', closeDrawer ),
+					},
+					{
+						id: 'rs-release-artwork',
+						label: __( 'Upload cover artwork', 'mds-release-studio' ),
+						hint: __( 'Square cover art is required by streaming platforms and your release page.', 'mds-release-studio' ),
+						done: hasFeaturedImage(),
+						required: true,
+						actionLabel: __( 'Set Artwork', 'mds-release-studio' ),
+						onAction: () => focusElement( 'postimagediv', closeDrawer ),
+					},
+					{
+						id: 'rs-release-upc',
+						label: __( 'Enter barcode (UPC / EAN)', 'mds-release-studio' ),
+						hint: __( 'Uniquely identifies your release across stores, charts, and music databases.', 'mds-release-studio' ),
+						done: Boolean( upcInput && String( upcInput.value || '' ).trim() ),
+						required: true,
+						actionLabel: __( 'Open Info', 'mds-release-studio' ),
+						onAction: () => selectTab( 'info' ),
+					},
+					{
+						id: 'rs-release-artist',
+						label: __( 'Link a Primary Artist', 'mds-release-studio' ),
+						hint: __( 'Connects this release to its Artist profile and discography.', 'mds-release-studio' ),
+						done: Boolean( artistInput && String( artistInput.value || '' ).trim() ),
+						required: true,
+						actionLabel: __( 'Open Info', 'mds-release-studio' ),
+						onAction: () => selectTab( 'info' ),
+					},
+					{
+						id: 'rs-release-tracklist',
+						label: __( 'Add your tracklist', 'mds-release-studio' ),
+						hint: __( 'Lists every track, duration, and ISRC for fans and catalog feeds.', 'mds-release-studio' ),
+						done: trackCount > 0,
+						required: true,
+						actionLabel: __( 'Open Tracklist', 'mds-release-studio' ),
+						onAction: () => selectTab( 'tracklist' ),
+					},
+					{
+						id: 'rs-release-about',
+						label: __( 'Write an About description', 'mds-release-studio' ),
+						hint: __( 'Gives press, fans, and search engines context about this release.', 'mds-release-studio' ),
+						done: readEditorContent().length > 0,
+						required: false,
+						actionLabel: __( 'Open Info', 'mds-release-studio' ),
+						onAction: () => selectTab( 'info' ),
+					},
+					{
+						id: 'rs-release-streaming',
+						label: __( 'Add streaming platform links', 'mds-release-studio' ),
+						hint: __( 'Lets fans listen on Spotify, Apple Music, YouTube, and other DSPs.', 'mds-release-studio' ),
+						done: streamInputs.some( ( el ) => String( el.value || '' ).trim().length > 0 ),
+						required: false,
+						actionLabel: __( 'Open Streaming', 'mds-release-studio' ),
+						onAction: () => selectTab( 'streaming' ),
+					},
+					{
+						id: 'rs-release-store-links',
+						label: __( 'Add Store / Buy Now links', 'mds-release-studio' ),
+						hint: __( 'Gives fans a direct way to buy your music or merch.', 'mds-release-studio' ),
+						done: buyInputs.some( ( el ) => String( el.value || '' ).trim().length > 0 ),
+						required: false,
+						actionLabel: __( 'Open Store Links', 'mds-release-studio' ),
+						onAction: () => selectTab( 'commerce' ),
+					},
+				];
+			},
+		} );
+
+		registry.registerChecklistProvider( 'release-studio', {
+			id: 'rs-core-artist-goals',
+			owner: 'release-studio',
+			postTypes: [ 'artist' ],
+			order: 10,
+			getGoals: ( { selectTab, closeDrawer } ) => {
+				const homepage = document.querySelector( 'input[name="artist_homepage_url"]' );
+				const booking = document.querySelector( 'input[name="artist_booking_email"]' );
+				return [
+					{
+						id: 'rs-artist-title',
+						label: __( 'Add artist name', 'mds-release-studio' ),
+						hint: __( 'Your canonical Artist name shown across releases and fan pages.', 'mds-release-studio' ),
+						done: hasTitle(),
+						required: true,
+						actionLabel: __( 'Edit Name', 'mds-release-studio' ),
+						onAction: () => focusElement( 'title', closeDrawer ),
+					},
+					{
+						id: 'rs-artist-photo',
+						label: __( 'Upload artist portrait', 'mds-release-studio' ),
+						hint: __( 'Square artist photo used on profiles, press kits, and release pages.', 'mds-release-studio' ),
+						done: hasFeaturedImage(),
+						required: true,
+						actionLabel: __( 'Set Photo', 'mds-release-studio' ),
+						onAction: () => focusElement( 'postimagediv', closeDrawer ),
+					},
+					{
+						id: 'rs-artist-bio',
+						label: __( 'Write artist biography', 'mds-release-studio' ),
+						hint: __( 'Introduces the artist to fans, venues, and press.', 'mds-release-studio' ),
+						done: readEditorContent().length > 0,
+						required: true,
+						actionLabel: __( 'Open Info', 'mds-release-studio' ),
+						onAction: () => selectTab( 'info' ),
+					},
+					{
+						id: 'rs-artist-website',
+						label: __( 'Add official website URL', 'mds-release-studio' ),
+						hint: __( 'Links fans directly to your primary website.', 'mds-release-studio' ),
+						done: Boolean( homepage && String( homepage.value || '' ).trim() ),
+						required: false,
+						actionLabel: __( 'Open Info', 'mds-release-studio' ),
+						onAction: () => selectTab( 'info' ),
+					},
+					{
+						id: 'rs-artist-booking',
+						label: __( 'Add booking / press email', 'mds-release-studio' ),
+						hint: __( 'Makes it easy for promoters, press, and sync supervisors to contact you.', 'mds-release-studio' ),
+						done: Boolean( booking && String( booking.value || '' ).trim() ),
+						required: false,
+						actionLabel: __( 'Open Info', 'mds-release-studio' ),
+						onAction: () => selectTab( 'info' ),
+					},
+				];
+			},
+		} );
+
+		registry.registerChecklistProvider( 'release-studio', {
+			id: 'rs-core-label-goals',
+			owner: 'release-studio',
+			postTypes: [ 'label' ],
+			order: 10,
+			getGoals: ( { selectTab, closeDrawer } ) => [
+				{
+					id: 'rs-label-title',
+					label: __( 'Add label name', 'mds-release-studio' ),
+					hint: __( 'The record label or imprint name attached to releases.', 'mds-release-studio' ),
+					done: hasTitle(),
+					required: true,
+					actionLabel: __( 'Edit Name', 'mds-release-studio' ),
+					onAction: () => focusElement( 'title', closeDrawer ),
+				},
+				{
+					id: 'rs-label-artwork',
+					label: __( 'Upload label logo / artwork', 'mds-release-studio' ),
+					hint: __( 'Displayed on label pages and press materials.', 'mds-release-studio' ),
+					done: hasFeaturedImage(),
+					required: true,
+					actionLabel: __( 'Set Artwork', 'mds-release-studio' ),
+					onAction: () => focusElement( 'postimagediv', closeDrawer ),
+				},
+				{
+					id: 'rs-label-bio',
+					label: __( 'Write label biography', 'mds-release-studio' ),
+					hint: __( 'Describes the label’s roster, genres, and history.', 'mds-release-studio' ),
+					done: readEditorContent().length > 0,
+					required: false,
+					actionLabel: __( 'Open Info', 'mds-release-studio' ),
+					onAction: () => selectTab( 'info' ),
+				},
+			],
+		} );
 	}
 
 	function boot() {
-		renderHeader();
-		subscribe( renderHeader );
-
-		const moveChecklistInline = () => {
-			const strip = document.getElementById(
-				'mds-editor-readiness-strip'
-			);
-			const wrap = document.querySelector( '.wrap' );
-			const headerEnd = wrap && wrap.querySelector( '.wp-header-end' );
-			const addAction = wrap && wrap.querySelector( '.page-title-action' );
-			if ( strip && headerEnd && strip.parentNode !== wrap ) {
-				wrap.insertBefore( strip, headerEnd );
-			}
-			if ( strip && addAction ) {
-				strip.classList.add( 'is-on-title-row' );
-			}
-		};
-		window.requestAnimationFrame( () =>
-			window.setTimeout( moveChecklistInline, 50 )
-		);
-
-		const pluginsApi = wp.plugins;
-		const editorApi = wp.editor || wp.editPost;
-		const Panel = editorApi && editorApi.PluginDocumentSettingPanel;
-		if (
-			pluginsApi &&
-			pluginsApi.registerPlugin &&
-			Panel &&
-			! pluginsApi.getPlugin( 'mds-rs-studio-panel' )
-		) {
-			pluginsApi.registerPlugin( 'mds-rs-studio-panel', {
-				render: () =>
-					el(
-						Panel,
-						{
-							name: 'mds-rs-studio-panel',
-							title: __( 'Workspaces', 'mds-release-studio' ),
-						},
-						el( WorkspacePanel )
-					),
-			} );
-		}
+		placeReadinessInPreamble();
+		registerCoreChecklists();
 	}
 
 	if ( 'loading' === document.readyState ) {

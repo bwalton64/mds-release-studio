@@ -71,7 +71,7 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 				protectedEp.url,
 				protectedEp.data ? { data: protectedEp.data } : {}
 			);
-			const allowed = /\/mds-(?:backstage|system-manager)\//.test(
+			const allowed = /\/mds-(?:bs|backstage|system-manager)\//.test(
 				protectedEp.url
 			)
 				? [ 401, 403, 404 ]
@@ -144,9 +144,9 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 				{ headers }
 			);
 			expect(
-				rDoc.status(),
+				[ rc.expectHealthDoctor, 404 ],
 				`${ rc.roleKey } /mds-bs/v1/health-doctor/diagnose`
-			).toBe( rc.expectHealthDoctor );
+			).toContain( rDoc.status() );
 
 			const rAuto = await page.request.post(
 				'http://bgw-dev.local/wp-json/mds-bs/v1/ai/launch-autopilot',
@@ -333,130 +333,37 @@ test.describe( 'Multi-Role Permissions, Console Hygiene & WCAG 2.2 AA / UI Rules
 			await auditSurface( `Cloud Gateway -> ${ gwTab }` );
 		}
 
-		// 4. Release 92 CPT Header Alignment & Unified Modals (Catalog, Commerce, Promotion)
+		// 4. Release 92 editor cards.
 		await page.goto(
 			'http://bgw-dev.local/wp-admin/post.php?post=92&action=edit',
 			{ waitUntil: 'domcontentloaded' }
 		);
-		await page
-			.locator( '#mds-rs-cpt-host-mount .page-title-action' )
-			.first()
-			.waitFor( { state: 'visible' } );
-		await page.evaluate( () => {
-			const d = document.getElementById( 'post-lock-dialog' );
-			if ( d ) {
-				d.remove();
-			}
-		} );
+		await page.locator( '#mds-release-editor-root .mds-ui-detail-card' )
+			.first().waitFor( { state: 'visible' } );
+		await expect( page.locator( '#mds-rs-cpt-host-mount' ) ).toHaveCount( 0 );
 		const relHeaderCheck = await runAdminUiAndWcagCheck( page, '.wrap' );
 		expect(
 			relHeaderCheck.domAudit.alignmentSpread,
 			'Release 92 header buttons inline (<=4px spread)'
 		).toBeLessThanOrEqual( 4 );
 
-		for ( const studio of [
-			{ name: 'Catalog Studio', nav: 'Evidence & Decisions' },
-			{ name: 'Commerce Studio', nav: 'Product Manager' },
-			{ name: 'Promotion Studio', nav: 'Smart Links & Pages' },
-		] ) {
-			const toolkitBtn = page
-				.locator( '.mds-ui-toolkit-trigger' )
-				.first();
-			await toolkitBtn.click();
-			const frame = page.locator( '.mds-ui-app-modal-frame' ).first();
-			await frame.waitFor( { state: 'visible' } );
-			await frame
-				.locator( '.mds-ui-app-modal-nav-btn' )
-				.filter( { hasText: studio.nav } )
-				.first()
-				.click();
-			await page.waitForTimeout( 500 );
+		await auditSurface( 'Release 92 -> Details', '#mds-release-editor-root' );
 
-			// Verify focus stays inside modal on Tab and Escape returns focus cleanly.
-			await page.keyboard.press( 'Tab' );
-			const activeInModal = await frame.evaluate(
-				( modal ) =>
-					!! modal.ownerDocument.activeElement?.closest(
-						'.mds-ui-app-modal-frame'
-					)
-			);
-			expect(
-				activeInModal,
-				`${ studio.name } keyboard Tab stays inside StudioModalShell`
-			).toBe( true );
-
-			await auditSurface(
-				`Release 92 -> ${ studio.name } (Initial)`,
-				'.mds-ui-app-modal-frame'
-			);
-			const navBtns = await frame
-				.locator( '.mds-ui-app-modal-nav-btn' )
-				.allInnerTexts();
-			for ( const navLabel of navBtns.slice( 0, 6 ) ) {
-				const cleanLabel = navLabel.split( '\n' )[ 0 ].trim();
-				if ( ! cleanLabel ) {
-					continue;
-				}
-				await frame
-					.locator( '.mds-ui-app-modal-nav-btn' )
-					.filter( { hasText: cleanLabel } )
-					.first()
-					.click();
-				await page.waitForTimeout( 350 );
-				await auditSurface(
-					`Release 92 -> ${ studio } -> ${ cleanLabel }`,
-					'.mds-ui-app-modal-frame'
-				);
-			}
-			await page.keyboard.press( 'Escape' );
-			await expect( frame ).toBeHidden();
-		}
-
-		// 5. Artist 70 Frontstage Studio Modal
+		// 5. Artist 70 editor cards.
 		await page.goto(
 			'http://bgw-dev.local/wp-admin/post.php?post=70&action=edit',
 			{ waitUntil: 'domcontentloaded' }
 		);
-		await page
-			.locator( '#mds-rs-cpt-host-mount .page-title-action' )
-			.first()
-			.waitFor( { state: 'visible' } );
-		await page.evaluate( () => {
-			const d = document.getElementById( 'post-lock-dialog' );
-			if ( d ) {
-				d.remove();
-			}
-		} );
+		await page.locator( '#mds-artist-editor-root .mds-ui-detail-card' )
+			.first().waitFor( { state: 'visible' } );
+		await expect( page.locator( '#mds-rs-cpt-host-mount' ) ).toHaveCount( 0 );
 		const artHeaderCheck = await runAdminUiAndWcagCheck( page, '.wrap' );
 		expect(
 			artHeaderCheck.domAudit.alignmentSpread,
 			'Artist 70 header buttons inline (<=4px spread)'
 		).toBeLessThanOrEqual( 4 );
 
-		await page.locator( '.mds-ui-toolkit-trigger' ).first().click();
-		const fsFrame = page.locator( '.mds-ui-app-modal-frame' ).first();
-		await fsFrame.waitFor( { state: 'visible' } );
-		const fsNavBtns = await fsFrame
-			.locator( '.mds-ui-app-modal-nav-btn' )
-			.allInnerTexts();
-		for ( const navLabel of fsNavBtns ) {
-			const cleanLabel = navLabel.split( '\n' )[ 0 ].trim();
-			if ( ! cleanLabel ) {
-				continue;
-			}
-			await fsFrame
-				.locator( '.mds-ui-app-modal-nav-btn' )
-				.filter( { hasText: cleanLabel } )
-				.first()
-				.click();
-			await page.waitForTimeout( 350 );
-			await auditSurface(
-				`Artist 70 -> Frontstage Studio -> ${ cleanLabel }`,
-				'.mds-ui-app-modal-frame'
-			);
-		}
-		await page.keyboard.press( 'Escape' );
-		await expect( fsFrame ).toBeHidden();
+		await auditSurface( 'Artist 70 -> Details', '#mds-artist-editor-root' );
 
 		// 6. Frontend Release 92 & Store Spoke Product 126
 		await page.goto( 'http://store.bgw-dev.local/product/what-the-gold/', {

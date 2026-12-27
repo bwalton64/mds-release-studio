@@ -1,6 +1,7 @@
 ( function ( wp ) {
 	const {
 		createElement: el,
+		createPortal,
 		Fragment,
 		useEffect,
 		useRef,
@@ -8,8 +9,6 @@
 	} = wp.element;
 	const {
 		Button,
-		Card,
-		CardBody,
 		ComboboxControl,
 		Fill,
 		FormTokenField,
@@ -18,11 +17,19 @@
 		SelectControl,
 		Slot,
 		SlotFillProvider,
-		TabPanel,
 		TextControl,
 	} = wp.components;
-	const SettingsDeck = window.MdsAdminUi && window.MdsAdminUi.SettingsDeck;
-	const EditorTabs = window.MdsAdminUi && window.MdsAdminUi.EditorTabs;
+	const StandardCard = window.MdsAdminUi && window.MdsAdminUi.StandardCard;
+	const SettingsTable = window.MdsAdminUi && window.MdsAdminUi.SettingsTable;
+	const SubmenuToolbar =
+		window.MdsAdminUi && window.MdsAdminUi.SubmenuToolbar;
+	const ActionButton =
+		( window.MdsAdminUi && window.MdsAdminUi.ActionButton ) || Button;
+	const LinkButton = window.MdsAdminUi && window.MdsAdminUi.LinkButton;
+	const PostTypeEditorWorkspace =
+		window.MdsAdminUi && window.MdsAdminUi.PostTypeEditorWorkspace;
+	const PostTypeInfoExtensions =
+		window.MdsAdminUi && window.MdsAdminUi.PostTypeInfoExtensions;
 	const EditorSlot = window.MdsAdminUi && window.MdsAdminUi.EditorSlot;
 	const FieldLabel = window.MdsAdminUi && window.MdsAdminUi.FieldLabel;
 	const fieldLabel = ( label, tooltip ) =>
@@ -86,12 +93,40 @@
 		return;
 	}
 
-	const coverBox = document.getElementById( 'postimagediv' );
-	const artworkTarget =
-		EditorSlot && coverBox ? document.createElement( 'div' ) : null;
-	if ( artworkTarget ) {
-		artworkTarget.id = 'mds-release-artwork-slot';
-		coverBox.insertAdjacentElement( 'afterend', artworkTarget );
+	const persistentSlotTargets = {
+		'release.tracklist': document.createElement( 'div' ),
+		'release.artwork': document.createElement( 'div' ),
+	};
+	const infoExtensionsTarget = document.createElement( 'div' );
+	const postForm = mountTarget.closest( 'form' );
+	const infoExtensionsParking = postForm ? document.createElement( 'div' ) : null;
+	if ( infoExtensionsParking ) {
+		infoExtensionsParking.hidden = true;
+		infoExtensionsParking.appendChild( infoExtensionsTarget );
+		postForm.appendChild( infoExtensionsParking );
+	}
+	const slotRegistry = window.MdsAdminUi && window.MdsAdminUi.ExtensionRegistry;
+	const slotFilters = { postType: 'release', context: 'edit' };
+
+	function PersistentTarget( { target, parking } ) {
+		const hostRef = useRef( null );
+		useEffect( () => {
+			const host = hostRef.current;
+			if ( ! host ) {
+				return undefined;
+			}
+			host.appendChild( target );
+			return () => {
+				if ( target.parentNode === host ) {
+					if ( parking ) {
+						parking.appendChild( target );
+					} else {
+						host.removeChild( target );
+					}
+				}
+			};
+		}, [ target, parking ] );
+		return el( 'div', { ref: hostRef } );
 	}
 
 	function escapeHtml( str ) {
@@ -109,11 +144,10 @@
 					`<link rel="stylesheet" href="${ escapeHtml( href ) }" />`
 			)
 			.join( '\n' );
-		const modalScript = res.buy_now_modal_js
-			? `<script src="${ escapeHtml(
-					res.buy_now_modal_js
-			  ) }" defer></script>`
-			: '';
+		const safeHtml = String( res.html || '' ).replace(
+			/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+			''
+		);
 		const scheme = data.themeScheme || {};
 		const bg = scheme.background || '#fff';
 		const fg = scheme.text || '#1e1e1e';
@@ -132,39 +166,29 @@
 						res.title
 				  ) }</h1>`
 				: '' ) +
-			( res.html || '' ) +
-			modalScript +
+			safeHtml +
 			'</body></html>'
 		);
 	}
 
-	function EditorSettingsDeck( { screenId, sections, columns = 2 } ) {
-		if ( SettingsDeck ) {
-			return el( SettingsDeck, {
-				screenId,
-				preferencePath: '/mds/v1/settings-layout',
-				columns,
-				sections,
-			} );
+	function EditorDetailStack( { sections } ) {
+		if ( ! StandardCard ) {
+			return null;
 		}
 		return el(
-			Fragment,
-			null,
+			'div',
+			{ className: 'mds-ui-detail-card-stack mds-release-detail-stack' },
 			sections.map( ( section ) =>
 				el(
-					Card,
-					{ key: section.id, className: 'mds-editor-card' },
-					el(
-						CardBody,
-						null,
-						section.title &&
-							el(
-								'h3',
-								{ className: 'mds-card-subheading' },
-								section.title
-							),
-						section.render()
-					)
+					StandardCard,
+					{
+						key: section.id,
+						title: section.title || '',
+						className:
+							'mds-release-detail-card mds-release-detail-' +
+							section.id,
+					},
+					section.render()
 				)
 			)
 		);
@@ -351,58 +375,227 @@
 				: {}
 		);
 
-		const REGISTRY_ID_FIELDS = [
-			{
-				key: 'musicbrainz',
-				label: 'MusicBrainz Release ID',
-				placeholder: 'UUID (e.g. a1b2c3...)',
-			},
-			{
-				key: 'spotify',
-				label: 'Spotify Album ID',
-				placeholder: '22-char Spotify ID',
-			},
-			{
-				key: 'apple_music',
-				label: 'Apple Music / iTunes ID',
-				placeholder: 'Numeric album ID',
-			},
-			{
-				key: 'discogs',
-				label: 'Discogs Release ID',
-				placeholder: 'Numeric release ID',
-			},
-			{
-				key: 'bandcamp',
-				label: 'Bandcamp Album URL',
-				placeholder: 'https://artist.bandcamp.com/album/...',
-			},
-			{
-				key: 'deezer',
-				label: 'Deezer Album ID',
-				placeholder: 'Numeric album ID',
-			},
-			{
-				key: 'wikidata',
-				label: 'Wikidata ID (QID)',
-				placeholder: 'Q123456',
-			},
-			{
-				key: 'amazon_music',
-				label: 'Amazon Music Album ID',
-				placeholder: 'ASIN (e.g. B0...)',
-			},
-			{
-				key: 'youtube_music',
-				label: 'YouTube Music Album ID',
-				placeholder: 'MPREb_... or OLAK5uy_...',
-			},
-			{
-				key: 'tidal',
-				label: 'TIDAL Album ID',
-				placeholder: 'Numeric album ID',
-			},
+		const TRACKED_SERVICE_CATALOG = [
+			{ key: 'spotify', label: 'Spotify', placeholder: '22-char Album ID or URL', urlPrefix: 'https://open.spotify.com/album/' },
+			{ key: 'apple_music', label: 'Apple Music', placeholder: 'Numeric Album ID or URL', urlPrefix: 'https://music.apple.com/album/' },
+			{ key: 'musicbrainz', label: 'MusicBrainz', placeholder: 'Release MBID (UUID)', urlPrefix: 'https://musicbrainz.org/release/' },
+			{ key: 'discogs', label: 'Discogs', placeholder: 'Release ID or URL', urlPrefix: 'https://www.discogs.com/release/' },
+			{ key: 'allmusic', label: 'AllMusic', placeholder: 'mw000... ID or URL', urlPrefix: 'https://www.allmusic.com/album/' },
+			{ key: 'wikidata', label: 'Wikidata', placeholder: 'Q123456', urlPrefix: 'https://www.wikidata.org/wiki/' },
+			{ key: 'amazon_music', label: 'Amazon Music', placeholder: 'ASIN (e.g. B0...)', urlPrefix: 'https://music.amazon.com/albums/' },
+			{ key: 'youtube_music', label: 'YouTube Music', placeholder: 'MPREb_... or OLAK5uy_...', urlPrefix: 'https://music.youtube.com/browse/' },
+			{ key: 'tidal', label: 'TIDAL', placeholder: 'Numeric Album ID', urlPrefix: 'https://listen.tidal.com/album/' },
+			{ key: 'deezer', label: 'Deezer', placeholder: 'Numeric Album ID', urlPrefix: 'https://www.deezer.com/album/' },
+			{ key: 'bandcamp', label: 'Bandcamp', placeholder: 'https://artist.bandcamp.com/album/...', urlPrefix: '' },
+			{ key: 'qobuz', label: 'Qobuz', placeholder: 'Album ID or URL', urlPrefix: 'https://open.qobuz.com/album/' },
+			{ key: 'soundcloud', label: 'SoundCloud', placeholder: 'Playlist / Track URL', urlPrefix: '' },
+			{ key: 'genius', label: 'Genius', placeholder: 'Album URL or ID', urlPrefix: '' },
+			{ key: 'beatport', label: 'Beatport', placeholder: 'Release ID or URL', urlPrefix: '' },
+			{ key: 'pandora', label: 'Pandora', placeholder: 'Album ID or URL', urlPrefix: '' },
+			{ key: 'jaxsta', label: 'Jaxsta', placeholder: 'Release URL or ID', urlPrefix: '' },
+			{ key: 'distrokid', label: 'DistroKid', placeholder: 'DistroKid Release ID / HyperFollow', urlPrefix: '' },
+			{ key: 'cd_baby', label: 'CD Baby', placeholder: 'Release ID or URL', urlPrefix: '' },
+			{ key: 'tunecore', label: 'TuneCore', placeholder: 'Release ID or URL', urlPrefix: '' },
 		];
+		const [ newServiceKey, setNewServiceKey ] = useState( '' );
+		const [ customServiceName, setCustomServiceName ] = useState( '' );
+
+		function getServiceMeta( key ) {
+			const found = TRACKED_SERVICE_CATALOG.find( ( s ) => s.key === key );
+			if ( found ) {
+				return found;
+			}
+			const pretty = String( key || '' )
+				.replace( /[_-]+/g, ' ' )
+				.replace( /\b\w/g, ( c ) => c.toUpperCase() );
+			return { key, label: pretty || key, placeholder: __( 'Service ID or URL', 'mds-release-studio' ), urlPrefix: '' };
+		}
+
+		function buildServicePublicUrl( key, rawVal ) {
+			const val = String( rawVal || '' ).trim();
+			if ( ! val ) {
+				return '';
+			}
+			if ( /^https?:\/\//i.test( val ) ) {
+				return val;
+			}
+			const meta = getServiceMeta( key );
+			return meta.urlPrefix ? meta.urlPrefix + encodeURIComponent( val ) : '';
+		}
+
+		function addTrackedService() {
+			let key = newServiceKey;
+			if ( '__custom__' === key ) {
+				key = String( customServiceName || '' )
+					.toLowerCase()
+					.trim()
+					.replace( /[^a-z0-9]+/g, '_' )
+					.replace( /^_+|_+$/g, '' );
+			}
+			if ( ! key ) {
+				return;
+			}
+			setExternalIds( ( prev ) =>
+				Object.prototype.hasOwnProperty.call( prev, key )
+					? prev
+					: Object.assign( {}, prev, { [ key ]: '' } )
+			);
+			setNewServiceKey( '' );
+			setCustomServiceName( '' );
+		}
+
+		function removeTrackedService( key ) {
+			setExternalIds( ( prev ) => {
+				const next = Object.assign( {}, prev );
+				delete next[ key ];
+				return next;
+			} );
+		}
+
+		const REGISTRY_ID_FIELDS = TRACKED_SERVICE_CATALOG;
+
+		// Native Core Tracklist state (`_mds_rs_tracklist`).
+		const [ tracklist, setTracklist ] = useState( () =>
+			Array.isArray( data.tracklist )
+				? data.tracklist.map( ( row, idx ) => ( {
+						...row,
+						disc: Math.max( 1, parseInt( row.disc, 10 ) || 1 ),
+						number: Math.max(
+							1,
+							parseInt( row.number, 10 ) || idx + 1
+						),
+						title: String( row.title || '' ),
+						duration: Math.max(
+							0,
+							parseInt( row.duration, 10 ) || 0
+						),
+						isrc: String( row.isrc || '' ),
+						iswc: String( row.iswc || '' ),
+						explicit: Boolean( row.explicit ),
+				  } ) )
+				: []
+		);
+
+		// Sync tracklist updates saved by companion panels (e.g. Rights & Licensing splits).
+		const tracklistDirtyRef = useRef( false );
+		useEffect( () => {
+			const onSyncTracklist = ( event ) => {
+				const incoming = event && event.detail && event.detail.tracklist;
+				if ( Array.isArray( incoming ) ) {
+					tracklistDirtyRef.current = false;
+					setTracklist( incoming );
+				}
+			};
+			window.addEventListener( 'mds-rs:sync-tracklist', onSyncTracklist );
+			return () =>
+				window.removeEventListener(
+					'mds-rs:sync-tracklist',
+					onSyncTracklist
+				);
+		}, [] );
+
+		async function openTrackModal( eventName, idx, track ) {
+			if (
+				tracklistDirtyRef.current &&
+				data.postId > 0 &&
+				window.wp &&
+				typeof window.wp.apiFetch === 'function'
+			) {
+				try {
+					await window.wp.apiFetch( {
+						path: `/mds-md/v1/releases/${ data.postId }/catalog-meta`,
+						method: 'POST',
+						data: { tracklist },
+					} );
+					tracklistDirtyRef.current = false;
+				} catch ( _err ) {
+					// Proceed to open modal even if auto-save fails.
+				}
+			}
+			window.dispatchEvent(
+				new CustomEvent( eventName, {
+					detail: { trackIndex: idx, track },
+				} )
+			);
+		}
+
+		function formatTrackDuration( seconds ) {
+			const total = Math.max( 0, parseInt( seconds, 10 ) || 0 );
+			if ( ! total ) {
+				return '';
+			}
+			const mins = Math.floor( total / 60 );
+			const secs = total % 60;
+			return `${ mins }:${ secs < 10 ? '0' : '' }${ secs }`;
+		}
+
+		function parseTrackDuration( raw ) {
+			const str = String( raw || '' ).trim();
+			if ( ! str ) {
+				return 0;
+			}
+			if ( str.includes( ':' ) ) {
+				const parts = str.split( ':' );
+				const mins = parseInt( parts[ 0 ], 10 ) || 0;
+				const secs = parseInt( parts[ 1 ], 10 ) || 0;
+				return Math.max( 0, mins * 60 + secs );
+			}
+			return Math.max( 0, parseInt( str, 10 ) || 0 );
+		}
+
+		function updateTrack( idx, patch ) {
+			tracklistDirtyRef.current = true;
+			setTracklist( ( prev ) =>
+				prev.map( ( row, i ) =>
+					i === idx ? { ...row, ...patch } : row
+				)
+			);
+		}
+
+		function addTrack() {
+			tracklistDirtyRef.current = true;
+			setTracklist( ( prev ) => [
+				...prev,
+				{
+					disc:
+						prev.length > 0
+							? prev[ prev.length - 1 ].disc || 1
+							: 1,
+					number: prev.length + 1,
+					title: '',
+					version_title: '',
+					duration: 0,
+					isrc: '',
+					iswc: '',
+					explicit: false,
+					featured_artists: '',
+					remixer: '',
+					preview_start_sec: 0,
+					language: '',
+				},
+			] );
+		}
+
+		function moveTrack( idx, delta ) {
+			setTracklist( ( prev ) => {
+				const nextIdx = idx + delta;
+				if ( nextIdx < 0 || nextIdx >= prev.length ) {
+					return prev;
+				}
+				const copy = prev.slice();
+				const [ moved ] = copy.splice( idx, 1 );
+				copy.splice( nextIdx, 0, moved );
+				return copy.map( ( row, i ) => ( { ...row, number: i + 1 } ) );
+			} );
+		}
+
+		function removeTrack( idx ) {
+			setTracklist( ( prev ) =>
+				prev
+					.filter( ( _, i ) => i !== idx )
+					.map( ( row, i ) => ( { ...row, number: i + 1 } ) )
+			);
+		}
 
 		// Live Preview Modal state
 		const [ previewOpen, setPreviewOpen ] = useState( false );
@@ -414,11 +607,16 @@
 		const requestedTab = new URLSearchParams(
 			( window.location && window.location.search ) || ''
 		).get( 'mds_rs_tab' );
-		const initialTab = [ 'about', 'streaming', 'commerce' ].includes(
-			requestedTab
-		)
+		const initialTabRaw = [
+			'info',
+			'tracklist',
+			'tracker',
+			'streaming',
+			'commerce',
+		].includes( requestedTab )
 			? requestedTab
-			: data.defaultTab || 'about';
+			: data.defaultTab || 'info';
+		const initialTab = 'about' === initialTabRaw ? 'info' : initialTabRaw;
 		const [ activeTab, setActiveTab ] = useState( initialTab );
 
 		useEffect( () => {
@@ -682,27 +880,14 @@
 			if ( ! addNewBtn ) {
 				return;
 			}
-			const btn = document.createElement( 'button' );
-			btn.type = 'button';
-			btn.id = 'mds-header-live-preview-btn';
-			btn.className = 'page-title-action mds-header-preview-action';
-			btn.textContent = __(
-				'Live Release Preview',
-				'mds-release-studio'
-			);
-			btn.addEventListener( 'click', ( e ) => {
-				e.preventDefault();
-				setPreviewOpen( true );
-			} );
-			addNewBtn.insertAdjacentElement( 'afterend', btn );
-
 			const toolsWrap = document.createElement( 'span' );
 			toolsWrap.id = 'mds-header-release-tools-wrap';
 			toolsWrap.className = 'mds-header-tools-wrap';
 			toolsWrap.hidden = true;
 
-			const toolsBtn = document.createElement( 'button' );
-			toolsBtn.type = 'button';
+			const toolsBtn = document.createElement( 'a' );
+			toolsBtn.href = '#';
+			toolsBtn.setAttribute( 'role', 'button' );
 			toolsBtn.className = 'page-title-action mds-header-tools-btn';
 			toolsBtn.setAttribute( 'aria-haspopup', 'menu' );
 			toolsBtn.setAttribute( 'aria-expanded', 'false' );
@@ -718,7 +903,7 @@
 
 			toolsWrap.appendChild( toolsBtn );
 			toolsWrap.appendChild( menu );
-			btn.insertAdjacentElement( 'afterend', toolsWrap );
+			addNewBtn.insertAdjacentElement( 'afterend', toolsWrap );
 
 			function closeMenu() {
 				menu.hidden = true;
@@ -1068,61 +1253,6 @@
 			( buyNowLinks[ 0 ] && buyNowLinks[ 0 ].url ) ||
 			'';
 
-		function resolvedRoutingText() {
-			if ( routingMode === 'fallback' ) {
-				return __( 'Release Fallback Page', 'mds-release-studio' );
-			}
-			if ( routingMode === 'custom_url' ) {
-				return routingUrl
-					? sprintf(
-							/* translators: %s: Dynamic value. */
-							__( 'Custom URL (%s)', 'mds-release-studio' ),
-							routingUrl
-					  )
-					: __(
-							'Custom URL (enter a URL above)',
-							'mds-release-studio'
-					  );
-			}
-			if ( routingMode === 'buy_now' ) {
-				return primaryBuyNowUrl
-					? sprintf(
-							/* translators: %s: Dynamic value. */
-							__(
-								'Primary Buy Now URL (%s)',
-								'mds-release-studio'
-							),
-							primaryBuyNowUrl
-					  )
-					: __(
-							'Release Fallback Page (no Buy Now URL configured)',
-							'mds-release-studio'
-					  );
-			}
-			if ( routingMode === 'artist_website' ) {
-				return data.artistHomepage
-					? sprintf(
-							/* translators: %s: Dynamic value. */
-							__( 'Artist Website (%s)', 'mds-release-studio' ),
-							data.artistHomepage
-					  )
-					: __(
-							'Release Fallback Page (Artist has no website configured)',
-							'mds-release-studio'
-					  );
-			}
-			if ( routingMode === 'inherit' ) {
-				return (
-					data.routingPreviewLabel ||
-					__( 'Inherit Artist Policy', 'mds-release-studio' )
-				);
-			}
-			const found = ( data.routingModes || [] ).find(
-				( m ) => m.value === routingMode
-			);
-			return found ? found.label : routingMode;
-		}
-
 		const releaseTypeOptions = [
 			{
 				value: '',
@@ -1155,271 +1285,205 @@
 
 		const tabs = [
 			{
-				name: 'about',
-				title: __( 'About Release', 'mds-release-studio' ),
+				name: 'info',
+				title: __( 'Info', 'mds-release-studio' ),
+				order: 10,
+			},
+			{
+				name: 'tracklist',
+				title: __( 'Tracklist', 'mds-release-studio' ),
+				order: 20,
 			},
 			{
 				name: 'streaming',
 				title: __( 'Streaming & Audio', 'mds-release-studio' ),
+				order: 30,
 			},
 			{
 				name: 'commerce',
-				title: __( 'Store & Buy Links', 'mds-release-studio' ),
+				title: __( 'Commerce', 'mds-release-studio' ),
+				order: 50,
+			},
+			{
+				name: 'tracker',
+				title: __( 'Release Tracker', 'mds-release-studio' ),
+				order: 70,
 			},
 		];
 
-		function copyrightSections() {
-			return [
-				{
-					id: 'legal-notices',
-					title: __( 'Rights & Ownership', 'mds-release-studio' ),
-					span: 'full',
-					render: () =>
-						el(
-							'div',
-							{
-								className:
-									'mds-editor-grid mds-editor-grid--2col',
-							},
-							el( TextControl, {
-								...fieldLabelProps(
-									__(
-										'℗ Master Recording Notice',
-										'mds-release-studio'
-									),
-									__(
-										'Year and owner of the recorded audio master, for example ℗ 2026 My Company.',
-										'mds-release-studio'
-									)
-								),
-								value: copyrightMeta.p_line || '',
-								placeholder:
-									initCopy.suggested_p_line ||
-									'℗ 2026 My Company',
-								onChange: ( val ) =>
-									setCopyrightMeta( {
-										...copyrightMeta,
-										p_line: val,
-									} ),
-								__next40pxDefaultSize: true,
-								__nextHasNoMarginBottom: true,
-							} ),
-							el( TextControl, {
-								...fieldLabelProps(
-									__(
-										'© Composition & Artwork Notice',
-										'mds-release-studio'
-									),
-									__(
-										'Year and owner of the song, lyrics, and artwork, for example © 2026 My Company.',
-										'mds-release-studio'
-									)
-								),
-								value: copyrightMeta.c_line || '',
-								placeholder:
-									initCopy.suggested_c_line ||
-									'© 2026 My Company',
-								onChange: ( val ) =>
-									setCopyrightMeta( {
-										...copyrightMeta,
-										c_line: val,
-									} ),
-								__next40pxDefaultSize: true,
-								__nextHasNoMarginBottom: true,
-							} ),
-							el( TextControl, {
-								...fieldLabelProps(
-									__(
-										'Territory of First Publication (ISO 2-letter)',
-										'mds-release-studio'
-									),
-									__(
-										'Optional two-letter ISO country code, such as US, GB, or CA.',
-										'mds-release-studio'
-									)
-								),
-								value: copyrightMeta.first_pub_country || '',
-								placeholder: 'US',
-								onChange: ( val ) =>
-									setCopyrightMeta( {
-										...copyrightMeta,
-										first_pub_country: val
-											.toUpperCase()
-											.slice( 0, 2 ),
-									} ),
-								__next40pxDefaultSize: true,
-								__nextHasNoMarginBottom: true,
-							} ),
-							el( TextControl, {
-								...fieldLabelProps(
-									__(
-										'Metadata Language (ISO 639–2)',
-										'mds-release-studio'
-									),
-									__(
-										'Three-letter language code used in DDEX and CWR feeds; English defaults to eng.',
-										'mds-release-studio'
-									)
-								),
-								value: copyrightMeta.language || 'eng',
-								placeholder: 'eng',
-								onChange: ( val ) =>
-									setCopyrightMeta( {
-										...copyrightMeta,
-										language: val
-											.toLowerCase()
-											.slice( 0, 3 ),
-									} ),
-								__next40pxDefaultSize: true,
-								__nextHasNoMarginBottom: true,
-							} ),
-							EditorSlot &&
-								el( EditorSlot, {
-									core: 'release-studio',
-									slot: 'release.rights-ownership',
-									postType: 'release',
-									context: 'edit',
-									renderContext: { postId: data.postId },
-									className: 'mds-editor-field--full',
-								} )
-						),
-				},
-			];
+		function renderSettingsTable( id, label, rows ) {
+			if ( ! SettingsTable ) {
+				return el(
+					'div',
+					null,
+					rows.map( ( row ) => row.control )
+				);
+			}
+			return el( SettingsTable, {
+				label,
+				sections: [ { id, rows } ],
+			} );
 		}
 
-		function industryCodeSections() {
-			const hasCatalogLookup = Boolean( window.mdsCrCptModal );
-			const linkedCount = REGISTRY_ID_FIELDS.filter(
-				( f ) =>
-					externalIds[ f.key ] &&
-					String( externalIds[ f.key ] ).trim() !== ''
-			).length;
-			const missingLabels = REGISTRY_ID_FIELDS.filter(
-				( f ) =>
-					! externalIds[ f.key ] ||
-					String( externalIds[ f.key ] ).trim() === ''
-			).map( ( f ) =>
-				f.label.replace( / (Release|Album|ID|URL).*/i, '' )
-			);
+		function copyrightRows() {
 			return [
 				{
-					id: 'platfors-registry-ids',
-					title: __( 'Industry Codes', 'mds-release-studio' ),
-					span: 'full',
-					render: () =>
-						el(
-							Fragment,
-							null,
-							el(
-								'div',
-								{
-									style: {
-										display: 'flex',
-										justifyContent: 'space-between',
-										alignItems: 'center',
-										flexWrap: 'wrap',
-										gap: '8px',
-										marginBottom: '12px',
-									},
-								},
-								el(
-									'div',
-									null,
-									el(
-										'strong',
-										{ style: { fontSize: '13px' } },
-										`${ linkedCount } / ${
-											REGISTRY_ID_FIELDS.length
-										} ${ __(
-											'Linked',
-											'mds-release-studio'
-										) }`
-									),
-									missingLabels.length > 0 &&
-										el(
-											'span',
-											{
-												style: {
-													marginLeft: '10px',
-													fontSize: '12px',
-													color: '#646970',
-												},
-											},
-											__(
-												'Missing:',
-												'mds-release-studio'
-											) + missingLabels.join( ', ' )
-										)
-								),
-								hasCatalogLookup &&
-									el(
-										Button,
-										{
-											variant: 'primary',
-											onClick: () =>
-												window.dispatchEvent(
-													new CustomEvent(
-														'mds-cr:open-studio',
-														{
-															detail: {
-																section:
-																	'research',
-															},
-														}
-													)
-												),
-										},
-										__( 'Look Up', 'mds-release-studio' )
-									)
-							),
-							el(
-								'div',
-								{
-									className:
-										'mds-editor-grid mds-editor-grid--2col',
-								},
-								REGISTRY_ID_FIELDS.map( ( fld ) => {
-									const isMissing =
-										! externalIds[ fld.key ] ||
-										String(
-											externalIds[ fld.key ]
-										).trim() === '';
-									return el( TextControl, {
-										key: fld.key,
-										...fieldLabelProps(
-											fld.label +
-												( isMissing
-													? ' (Missing)'
-													: '' ),
-											__(
-												'Enter the verified identifier or URL for this platform.',
-												'mds-release-studio'
-											)
-										),
-										placeholder: fld.placeholder,
-										value: externalIds[ fld.key ] || '',
-										onChange: ( val ) =>
-											setExternalIds(
-												Object.assign(
-													{},
-													externalIds,
-													{ [ fld.key ]: val }
-												)
-											),
-										__next40pxDefaultSize: true,
-										__nextHasNoMarginBottom: true,
-									} );
-								} )
-							),
-							EditorSlot &&
-								el( EditorSlot, {
-									core: 'release-studio',
-									slot: 'release.research',
-									postType: 'release',
-									context: 'edit',
-									renderContext: { postId: data.postId },
-								} )
+					id: 'p-line',
+					label: __(
+						'℗ Master Recording Notice',
+						'mds-release-studio'
+					),
+					tooltip: __(
+						'Year and owner of the recorded audio master, for example ℗ 2026 My Company.',
+						'mds-release-studio'
+					),
+					control: el( TextControl, {
+						label: __(
+							'℗ Master Recording Notice',
+							'mds-release-studio'
 						),
+						hideLabelFromVision: true,
+						value: copyrightMeta.p_line || '',
+						placeholder:
+							initCopy.suggested_p_line || '℗ 2026 My Company',
+						onChange: ( val ) =>
+							setCopyrightMeta( {
+								...copyrightMeta,
+								p_line: val,
+							} ),
+						__next40pxDefaultSize: true,
+						__nextHasNoMarginBottom: true,
+					} ),
+				},
+				{
+					id: 'c-line',
+					label: __(
+						'© Composition & Artwork Notice',
+						'mds-release-studio'
+					),
+					tooltip: __(
+						'Year and owner of the song, lyrics, and artwork, for example © 2026 My Company.',
+						'mds-release-studio'
+					),
+					control: el( TextControl, {
+						label: __(
+							'© Composition & Artwork Notice',
+							'mds-release-studio'
+						),
+						hideLabelFromVision: true,
+						value: copyrightMeta.c_line || '',
+						placeholder:
+							initCopy.suggested_c_line || '© 2026 My Company',
+						onChange: ( val ) =>
+							setCopyrightMeta( {
+								...copyrightMeta,
+								c_line: val,
+							} ),
+						__next40pxDefaultSize: true,
+						__nextHasNoMarginBottom: true,
+					} ),
+				},
+				{
+					id: 'first-pub-country',
+					label: __(
+						'Territory of First Publication',
+						'mds-release-studio'
+					),
+					tooltip: __(
+						'Country where this release was first published (ISO 2-letter code).',
+						'mds-release-studio'
+					),
+					control: ( () => {
+						const cur = (
+							copyrightMeta.first_pub_country || ''
+						).toUpperCase();
+						const baseOpts = [
+							{ label: __( 'Select country…', 'mds-release-studio' ), value: '' },
+							{ label: 'United States (US)', value: 'US' },
+							{ label: 'United Kingdom (GB)', value: 'GB' },
+							{ label: 'Canada (CA)', value: 'CA' },
+							{ label: 'Australia (AU)', value: 'AU' },
+							{ label: 'Germany (DE)', value: 'DE' },
+							{ label: 'France (FR)', value: 'FR' },
+							{ label: 'Japan (JP)', value: 'JP' },
+							{ label: 'Brazil (BR)', value: 'BR' },
+							{ label: 'Mexico (MX)', value: 'MX' },
+							{ label: 'Sweden (SE)', value: 'SE' },
+							{ label: 'Netherlands (NL)', value: 'NL' },
+							{ label: 'Ireland (IE)', value: 'IE' },
+							{ label: 'New Zealand (NZ)', value: 'NZ' },
+							{ label: 'Spain (ES)', value: 'ES' },
+							{ label: 'Italy (IT)', value: 'IT' },
+							{ label: 'South Korea (KR)', value: 'KR' },
+						];
+						if ( cur && ! baseOpts.some( ( o ) => o.value === cur ) ) {
+							baseOpts.push( { label: cur, value: cur } );
+						}
+						return el( SelectControl, {
+							label: __(
+								'Territory of First Publication',
+								'mds-release-studio'
+							),
+							hideLabelFromVision: true,
+							value: cur,
+							options: baseOpts,
+							onChange: ( val ) =>
+								setCopyrightMeta( {
+									...copyrightMeta,
+									first_pub_country: val,
+								} ),
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
+						} );
+					} )(),
+				},
+				{
+					id: 'metadata-language',
+					label: __(
+						'Metadata Language',
+						'mds-release-studio'
+					),
+					tooltip: __(
+						'Language of the release titles and credits (ISO 639-2 code; defaults to English).',
+						'mds-release-studio'
+					),
+					control: ( () => {
+						const cur = (
+							copyrightMeta.language || 'eng'
+						).toLowerCase();
+						const langOpts = [
+							{ label: 'English (eng)', value: 'eng' },
+							{ label: 'Spanish (spa)', value: 'spa' },
+							{ label: 'French (fre)', value: 'fre' },
+							{ label: 'German (ger)', value: 'ger' },
+							{ label: 'Portuguese (por)', value: 'por' },
+							{ label: 'Italian (ita)', value: 'ita' },
+							{ label: 'Japanese (jpn)', value: 'jpn' },
+							{ label: 'Korean (kor)', value: 'kor' },
+							{ label: 'Dutch (dut)', value: 'dut' },
+							{ label: 'Swedish (swe)', value: 'swe' },
+							{ label: 'Instrumental / No Lyrics (zxx)', value: 'zxx' },
+						];
+						if ( cur && ! langOpts.some( ( o ) => o.value === cur ) ) {
+							langOpts.push( { label: cur, value: cur } );
+						}
+						return el( SelectControl, {
+							label: __(
+								'Metadata Language',
+								'mds-release-studio'
+							),
+							hideLabelFromVision: true,
+							value: cur,
+							options: langOpts,
+							onChange: ( val ) =>
+								setCopyrightMeta( {
+									...copyrightMeta,
+									language: val,
+								} ),
+							__next40pxDefaultSize: true,
+							__nextHasNoMarginBottom: true,
+						} );
+					} )(),
 				},
 			];
 		}
@@ -1525,12 +1589,12 @@
 					name: 'mds_ext_ids_present',
 					value: '1',
 				} ),
-				REGISTRY_ID_FIELDS.map( ( fld ) =>
+				Object.keys( externalIds ).map( ( key ) =>
 					el( 'input', {
-						key: `h-ext-${ fld.key }`,
+						key: `h-ext-${ key }`,
 						type: 'hidden',
-						name: `mds_ext_id[${ fld.key }]`,
-						value: externalIds[ fld.key ] || '',
+						name: `mds_ext_id[${ key }]`,
+						value: externalIds[ key ] || '',
 					} )
 				),
 				streamingLinks.map( ( row, idx ) =>
@@ -1569,63 +1633,58 @@
 							value: row.url || '',
 						} )
 					)
-				)
+				),
+				el( 'input', {
+					type: 'hidden',
+					name: 'mds_rs_tracklist_json',
+					value: JSON.stringify( tracklist ),
+				} )
 			),
 
 			EditorSlot &&
-				el( EditorSlot, {
-					core: 'release-studio',
-					slot: 'release.context-actions',
-					postType: 'release',
-					context: 'edit',
-					renderContext: { postId: data.postId },
-				} ),
-
-			EditorSlot &&
-				el( EditorSlot, {
-					core: 'release-studio',
-					slot: 'release.readiness',
-					postType: 'release',
-					context: 'edit',
-					renderContext: { postId: data.postId },
-				} ),
-
-			EditorSlot &&
-				el( EditorSlot, {
-					core: 'release-studio',
-					slot: 'release.tracklist',
-					postType: 'release',
-					context: 'edit',
-					renderContext: { postId: data.postId },
-				} ),
-
-			EditorSlot &&
-				! artworkTarget &&
-				el( EditorSlot, {
-					core: 'release-studio',
-					slot: 'release.artwork',
-					postType: 'release',
-					context: 'edit',
-					renderContext: { postId: data.postId },
-				} ),
+				createPortal &&
+				Object.keys( persistentSlotTargets ).map( ( slot ) =>
+					createPortal(
+						el( EditorSlot, {
+							core: 'release-studio',
+							slot,
+							postType: 'release',
+							context: 'edit',
+							renderContext: { postId: data.postId },
+						} ),
+						persistentSlotTargets[ slot ],
+						slot
+					)
+				),
+			PostTypeInfoExtensions &&
+				createPortal &&
+				createPortal(
+					el( PostTypeInfoExtensions, {
+						postType: 'release',
+						renderContext: { postId: data.postId },
+					} ),
+					infoExtensionsTarget
+				),
 
 			el(
-				EditorTabs || TabPanel,
+				PostTypeEditorWorkspace,
 				{
-					className: 'mds-release-tabs',
-					core: EditorTabs ? 'release-studio' : undefined,
-					postType: EditorTabs ? 'release' : undefined,
-					coreTabs: EditorTabs ? tabs : undefined,
-					renderContext: EditorTabs
-						? { postId: data.postId, activeTab, setActiveTab }
-						: undefined,
-					activeClass: 'is-active',
+					core: 'release-studio',
+					postType: 'release',
+					coreTabs: tabs,
+					renderContext: {
+						postId: data.postId,
+						activeTab,
+						setActiveTab,
+					},
 					initialTabName: initialTab,
+					previewAction: {
+						label: __( 'Live Preview', 'mds-release-studio' ),
+						onClick: () => setPreviewOpen( true ),
+					},
 					onSelect: ( tabName ) => setActiveTab( tabName ),
-					tabs: EditorTabs ? undefined : tabs,
-				},
-				( tab ) => {
-					if ( tab.name === 'about' ) {
+					renderTab: ( tab ) => {
+					if ( tab.name === 'info' ) {
 						return el(
 							'div',
 							{ className: 'mds-release-tab-body' },
@@ -1638,724 +1697,1789 @@
 										'mds-release-studio'
 									)
 								),
-							el( EditorSettingsDeck, {
+							el( EditorDetailStack, {
 								screenId: 'release-about',
 								columns: 2,
 								sections: [
 									{
 										id: 'release-description',
-										title: __(
-											'Release Description',
-											'mds-release-studio'
-										),
+										title: __( 'About', 'mds-release-studio' ),
 										span: 'full',
 										render: () =>
 											el( ReleaseContentEditorSlot ),
 									},
 									{
-										id: 'release-identity',
+										id: 'release-settings',
 										title: __(
-											'Release Identity',
+											'Release Details',
 											'mds-release-studio'
 										),
+										span: 'full',
 										render: () =>
-											el(
-												'div',
-												{
-													className:
-														'mds-editor-grid mds-editor-grid--2col',
-												},
-												el(
-													'div',
+											el( SettingsTable, {
+												label: __(
+													'Release Details',
+													'mds-release-studio'
+												),
+												sections: [
 													{
-														className:
-															'mds-editor-field mds-editor-field--full',
-													},
-													el(
-														'div',
-														{
-															className:
-																'mds-upc-header',
-														},
-														el( TextControl, {
-															...fieldLabelProps(
-																__(
+														id: 'release-identity',
+														title: __(
+															'Release Identity',
+															'mds-release-studio'
+														),
+														rows: [
+															{
+																id: 'upc-ean',
+																label: __(
 																	'Barcode (UPC / EAN) *',
 																	'mds-release-studio'
 																),
-																__(
+																tooltip: __(
 																	'Use the release barcode that uniquely identifies this UPC or EAN.',
 																	'mds-release-studio'
-																)
-															),
-															help: __(
-																'Unique 12-digit UPC or 13-digit EAN. Leading zeroes are preserved automatically.',
-																'mds-release-studio'
-															),
-															value: upcEan,
-															onChange: setUpcEanDraft,
-															__next40pxDefaultSize: true,
-															__nextHasNoMarginBottom: true,
-														} ),
-														EditorSlot &&
-															el( EditorSlot, {
-																core: 'release-studio',
-																slot: 'release.identifiers',
-																postType: 'release',
-																context: 'edit',
-																renderContext: {
-																	postId: data.postId,
-																	upc: upcEan,
-																	applyReservedUpc,
-																},
-															} ),
-														el(
-															'div',
-															{
-																className:
-																	'mds-upc-header__meta',
-															},
-															upcBadge &&
-																el(
-																	'span',
-																	{
-																		className:
-																			upcBadgeClass,
-																		'aria-live':
-																			'polite',
-																	},
-																	upcBadge
 																),
-															el( 'div', {
-																id: 'mds-rs-upc-actions-host',
-																className:
-																	'mds-upc-actions-host',
-															} ),
-															Slot &&
-																el( Slot, {
-																	name: UPC_ACTIONS_SLOT,
-																	fillProps: {
-																		postId: data.postId,
-																		upcEan,
-																		artistTitle,
-																		releaseType,
-																		recordLabel,
-																		distributor,
-																		streamingLinks,
-																	},
-																} )
-														)
-													)
-												),
-												el( SelectControl, {
-													...fieldLabelProps(
-														__(
-															'Release Type *',
-															'mds-release-studio'
-														),
-														__(
-															'Primary classification for this UPC: Single, EP, Album, or Digital.',
-															'mds-release-studio'
-														)
-													),
-													value: releaseType,
-													options: releaseTypeOptions,
-													disabled:
-														! data.canAssignTypes,
-													onChange: setReleaseType,
-													__next40pxDefaultSize: true,
-													__nextHasNoMarginBottom: true,
-												} )
-											),
-									},
-									{
-										id: 'primary-artist',
-										title: __(
-											'Primary Artist',
-											'mds-release-studio'
-										),
-										render: () =>
-											artistId &&
-											artistTitle &&
-											! changingArtist
-												? el(
-														'div',
-														{
-															className:
-																'mds-artist-selected-card',
-														},
-														el(
-															'div',
-															{
-																className:
-																	'mds-artist-selected-card__info',
-															},
-															el(
-																'span',
-																{
-																	className:
-																		'mds-artist-selected-card__label',
-																},
-																__(
-																	'Primary Artist',
-																	'mds-release-studio'
-																)
-															),
-															el(
-																'strong',
-																{
-																	className:
-																		'mds-artist-selected-card__name',
-																},
-																artistTitle
-															)
-														),
-														el(
-															'div',
-															{
-																className:
-																	'mds-artist-selected-card__actions',
-															},
-															data.artistEditUrl &&
-																el(
-																	'a',
+																control: el(
+																	'div',
 																	{
 																		className:
-																			'button button-small',
-																		href: data.artistEditUrl,
+																			'mds-upc-header',
 																	},
-																	__(
-																		'Edit Artist',
-																		'mds-release-studio'
+																	el(
+																		TextControl,
+																		{
+																			label: __(
+																				'Barcode (UPC / EAN) *',
+																				'mds-release-studio'
+																			),
+																			hideLabelFromVision: true,
+																			value: upcEan,
+																			onChange:
+																				setUpcEanDraft,
+																			__next40pxDefaultSize: true,
+																			__nextHasNoMarginBottom: true,
+																		}
+																	),
+																	EditorSlot &&
+																		el(
+																			EditorSlot,
+																			{
+																				core: 'release-studio',
+																				slot: 'release.identifiers',
+																				postType:
+																					'release',
+																				context:
+																					'edit',
+																				renderContext: {
+																					postId: data.postId,
+																					upc: upcEan,
+																					applyReservedUpc,
+																				},
+																			}
+																		),
+																	el(
+																		'div',
+																		{
+																			className:
+																				'mds-upc-header__meta',
+																		},
+																		el( 'div', {
+																			id: 'mds-rs-upc-actions-host',
+																			className:
+																				'mds-upc-actions-host',
+																		} ),
+																		Slot &&
+																			el(
+																				Slot,
+																				{
+																					name: UPC_ACTIONS_SLOT,
+																					fillProps: {
+																						postId: data.postId,
+																						upcEan,
+																						artistTitle,
+																						releaseType,
+																						recordLabel,
+																						distributor,
+																						streamingLinks,
+																					},
+																				}
+																			)
 																	)
 																),
-															el(
-																Button,
-																{
-																	variant:
-																		'secondary',
-																	size: 'small',
-																	onClick:
-																		() =>
-																			setChangingArtist(
-																				true
-																			),
-																},
-																__(
-																	'Change Artist',
+															},
+															{
+																id: 'release-type',
+																label: __(
+																	'Release Type *',
 																	'mds-release-studio'
-																)
-															),
-															el(
-																Button,
-																{
-																	variant:
-																		'link',
-																	isDestructive: true,
-																	size: 'small',
-																	onClick:
-																		() => {
-																			setArtistId(
-																				''
-																			);
-																			setArtistTitle(
-																				''
-																			);
-																			setChangingArtist(
-																				false
-																			);
-																			speak(
-																				__(
-																					'Primary artist cleared.',
-																					'mds-release-studio'
-																				),
-																				'polite'
-																			);
-																		},
-																},
-																__(
-																	'Remove',
+																),
+																tooltip: __(
+																	'Primary classification for this UPC: Single, EP, Album, or Digital.',
 																	'mds-release-studio'
-																)
-															)
-														)
-												  )
-												: el( ComboboxControl, {
-														...fieldLabelProps(
-															__(
-																'Primary Artist',
-																'mds-release-studio'
-															),
-															__(
-																'Connect this release to its canonical Artist profile.',
-																'mds-release-studio'
-															)
-														),
-														help: __(
-															'Type at least 2 characters to search published Artist profiles.',
-															'mds-release-studio'
-														),
-														value: artistId,
-														options: artistOptions,
-														onFilterValueChange:
-															handleArtistFilter,
-														onChange: ( val ) => {
-															const nextId =
-																val || '';
-															setArtistId(
-																nextId
-															);
-															const match =
-																artistOptions.find(
-																	( o ) =>
-																		o.value ===
-																		nextId
-																);
-															setArtistTitle(
-																match
-																	? match.label
-																	: ''
-															);
-															if ( match ) {
-																setChangingArtist(
-																	false
-																);
-																speak(
-																	sprintf(
-																		/* translators: %s: Dynamic value. */
-																		__(
-																			'Selected artist: %s',
+																),
+																control: el(
+																	SelectControl,
+																	{
+																		label: __(
+																			'Release Type *',
 																			'mds-release-studio'
 																		),
-																		match.label
-																	),
-																	'polite'
-																);
-															}
-														},
-														__next40pxDefaultSize: true,
-														__nextHasNoMarginBottom: true,
-												  } ),
-									},
-									{
-										id: 'label-distribution',
-										title: __(
-											'Label & Distribution',
-											'mds-release-studio'
-										),
-										span: 'full',
-										render: () =>
-											el(
-												'div',
-												{
-													className:
-														'mds-editor-grid mds-editor-grid--2col',
-												},
-												el( SelectControl, {
-													...fieldLabelProps(
-														__(
-															'Record Label',
-															'mds-release-studio'
-														),
-														__(
-															'The label or imprint that owns this release. This historical relationship does not change when an Artist moves Labels.',
-															'mds-release-studio'
-														)
-													),
-													value: releaseLabelId,
-													options: [
-														{
-															label: __(
-																'No Label selected',
-																'mds-release-studio'
-															),
-															value: '',
-														},
-														...labelOptions.map(
-															( label ) => ( {
-																label: label.name,
-																value: String(
-																	label.id
+																		hideLabelFromVision: true,
+																		value: releaseType,
+																		options:
+																			releaseTypeOptions,
+																		disabled:
+																			! data.canAssignTypes,
+																		onChange:
+																			setReleaseType,
+																		__next40pxDefaultSize: true,
+																		__nextHasNoMarginBottom: true,
+																	}
 																),
-															} )
-														),
-													],
-													onChange: ( value ) => {
-														setReleaseLabelId(
-															value
-														);
-														const match =
-															labelOptions.find(
-																( label ) =>
-																	String(
-																		label.id
-																	) ===
-																	String(
-																		value
-																	)
-															);
-														setRecordLabel(
-															match
-																? match.name
-																: ''
-														);
+															},
+														],
 													},
-													__next40pxDefaultSize: true,
-													__nextHasNoMarginBottom: true,
-												} ),
-												el( TextControl, {
-													...fieldLabelProps(
-														__(
-															'Distributor',
+													{
+														id: 'primary-artist',
+														title: __(
+															'Primary Artist',
 															'mds-release-studio'
 														),
-														__(
-															'The service or company distributing this release to stores and DSPs.',
+														rows: [
+															{
+																id: 'primary-artist-field',
+																label: __(
+																	'Primary Artist',
+																	'mds-release-studio'
+																),
+																tooltip: __(
+																	'Connect this release to its canonical Artist profile.',
+																	'mds-release-studio'
+																),
+																control:
+																	artistId &&
+																	artistTitle &&
+																	! changingArtist
+																		? el(
+																				'div',
+																				{
+																					className:
+																						'mds-artist-selected-card',
+																				},
+																				el(
+																					'div',
+																					{
+																						className:
+																							'mds-artist-selected-card__info',
+																					},
+																					el(
+																						'strong',
+																						{
+																							className:
+																								'mds-artist-selected-card__name',
+																						},
+																						artistTitle
+																					)
+																				),
+																				el(
+																					'div',
+																					{
+																						className:
+																							'mds-artist-selected-card__actions',
+																					},
+																					el(
+																						ActionButton,
+																						{
+																							intent: 'secondary',
+																							density: 'condensed',
+																							onClick:
+																								() =>
+																									setChangingArtist(
+																										true
+																									),
+																						},
+																						__(
+																							'Change Artist',
+																							'mds-release-studio'
+																						)
+																					),
+																					el(
+																						ActionButton,
+																						{
+																							intent: 'destructive',
+																							density: 'condensed',
+																							onClick:
+																								() => {
+																									setArtistId(
+																										''
+																									);
+																									setArtistTitle(
+																										''
+																									);
+																									setChangingArtist(
+																										false
+																									);
+																									speak(
+																										__(
+																											'Primary artist cleared.',
+																											'mds-release-studio'
+																										),
+																										'polite'
+																									);
+																								},
+																						},
+																						__(
+																							'Remove',
+																							'mds-release-studio'
+																						)
+																					)
+																				)
+																		  )
+																		: el(
+																				ComboboxControl,
+																				{
+																					label: __(
+																						'Primary Artist',
+																						'mds-release-studio'
+																					),
+																					hideLabelFromVision: true,
+																					help: __(
+																						'Type at least 2 characters to search published Artist profiles.',
+																						'mds-release-studio'
+																					),
+																					value: artistId,
+																					options:
+																						artistOptions,
+																					onFilterValueChange:
+																						handleArtistFilter,
+																					onChange:
+																						(
+																							val
+																						) => {
+																							const nextId =
+																								val ||
+																								'';
+																							setArtistId(
+																								nextId
+																							);
+																							const match =
+																								artistOptions.find(
+																									(
+																										o
+																									) =>
+																										o.value ===
+																										nextId
+																								);
+																							setArtistTitle(
+																								match
+																									? match.label
+																									: ''
+																							);
+																							if (
+																								match
+																							) {
+																								setChangingArtist(
+																									false
+																								);
+																								speak(
+																									sprintf(
+																										/* translators: %s: Dynamic value. */
+																										__(
+																											'Selected artist: %s',
+																											'mds-release-studio'
+																										),
+																										match.label
+																									),
+																									'polite'
+																								);
+																							}
+																						},
+																					__next40pxDefaultSize: true,
+																					__nextHasNoMarginBottom: true,
+																				}
+																		  ),
+															},
+														],
+													},
+													{
+														id: 'label-distribution',
+														title: __(
+															'Label & Distribution',
 															'mds-release-studio'
-														)
-													),
-													placeholder: __(
-														'e.g. DistroKid, CD Baby, TuneCore',
-														'mds-release-studio'
-													),
-													value: distributor,
-													onChange: setDistributor,
-													__next40pxDefaultSize: true,
-													__nextHasNoMarginBottom: true,
-												} )
-											),
-									},
-									{
-										id: 'release-tags',
-										title: __(
-											'Release Tags',
-											'mds-release-studio'
-										),
-										span: 'full',
-										render: () =>
-											el( FormTokenField, {
-												...fieldLabelProps(
-													__(
-														'Release Tags',
-														'mds-release-studio'
-													),
-													__(
-														'Optional catalog tags used for grouping and discovery.',
-														'mds-release-studio'
-													)
-												),
-												value: tags,
-												suggestions:
-													data.tagSuggestions || [],
-												onChange: ( next ) =>
-													setTags( next ),
-												__next40pxDefaultSize: true,
-												__nextHasNoMarginBottom: true,
+														),
+														rows: [
+															{
+																id: 'record-label',
+																label: __(
+																	'Record Label',
+																	'mds-release-studio'
+																),
+																tooltip: __(
+																	'The label or imprint that owns this release. This historical relationship does not change when an Artist moves Labels.',
+																	'mds-release-studio'
+																),
+																control: el(
+																	SelectControl,
+																	{
+																		label: __(
+																			'Record Label',
+																			'mds-release-studio'
+																		),
+																		hideLabelFromVision: true,
+																		value: releaseLabelId,
+																		options: [
+																			{
+																				label: __(
+																					'No Label selected',
+																					'mds-release-studio'
+																				),
+																				value: '',
+																			},
+																			...labelOptions.map(
+																				(
+																					label
+																				) => ( {
+																					label: label.name,
+																					value: String(
+																						label.id
+																					),
+																				} )
+																			),
+																		],
+																		onChange: (
+																			value
+																		) => {
+																			setReleaseLabelId(
+																				value
+																			);
+																			const match =
+																				labelOptions.find(
+																					(
+																						label
+																					) =>
+																						String(
+																							label.id
+																						) ===
+																						String(
+																							value
+																						)
+																				);
+																			setRecordLabel(
+																				match
+																					? match.name
+																					: ''
+																			);
+																		},
+																		__next40pxDefaultSize: true,
+																		__nextHasNoMarginBottom: true,
+																	}
+																),
+															},
+															{
+																id: 'distributor',
+																label: __(
+																	'Distributor',
+																	'mds-release-studio'
+																),
+																tooltip: __(
+																	'The service or company distributing this release to stores and DSPs.',
+																	'mds-release-studio'
+																),
+																control: el(
+																	TextControl,
+																	{
+																		label: __(
+																			'Distributor',
+																			'mds-release-studio'
+																		),
+																		hideLabelFromVision: true,
+																		placeholder: __(
+																			'e.g. DistroKid, CD Baby, TuneCore',
+																			'mds-release-studio'
+																		),
+																		value: distributor,
+																		onChange:
+																			setDistributor,
+																		__next40pxDefaultSize: true,
+																		__nextHasNoMarginBottom: true,
+																	}
+																),
+															},
+														],
+													},
+													{
+														id: 'release-tags',
+														title: __(
+															'Release Tags',
+															'mds-release-studio'
+														),
+														rows: [
+															{
+																id: 'release-tags-field',
+																label: __(
+																	'Release Tags',
+																	'mds-release-studio'
+																),
+																tooltip: __(
+																	'Optional catalog tags used for grouping and discovery.',
+																	'mds-release-studio'
+																),
+																control: el(
+																	FormTokenField,
+																	{
+																		label: __(
+																			'Release Tags',
+																			'mds-release-studio'
+																		),
+																		value: tags,
+																		suggestions:
+																			data.tagSuggestions ||
+																			[],
+																		onChange: (
+																			next
+																		) =>
+																			setTags(
+																				next
+																			),
+																		__next40pxDefaultSize: true,
+																		__nextHasNoMarginBottom: true,
+																	}
+																),
+															},
+														],
+													},
+													{
+														id: 'legal-notices',
+														title: __(
+															'Rights & Ownership',
+															'mds-release-studio'
+														),
+														rows: copyrightRows(),
+													},
+													{
+														id: 'page-routing-override',
+														title: __(
+															'Page Routing Override',
+															'mds-release-studio'
+														),
+														rows: [
+															{
+																id: 'routing-mode',
+																label: __(
+																	'Destination Mode',
+																	'mds-release-studio'
+																),
+																tooltip: __(
+																	'By default, this release inherits its Primary Artist’s routing policy. Choose an override only when this release needs a different destination.',
+																	'mds-release-studio'
+																),
+																control: el(
+																	SelectControl,
+																	{
+																		label: __(
+																			'Destination Mode',
+																			'mds-release-studio'
+																		),
+																		hideLabelFromVision: true,
+																		value: routingMode,
+																		options:
+																			data.routingModes ||
+																			[],
+																		onChange:
+																			setRoutingMode,
+																		__next40pxDefaultSize: true,
+																		__nextHasNoMarginBottom: true,
+																	}
+																),
+															},
+															routingMode ===
+																'custom_url' && {
+																id: 'routing-custom-url',
+																label: __(
+																	'Custom Redirect URL',
+																	'mds-release-studio'
+																),
+																tooltip: __(
+																	'Enter the exact destination used for a custom redirect.',
+																	'mds-release-studio'
+																),
+																control: el(
+																	TextControl,
+																	{
+																		label: __(
+																			'Custom Redirect URL',
+																			'mds-release-studio'
+																		),
+																		hideLabelFromVision: true,
+																		type: 'url',
+																		placeholder:
+																			'https://...',
+																		value: routingUrl,
+																		onChange:
+																			setRoutingUrl,
+																		__next40pxDefaultSize: true,
+																		__nextHasNoMarginBottom: true,
+																	}
+																),
+															},
+														].filter( Boolean ),
+													},
+												],
 											} ),
 									},
-									...copyrightSections(),
-									...industryCodeSections(),
 								],
-							} )
+							} ),
+							EditorSlot &&
+								el( EditorSlot, {
+									core: 'release-studio',
+									slot: 'release.research',
+									postType: 'release',
+									context: 'edit',
+									renderContext: { postId: data.postId },
+								} ),
+							PostTypeInfoExtensions &&
+								( createPortal
+									? el( PersistentTarget, {
+											target: infoExtensionsTarget,
+											parking: infoExtensionsParking,
+									  } )
+									: el(
+											Notice,
+											{ status: 'error', isDismissible: false },
+											__( 'Additional details could not be loaded. Reload the editor.', 'mds-release-studio' )
+									  ) )
+						);
+					}
+
+					if ( tab.name === 'tracklist' ) {
+						const hasBackstage = Boolean( window.mdsCrCptModal );
+						return el(
+							'div',
+							{ className: 'mds-release-tab-body' },
+							StandardCard &&
+								el(
+									StandardCard,
+									{
+										title: __(
+											'Tracklist',
+											'mds-release-studio'
+										),
+										actions: el(
+											ActionButton,
+											{
+												intent: 'secondary',
+												density: 'compact',
+												onClick: addTrack,
+											},
+											__(
+												'+ Add Track',
+												'mds-release-studio'
+											)
+										),
+									},
+									tracklist.length === 0
+										? el(
+												'p',
+												{ className: 'description' },
+												__(
+													'No tracks added yet. Click "+ Add Track" to add tracks to this release.',
+													'mds-release-studio'
+												)
+										  )
+										: el(
+												'table',
+												{
+													className:
+														'widefat striped mds-rs-tracklist-table',
+												},
+												el(
+													'thead',
+													null,
+													el(
+														'tr',
+														null,
+														el(
+															'th',
+															{
+																style: {
+																	width: '48px',
+																},
+															},
+															__(
+																'#',
+																'mds-release-studio'
+															)
+														),
+														el(
+															'th',
+															{
+																style: {
+																	width: '64px',
+																},
+															},
+															__(
+																'Disc',
+																'mds-release-studio'
+															)
+														),
+														el(
+															'th',
+															null,
+															__(
+																'Track Title',
+																'mds-release-studio'
+															)
+														),
+														el(
+															'th',
+															{
+																style: {
+																	width: '96px',
+																},
+															},
+															__(
+																'Duration',
+																'mds-release-studio'
+															)
+														),
+														el(
+															'th',
+															{
+																style: {
+																	width: '140px',
+																},
+																title: __(
+																	'12-character International Standard Recording Code from your distributor (e.g. USRC17607839).',
+																	'mds-release-studio'
+																),
+															},
+															__(
+																'ISRC',
+																'mds-release-studio'
+															)
+														),
+														el(
+															'th',
+															{
+																style: {
+																	width: '150px',
+																},
+																title: __(
+																	'Optional International Standard Musical Work Code from a society like ASCAP, BMI, or SOCAN. Not required to publish.',
+																	'mds-release-studio'
+																),
+															},
+															__(
+																'ISWC',
+																'mds-release-studio'
+															)
+														),
+														el(
+															'th',
+															{
+																style: {
+																	width: '72px',
+																},
+															},
+															__(
+																'Explicit',
+																'mds-release-studio'
+															)
+														),
+														el(
+															'th',
+															{
+																style: {
+																	width: '110px',
+																},
+															},
+															__(
+																'Actions',
+																'mds-release-studio'
+															)
+														)
+													)
+												),
+												el(
+													'tbody',
+													null,
+													tracklist.map(
+														( track, idx ) =>
+															el(
+																'tr',
+																{
+																	key: `track-${ idx }`,
+																},
+																el(
+																	'td',
+																	null,
+																	idx + 1
+																),
+																el(
+																	'td',
+																	null,
+																	el(
+																		'input',
+																		{
+																			type: 'number',
+																			min: 1,
+																			className:
+																				'small-text',
+																			'aria-label':
+																				__(
+																					'Disc number',
+																					'mds-release-studio'
+																				),
+																			value:
+																				track.disc ||
+																				1,
+																			onChange:
+																				(
+																					e
+																				) =>
+																					updateTrack(
+																						idx,
+																						{
+																							disc:
+																								Math.max(
+																									1,
+																									parseInt(
+																										e
+																											.target
+																											.value,
+																										10
+																									) ||
+																										1
+																								),
+																						}
+																					),
+																		}
+																	)
+																),
+																el(
+																	'td',
+																	null,
+																	el(
+																		'input',
+																		{
+																			type: 'text',
+																			className:
+																				'widefat',
+																			placeholder:
+																				__(
+																					'Track title',
+																					'mds-release-studio'
+																				),
+																			'aria-label':
+																				__(
+																					'Track title',
+																					'mds-release-studio'
+																				),
+																			value:
+																				track.title ||
+																				'',
+																			onChange:
+																				(
+																					e
+																				) =>
+																					updateTrack(
+																						idx,
+																						{
+																							title: e
+																								.target
+																								.value,
+																						}
+																					),
+																		}
+																	)
+																),
+																el(
+																	'td',
+																	null,
+																	el(
+																		'input',
+																		{
+																			type: 'text',
+																			className:
+																				'widefat',
+																			placeholder:
+																				'3:45',
+																			'aria-label':
+																				__(
+																					'Duration (mm:ss)',
+																					'mds-release-studio'
+																				),
+																			defaultValue:
+																				formatTrackDuration(
+																					track.duration
+																				),
+																			onBlur: (
+																				e
+																			) =>
+																				updateTrack(
+																					idx,
+																					{
+																						duration:
+																							parseTrackDuration(
+																								e
+																									.target
+																									.value
+																							),
+																					}
+																				),
+																		}
+																	)
+																),
+																el(
+																	'td',
+																	null,
+																	el(
+																		'input',
+																		{
+																			type: 'text',
+																			className:
+																				'widefat',
+																			placeholder:
+																				'USRC17607839',
+																			'aria-label':
+																				__(
+																					'ISRC',
+																					'mds-release-studio'
+																				),
+																			value:
+																				track.isrc ||
+																				'',
+																			onChange:
+																				(
+																					e
+																				) =>
+																					updateTrack(
+																						idx,
+																						{
+																							isrc: e.target.value
+																								.toUpperCase()
+																								.replace(
+																									/[^A-Z0-9]/g,
+																									''
+																								),
+																						}
+																					),
+																		}
+																	)
+																),
+																el(
+																	'td',
+																	null,
+																	el(
+																		'input',
+																		{
+																			type: 'text',
+																			className:
+																				'widefat',
+																			placeholder:
+																				'T-123.456.789-0',
+																			'aria-label':
+																				__(
+																					'ISWC',
+																					'mds-release-studio'
+																				),
+																			value:
+																				track.iswc ||
+																				'',
+																			onChange:
+																				(
+																					e
+																				) =>
+																					updateTrack(
+																						idx,
+																						{
+																							iswc: e.target.value
+																								.toUpperCase()
+																								.replace(
+																									/[^T0-9.\-]/g,
+																									''
+																								),
+																						}
+																					),
+																		}
+																	)
+																),
+																el(
+																	'td',
+																	{
+																		style: {
+																			textAlign:
+																				'center',
+																		},
+																	},
+																	el(
+																		'input',
+																		{
+																			type: 'checkbox',
+																			'aria-label':
+																				__(
+																					'Explicit',
+																					'mds-release-studio'
+																				),
+																			checked:
+																				Boolean(
+																					track.explicit
+																				),
+																			onChange:
+																				(
+																					e
+																				) =>
+																					updateTrack(
+																						idx,
+																						{
+																							explicit:
+																								e
+																									.target
+																									.checked,
+																						}
+																					),
+																		}
+																	)
+																),
+																el(
+																	'td',
+																	null,
+																	el(
+																		'div',
+																		{
+																			style: {
+																				display:
+																					'flex',
+																				gap: '4px',
+																			},
+																		},
+																		hasBackstage &&
+																			el(
+																				ActionButton,
+																				{
+																					intent: 'secondary',
+																					density: 'condensed',
+																					onClick: () =>
+																						openTrackModal(
+																							'mds-backstage:open-track-lyrics',
+																							idx,
+																							track
+																						),
+																				},
+																				__(
+																					'Lyrics',
+																					'mds-release-studio'
+																				)
+																			),
+																		hasBackstage &&
+																			el(
+																				ActionButton,
+																				{
+																					intent: 'secondary',
+																					density: 'condensed',
+																					onClick: () =>
+																						openTrackModal(
+																							'mds-backstage:open-track-splits',
+																							idx,
+																							track
+																						),
+																				},
+																				Array.isArray( track.splits ) && track.splits.length > 0
+																					? __( 'Splits ✓', 'mds-release-studio' )
+																					: __( 'Splits', 'mds-release-studio' )
+																			),
+																		hasBackstage &&
+																			el(
+																				ActionButton,
+																				{
+																					intent: 'secondary',
+																					density: 'condensed',
+																					onClick: () =>
+																						openTrackModal(
+																							'mds-backstage:open-track-sync',
+																							idx,
+																							track
+																						),
+																				},
+																				track.sync &&
+																					( track.sync.bpm ||
+																						track.sync.musical_key ||
+																						( track.sync.deliverables &&
+																							Object.keys( track.sync.deliverables ).length > 0 ) )
+																					? __( 'Sync ✓', 'mds-release-studio' )
+																					: __( 'Sync', 'mds-release-studio' )
+																			),
+																		el(
+																			ActionButton,
+																			{
+																				intent: 'quiet',
+																				density: 'condensed',
+																				disabled:
+																					idx ===
+																					0,
+																				ariaLabel:
+																					__(
+																						'Move track up',
+																						'mds-release-studio'
+																					),
+																				onClick:
+																					() =>
+																						moveTrack(
+																							idx,
+																							-1
+																						),
+																			},
+																			'↑'
+																		),
+																		el(
+																			ActionButton,
+																			{
+																				intent: 'quiet',
+																				density: 'condensed',
+																				disabled:
+																					idx ===
+																					tracklist.length -
+																						1,
+																				ariaLabel:
+																					__(
+																						'Move track down',
+																						'mds-release-studio'
+																					),
+																				onClick:
+																					() =>
+																						moveTrack(
+																							idx,
+																							1
+																						),
+																			},
+																			'↓'
+																		),
+																		el(
+																			ActionButton,
+																			{
+																				intent: 'destructive',
+																				density: 'condensed',
+																				ariaLabel:
+																					__(
+																						'Remove track',
+																						'mds-release-studio'
+																					),
+																				onClick:
+																					() =>
+																						removeTrack(
+																							idx
+																						),
+																			},
+																			'×'
+																		)
+																	)
+																)
+															)
+													)
+												)
+										  ),
+									el(
+										'p',
+										{
+											className: 'description',
+											style: { marginTop: '10px' },
+										},
+										__(
+											'Tracklist changes save automatically when you click Update / Publish.',
+											'mds-release-studio'
+										)
+									)
+								),
+							EditorSlot &&
+								el( EditorSlot, {
+									core: 'release-studio',
+									slot: 'release.tracklist-modals',
+									postType: 'release',
+									context: 'edit',
+									renderContext: { postId: data.postId },
+								} )
+						);
+					}
+
+					if ( tab.name === 'tracker' ) {
+						const trackedKeys = Object.keys( externalIds );
+						const availableToAdd = TRACKED_SERVICE_CATALOG.filter(
+							( s ) => ! Object.prototype.hasOwnProperty.call( externalIds, s.key )
+						);
+						const hasResearch = Boolean( window.mdsCrCptModal );
+						return el(
+							'div',
+							{ className: 'mds-release-tab-body' },
+							StandardCard &&
+								el(
+									StandardCard,
+									{
+										title: __(
+											'Tracked Services & IDs',
+											'mds-release-studio'
+										),
+										actions:
+											hasResearch &&
+											el(
+												ActionButton,
+												{
+													intent: 'secondary',
+													density: 'compact',
+													onClick: () =>
+														window.dispatchEvent(
+															new CustomEvent(
+																'mds-cr:open-studio',
+																{
+																	detail: {
+																		section:
+																			'research',
+																	},
+																}
+															)
+														),
+												},
+												__(
+													'Lookup Release',
+													'mds-release-studio'
+												)
+											),
+									},
+									trackedKeys.length === 0
+										? el(
+												'p',
+												{ className: 'description' },
+												__(
+													'No services tracked yet. Add a service below or run Research to discover IDs automatically.',
+													'mds-release-studio'
+												)
+										  )
+										: el(
+												'table',
+												{
+													className:
+														'widefat striped mds-rs-tracker-ids-table',
+												},
+												el(
+													'thead',
+													null,
+													el(
+														'tr',
+														null,
+														el(
+															'th',
+															{ style: { width: '180px' } },
+															__( 'Service', 'mds-release-studio' )
+														),
+														el(
+															'th',
+															null,
+															__( 'Service ID / URL', 'mds-release-studio' )
+														),
+														el(
+															'th',
+															{ style: { width: '130px' } },
+															__( 'Actions', 'mds-release-studio' )
+														)
+													)
+												),
+												el(
+													'tbody',
+													null,
+													trackedKeys.map( ( key ) => {
+														const meta = getServiceMeta( key );
+														const val = externalIds[ key ] || '';
+														const publicUrl = buildServicePublicUrl( key, val );
+														return el(
+															'tr',
+															{ key: `svc-${ key }` },
+															el(
+																'td',
+																null,
+																el( 'strong', null, meta.label ),
+																el(
+																	'div',
+																	{ style: { fontSize: '11px', color: '#646970' } },
+																	key
+																)
+															),
+															el(
+																'td',
+																null,
+																el( 'input', {
+																	type: 'text',
+																	className: 'widefat',
+																	placeholder: meta.placeholder,
+																	'aria-label': meta.label + ' ID',
+																	value: val,
+																	onChange: ( e ) =>
+																		setExternalIds(
+																			Object.assign( {}, externalIds, {
+																				[ key ]: e.target.value,
+																			} )
+																		),
+																} )
+															),
+															el(
+																'td',
+																null,
+																el(
+																	'div',
+																	{ style: { display: 'flex', gap: '6px', alignItems: 'center' } },
+																	publicUrl &&
+																		( LinkButton
+																			? el(
+																				LinkButton,
+																				{
+																					href: publicUrl,
+																					target: '_blank',
+																					intent: 'secondary',
+																					density: 'condensed',
+																				},
+																				__( 'Open ↗', 'mds-release-studio' )
+																			)
+																			: el(
+																				'a',
+																				{
+																					href: publicUrl,
+																					target: '_blank',
+																					rel: 'noopener noreferrer',
+																					className: 'button button-small',
+																				},
+																				__( 'Open ↗', 'mds-release-studio' )
+																			) ),
+																	el(
+																		ActionButton,
+																		{
+																			intent: 'destructive',
+																			density: 'condensed',
+																			ariaLabel: __( 'Remove service', 'mds-release-studio' ),
+																			onClick: () => removeTrackedService( key ),
+																		},
+																		'×'
+																	)
+																)
+															)
+														);
+													} )
+												)
+										  ),
+									el(
+										'div',
+										{
+											style: {
+												display: 'flex',
+												flexWrap: 'wrap',
+												gap: '8px',
+												alignItems: 'center',
+												marginTop: '12px',
+											},
+										},
+										el(
+											'select',
+											{
+												'aria-label': __( 'Choose service to track', 'mds-release-studio' ),
+												value: newServiceKey,
+												onChange: ( e ) => setNewServiceKey( e.target.value ),
+											},
+											el(
+												'option',
+												{ value: '' },
+												__( 'Select a service to add…', 'mds-release-studio' )
+											),
+											availableToAdd.map( ( svc ) =>
+												el(
+													'option',
+													{ key: svc.key, value: svc.key },
+													svc.label
+												)
+											),
+											el(
+												'option',
+												{ value: '__custom__' },
+												__( '+ Custom service…', 'mds-release-studio' )
+											)
+										),
+										'__custom__' === newServiceKey &&
+											el( 'input', {
+												type: 'text',
+												className: 'regular-text',
+												placeholder: __( 'e.g. Audiomack, Anghami', 'mds-release-studio' ),
+												'aria-label': __( 'Custom service name', 'mds-release-studio' ),
+												value: customServiceName,
+												onChange: ( e ) => setCustomServiceName( e.target.value ),
+											} ),
+										el(
+											ActionButton,
+											{
+												intent: 'secondary',
+												density: 'compact',
+												disabled:
+													! newServiceKey ||
+													( '__custom__' === newServiceKey && ! customServiceName.trim() ),
+												onClick: addTrackedService,
+											},
+											__( '+ Add Service', 'mds-release-studio' )
+										)
+									),
+									el(
+										'p',
+										{ className: 'description', style: { marginTop: '8px' } },
+										__(
+											'Tracked service IDs save automatically when you click Update / Publish.',
+											'mds-release-studio'
+										)
+									)
+								),
+							EditorSlot &&
+								el( EditorSlot, {
+									core: 'release-studio',
+									slot: 'release.tracker',
+									postType: 'release',
+									context: 'edit',
+									renderContext: {
+										postId: data.postId,
+										externalIds,
+										upc: upcEan,
+										artistTitle,
+										recordLabel,
+										distributor,
+									},
+								} )
 						);
 					}
 
 					if ( tab.name === 'streaming' ) {
+						const hasResearch = Boolean( window.mdsCrCptModal );
+						const validAudioUrl =
+							audioPreviewUrl &&
+							/^https?:\/\//i.test( audioPreviewUrl );
 						return el(
 							'div',
 							{ className: 'mds-release-tab-body' },
-							el( EditorSettingsDeck, {
-								screenId: 'release-streaming',
-								columns: 2,
-								sections: [
+							StandardCard &&
+								el(
+									StandardCard,
 									{
-										id: 'streaming-platforms',
 										title: __(
 											'Streaming Platforms',
 											'mds-release-studio'
 										),
-										span: 'full',
-										render: () =>
+										actions:
+											hasResearch &&
 											el(
-												Fragment,
-												null,
-												streamingLinks.length === 0 &&
-													el(
-														'p',
-														{
-															className:
-																'description',
-														},
-														__(
-															'No streaming links added yet. Click "+ Add Streaming Link" to link Spotify, Apple Music, YouTube, or other providers.',
-															'mds-release-studio'
-														)
-													),
-												streamingLinks.map(
-													( row, idx ) => {
-														const opts =
-															row.provider &&
-															! providerOptions.some(
-																( o ) =>
-																	o.value ===
-																	row.provider
-															)
-																? [
-																		...providerOptions,
-																		{
-																			value: row.provider,
-																			label: row.provider,
-																		},
-																  ]
-																: providerOptions;
-														return el(
-															'div',
-															{
-																key: `stream-${ idx }`,
-																className:
-																	'mds-react-repeater-row mds-react-repeater-row--stream',
-															},
-															el( SelectControl, {
-																label: __(
-																	'Provider',
-																	'mds-release-studio'
-																),
-																hideLabelFromVision: true,
-																'aria-label':
-																	__(
-																		'Provider',
-																		'mds-release-studio'
-																	),
-																value:
-																	row.provider ||
-																	'',
-																options: opts,
-																onChange: (
-																	val
-																) => {
-																	const next =
-																		streamingLinks.slice();
-																	next[
-																		idx
-																	] = {
-																		...next[
-																			idx
-																		],
-																		provider:
-																			val,
-																	};
-																	setStreamingLinks(
-																		next
-																	);
-																},
-																__next40pxDefaultSize: true,
-																__nextHasNoMarginBottom: true,
-															} ),
-															el( TextControl, {
-																label: __(
-																	'Streaming URL',
-																	'mds-release-studio'
-																),
-																hideLabelFromVision: true,
-																'aria-label':
-																	__(
-																		'Streaming URL',
-																		'mds-release-studio'
-																	),
-																type: 'url',
-																placeholder:
-																	'https://...',
-																value:
-																	row.url ||
-																	'',
-																onChange: (
-																	val
-																) => {
-																	const next =
-																		streamingLinks.slice();
-																	next[
-																		idx
-																	] = {
-																		...next[
-																			idx
-																		],
-																		url: val,
-																	};
-																	setStreamingLinks(
-																		next
-																	);
-																},
-																__next40pxDefaultSize: true,
-																__nextHasNoMarginBottom: true,
-															} ),
-															row.url &&
-																/^https?:\/\//i.test(
-																	row.url
-																) &&
-																el(
-																	'a',
-																	{
-																		className:
-																			'button button-secondary mds-test-url-btn',
-																		href: row.url,
-																		target: '_blank',
-																		rel: 'noopener noreferrer',
-																		'aria-label':
-																			__(
-																				'Open streaming URL in a new tab',
-																				'mds-release-studio'
-																			),
-																	},
-																	el(
-																		'span',
-																		{
-																			className:
-																				'dashicons dashicons-external',
-																			'aria-hidden': true,
-																		}
-																	)
-																),
-															el(
-																Button,
+												ActionButton,
+												{
+													intent: 'secondary',
+													density: 'compact',
+													onClick: () =>
+														window.dispatchEvent(
+															new CustomEvent(
+																'mds-cr:open-studio',
 																{
-																	variant:
-																		'tertiary',
-																	isDestructive: true,
-																	onClick:
-																		() => {
-																			setStreamingLinks(
-																				streamingLinks.filter(
-																					(
-																						_,
-																						i
-																					) =>
-																						i !==
-																						idx
-																				)
-																			);
-																			speak(
-																				__(
-																					'Streaming link removed.',
-																					'mds-release-studio'
-																				),
-																				'polite'
-																			);
-																		},
-																},
-																__(
-																	'Remove',
-																	'mds-release-studio'
-																)
+																	detail: {
+																		section:
+																			'research',
+																	},
+																}
 															)
-														);
-													}
-												),
+														),
+												},
+												__(
+													'Lookup Release',
+													'mds-release-studio'
+												)
+											),
+									},
+									streamingLinks.length === 0
+										? el(
+												'p',
+												{ className: 'description' },
+												__(
+													'No streaming links added yet. Click "+ Add Streaming Link" or use Lookup Release to populate them automatically.',
+													'mds-release-studio'
+												)
+										  )
+										: el(
+												'table',
+												{
+													className:
+														'widefat striped mds-rs-streaming-table',
+												},
 												el(
-													'div',
-													{
-														className:
-															'mds-repeater-actions',
-													},
+													'thead',
+													null,
 													el(
-														Button,
-														{
-															variant:
-																'secondary',
-															onClick: () => {
-																setStreamingLinks(
-																	[
-																		...streamingLinks,
-																		{
-																			provider:
-																				'',
-																			url: '',
-																		},
-																	]
-																);
-																speak(
-																	__(
-																		'Streaming link row added.',
-																		'mds-release-studio'
-																	),
-																	'polite'
-																);
+														'tr',
+														null,
+														el(
+															'th',
+															{
+																style: {
+																	width: '210px',
+																},
 															},
-														},
-														__(
-															'+ Add Streaming Link',
-															'mds-release-studio'
+															__(
+																'Platform',
+																'mds-release-studio'
+															)
+														),
+														el(
+															'th',
+															null,
+															__(
+																'Streaming URL',
+																'mds-release-studio'
+															)
+														),
+														el(
+															'th',
+															{
+																style: {
+																	width: '130px',
+																},
+															},
+															__(
+																'Actions',
+																'mds-release-studio'
+															)
 														)
 													)
 												),
-												EditorSlot &&
-													el( EditorSlot, {
-														core: 'release-studio',
-														slot: 'release.streaming-platforms',
-														postType: 'release',
-														context: 'edit',
-														renderContext: {
-															postId: data.postId,
-															upc: upcEan,
-															artist: artistTitle,
-															streamingLinks,
-															getStreamingLinkIssue: ( row ) =>
-																streamingLinkIssue( row, streamingLinks ),
-															addStreamingLinks: ( links ) => {
-																const next = streamingLinks.slice();
-																let added = 0;
-																links.forEach( ( row ) => {
-																	if ( streamingLinkIssue( row, next ) ) {
-																		return;
-																	}
-																	const provider = String( row.provider || '' ).trim();
-																	const url = String( row.url || '' ).trim();
-																	next.push( { provider, url } );
-																	added++;
-																} );
-																if ( added ) {
-																	setStreamingLinks( next );
-																}
-																return added;
-															},
+												el(
+													'tbody',
+													null,
+													streamingLinks.map(
+														( row, idx ) => {
+															const opts =
+																row.provider &&
+																! providerOptions.some(
+																	( o ) =>
+																		o.value ===
+																		row.provider
+																)
+																	? [
+																			...providerOptions,
+																			{
+																				value: row.provider,
+																				label: row.provider,
+																			},
+																	  ]
+																	: providerOptions;
+															return el(
+																'tr',
+																{
+																	key: `stream-${ idx }`,
+																},
+																el(
+																	'td',
+																	null,
+																	el(
+																		'select',
+																		{
+																			className:
+																				'widefat',
+																			'aria-label':
+																				__(
+																					'Platform',
+																					'mds-release-studio'
+																				),
+																			value:
+																				row.provider ||
+																				'',
+																			onChange:
+																				(
+																					e
+																				) => {
+																					const next =
+																						streamingLinks.slice();
+																					next[
+																						idx
+																					] = {
+																						...next[
+																							idx
+																						],
+																						provider:
+																							e
+																								.target
+																								.value,
+																					};
+																					setStreamingLinks(
+																						next
+																					);
+																				},
+																		},
+																		opts.map(
+																			(
+																				opt
+																			) =>
+																				el(
+																					'option',
+																					{
+																						key: opt.value,
+																						value: opt.value,
+																					},
+																					opt.label
+																				)
+																		)
+																	)
+																),
+																el(
+																	'td',
+																	null,
+																	el( 'input', {
+																		type: 'url',
+																		className:
+																			'widefat',
+																		placeholder:
+																			'https://...',
+																		'aria-label':
+																			__(
+																				'Streaming URL',
+																				'mds-release-studio'
+																			),
+																		value:
+																			row.url ||
+																			'',
+																		onChange:
+																			(
+																				e
+																			) => {
+																				const next =
+																					streamingLinks.slice();
+																				next[
+																					idx
+																				] = {
+																					...next[
+																						idx
+																					],
+																					url: e
+																						.target
+																						.value,
+																				};
+																				setStreamingLinks(
+																					next
+																				);
+																			},
+																	} )
+																),
+																el(
+																	'td',
+																	null,
+																	el(
+																		'div',
+																		{
+																			style: {
+																				display:
+																					'flex',
+																				gap: '6px',
+																				alignItems:
+																					'center',
+																			},
+																		},
+																		row.url &&
+																			/^https?:\/\//i.test(
+																				row.url
+																			) &&
+																			( LinkButton
+																				? el(
+																					LinkButton,
+																					{
+																						intent: 'secondary',
+																						density: 'condensed',
+																						href: row.url,
+																						target: '_blank',
+																					},
+																					__(
+																						'Open ↗',
+																						'mds-release-studio'
+																					)
+																				)
+																				: el(
+																					'a',
+																					{
+																						className:
+																							'button button-small',
+																						href: row.url,
+																						target: '_blank',
+																						rel: 'noopener noreferrer',
+																					},
+																					__(
+																						'Open ↗',
+																						'mds-release-studio'
+																					)
+																				) ),
+																		el(
+																			ActionButton,
+																			{
+																				intent: 'destructive',
+																				density: 'condensed',
+																				ariaLabel:
+																					__(
+																						'Remove streaming link',
+																						'mds-release-studio'
+																					),
+																				onClick:
+																					() => {
+																						setStreamingLinks(
+																							streamingLinks.filter(
+																								(
+																									_,
+																									i
+																								) =>
+																									i !==
+																									idx
+																							)
+																						);
+																						speak(
+																							__(
+																								'Streaming link removed.',
+																								'mds-release-studio'
+																							),
+																							'polite'
+																						);
+																					},
+																			},
+																			'×'
+																		)
+																	)
+																)
+															);
+														}
+													)
+												)
+										  ),
+									el(
+										'div',
+										{ style: { marginTop: '12px' } },
+										el(
+											ActionButton,
+											{
+												intent: 'secondary',
+												density: 'compact',
+												onClick: () => {
+													setStreamingLinks( [
+														...streamingLinks,
+														{
+															provider: '',
+															url: '',
 														},
-													} )
-											),
-									},
+													] );
+													speak(
+														__(
+															'Streaming link row added.',
+															'mds-release-studio'
+														),
+														'polite'
+													);
+												},
+											},
+											__(
+												'+ Add Streaming Link',
+												'mds-release-studio'
+											)
+										)
+									),
+									EditorSlot &&
+										el( EditorSlot, {
+											core: 'release-studio',
+											slot: 'release.streaming-platforms',
+											postType: 'release',
+											context: 'edit',
+											renderContext: {
+												postId: data.postId,
+												upc: upcEan,
+												artist: artistTitle,
+												streamingLinks,
+												getStreamingLinkIssue: ( row ) =>
+													streamingLinkIssue(
+														row,
+														streamingLinks
+													),
+												addStreamingLinks: ( links ) => {
+													const next =
+														streamingLinks.slice();
+													let added = 0;
+													links.forEach( ( row ) => {
+														if (
+															streamingLinkIssue(
+																row,
+																next
+															)
+														) {
+															return;
+														}
+														const provider = String(
+															row.provider || ''
+														).trim();
+														const url = String(
+															row.url || ''
+														).trim();
+														next.push( {
+															provider,
+															url,
+														} );
+														added++;
+													} );
+													if ( added ) {
+														setStreamingLinks( next );
+													}
+													return added;
+												},
+											},
+										} )
+								),
+							StandardCard &&
+								el(
+									StandardCard,
 									{
-										id: 'local-audio-preview',
 										title: __(
-											'Local Audio Preview (.mp3 / .m4a)',
+											'Audio Preview',
 											'mds-release-studio'
 										),
-										span: 'full',
-										render: () =>
-											el(
-												Fragment,
-												null,
-												el(
+									},
+									renderSettingsTable(
+										'audio-preview',
+										__(
+											'Audio Preview',
+											'mds-release-studio'
+										),
+										[
+											{
+												id: 'audio-preview-url',
+												label: __(
+													'Preview Audio File',
+													'mds-release-studio'
+												),
+												tooltip: __(
+													'Select or paste an MP3/M4A file URL to use as the primary audio preview for this release.',
+													'mds-release-studio'
+												),
+												control: el(
 													'div',
 													{
-														className:
-															'mds-audio-bar',
+														style: {
+															display: 'flex',
+															gap: '8px',
+															alignItems:
+																'center',
+															flexWrap: 'nowrap',
+															width: '100%',
+														},
 													},
 													el(
 														'div',
 														{
 															style: {
-																flex: '1 1 auto',
+																flex: '1 1 0',
+																minWidth: 0,
 															},
 														},
 														el( TextControl, {
-															...fieldLabelProps(
-																__(
-																	'Audio Preview URL (.mp3)',
-																	'mds-release-studio'
-																),
-																__(
-																	'A local MP3 or M4A preview overrides automatic provider previews.',
-																	'mds-release-studio'
-																)
+															label: __(
+																'Preview Audio File',
+																'mds-release-studio'
 															),
+															hideLabelFromVision: true,
 															type: 'url',
 															placeholder:
 																'https://...',
@@ -2367,10 +3491,13 @@
 														} )
 													),
 													el(
-														Button,
+														ActionButton,
 														{
-															variant:
-																'secondary',
+															intent: 'secondary',
+															density: 'compact',
+															style: {
+																flexShrink: 0,
+															},
 															onClick:
 																openAudioUploader,
 														},
@@ -2381,11 +3508,13 @@
 													),
 													audioPreviewUrl &&
 														el(
-															Button,
+															ActionButton,
 															{
-																variant:
-																	'tertiary',
-																isDestructive: true,
+																intent: 'destructive',
+																density: 'compact',
+																style: {
+																	flexShrink: 0,
+																},
 																onClick: () => {
 																	setAudioPreviewUrl(
 																		''
@@ -2405,38 +3534,55 @@
 															)
 														)
 												),
-												audioPreviewUrl &&
-													/^https?:\/\//i.test(
-														audioPreviewUrl
-													) &&
-													el(
-														'div',
-														{
-															className:
-																'mds-audio-player-preview',
-														},
-														el( 'audio', {
-															controls: true,
-															preload: 'none',
-															src: audioPreviewUrl,
-														} )
-													)
-											),
-									},
-								],
-							} )
+											},
+										]
+									),
+									validAudioUrl &&
+										el(
+											'div',
+											{
+												className:
+													'mds-audio-player-preview',
+												style: { marginTop: '12px' },
+											},
+											el( 'audio', {
+												controls: true,
+												preload: 'none',
+												src: audioPreviewUrl,
+												style: {
+													width: '100%',
+													maxWidth: '480px',
+													display: 'block',
+												},
+											} )
+										)
+								),
+							EditorSlot &&
+								el( EditorSlot, {
+									core: 'release-studio',
+									slot: 'release.audio-providers',
+									postType: 'release',
+									context: 'edit',
+									renderContext: { postId: data.postId },
+								} )
 						);
 					}
 
-					// Commerce & Routing tab
+					// Commerce tab (Store & Buy Links + optional MDS Commerce sub-tabs).
 					if ( tab.name === 'commerce' ) {
-						return el(
-							'div',
-							{ className: 'mds-release-tab-body' },
-							el( EditorSettingsDeck, {
-								screenId: 'release-commerce',
-								columns: 2,
-								sections: [
+						const hasCommerceExtension =
+							slotRegistry &&
+							typeof slotRegistry.getEditorContributions ===
+								'function' &&
+							slotRegistry.getEditorContributions(
+								'release-studio',
+								'release.commerce',
+								slotFilters
+							).length > 0;
+						const buyLinksContent = el( EditorDetailStack, {
+							screenId: 'release-commerce',
+							columns: 2,
+							sections: [
 									{
 										id: 'purchase-formats',
 										title: __(
@@ -2604,32 +3750,47 @@
 															/^https?:\/\//i.test(
 																row.url
 															) &&
-															el(
-																'a',
-																{
-																	className:
-																		'button button-secondary mds-test-url-btn',
-																	href: row.url,
-																	target: '_blank',
-																	rel: 'noopener noreferrer',
-																	'aria-label':
-																		__(
-																			'Open Buy Now URL in a new tab',
-																			'mds-release-studio'
-																		),
-																},
-																el( 'span', {
-																	className:
-																		'dashicons dashicons-external',
-																	'aria-hidden': true,
-																} )
-															),
+															( LinkButton
+																? el(
+																	LinkButton,
+																	{
+																		intent: 'secondary',
+																		density: 'condensed',
+																		href: row.url,
+																		target: '_blank',
+																		ariaLabel:
+																			__(
+																				'Open Buy Now URL in a new tab',
+																				'mds-release-studio'
+																			),
+																	},
+																	__( 'Open ↗', 'mds-release-studio' )
+																)
+																: el(
+																	'a',
+																	{
+																		className:
+																			'button button-secondary mds-test-url-btn',
+																		href: row.url,
+																		target: '_blank',
+																		rel: 'noopener noreferrer',
+																		'aria-label':
+																			__(
+																				'Open Buy Now URL in a new tab',
+																				'mds-release-studio'
+																			),
+																	},
+																	el( 'span', {
+																		className:
+																			'dashicons dashicons-external',
+																		'aria-hidden': true,
+																	} )
+																) ),
 														el(
-															Button,
+															ActionButton,
 															{
-																variant:
-																	'tertiary',
-																isDestructive: true,
+																intent: 'destructive',
+																density: 'condensed',
 																onClick: () => {
 																	const remaining =
 																		buyNowLinks.filter(
@@ -2681,10 +3842,10 @@
 															'mds-buy-now-actions',
 													},
 													el(
-														Button,
+														ActionButton,
 														{
-															variant:
-																'secondary',
+															intent: 'secondary',
+															density: 'compact',
 															onClick: () => {
 																setBuyNowLinks(
 																	[
@@ -2795,129 +3956,32 @@
 												} )
 											),
 									},
-									{
-										id: 'page-routing-override',
-										title: __(
-											'Advanced: Page Routing Override',
-											'mds-release-studio'
-										),
-										collapsed: true,
-										render: () =>
-											el(
-												Fragment,
-												null,
-												el(
-													'p',
-													{
-														className:
-															'description',
-													},
-													__(
-														'By default, this release inherits its Primary Artist’s routing policy. Choose an override only when this release needs a different destination.',
-														'mds-release-studio'
-													)
-												),
-												el(
-													'div',
-													{
-														className:
-															'mds-editor-grid mds-editor-grid--2col',
-													},
-													el( SelectControl, {
-														...fieldLabelProps(
-															__(
-																'Destination Mode',
-																'mds-release-studio'
-															),
-															__(
-																'Override where fans are sent from this release.',
-																'mds-release-studio'
-															)
-														),
-														value: routingMode,
-														options:
-															data.routingModes ||
-															[],
-														onChange:
-															setRoutingMode,
-														__next40pxDefaultSize: true,
-														__nextHasNoMarginBottom: true,
-													} ),
-													routingMode ===
-														'custom_url' &&
-														el( TextControl, {
-															...fieldLabelProps(
-																__(
-																	'Custom Redirect URL',
-																	'mds-release-studio'
-																),
-																__(
-																	'Enter the exact destination used for a custom redirect.',
-																	'mds-release-studio'
-																)
-															),
-															type: 'url',
-															placeholder:
-																'https://...',
-															value: routingUrl,
-															onChange:
-																setRoutingUrl,
-															__next40pxDefaultSize: true,
-															__nextHasNoMarginBottom: true,
-														} )
-												),
-												el(
-													'p',
-													{
-														className:
-															'mds-routing-resolved',
-														'aria-live': 'polite',
-													},
-													el( 'span', {
-														className:
-															'dashicons dashicons-randomize',
-														'aria-hidden': true,
-													} ),
-													el(
-														'span',
-														null,
-														__(
-															'Resolved destination:',
-															'mds-release-studio'
-														),
-														' ',
-														el(
-															'strong',
-															null,
-															resolvedRoutingText()
-														)
-													),
-													data.artistEditUrl &&
-														artistTitle &&
-														el(
-															'a',
-															{
-																className:
-																	'mds-routing-artist-link',
-																href: `${ data.artistEditUrl }#mds_artist_release_routing`,
-															},
-															sprintf(
-																/* translators: %s: Dynamic value. */
-																__(
-																	'Manage all routing for %s →',
-																	'mds-release-studio'
-																),
-																artistTitle
-															)
-														)
-												)
-											),
-									},
 								],
-							} )
+							} );
+						if ( hasCommerceExtension && EditorSlot ) {
+							return el(
+								'div',
+								{ className: 'mds-release-tab-body' },
+								el( EditorSlot, {
+									core: 'release-studio',
+									slot: 'release.commerce',
+									postType: 'release',
+									context: 'edit',
+									renderContext: {
+										postId: data.postId,
+										buyLinksContent,
+									},
+								} )
+							);
+						}
+						return el(
+							'div',
+							{ className: 'mds-release-tab-body' },
+							buyLinksContent
 						);
 					}
 					return null;
+					},
 				}
 			),
 
@@ -2979,16 +4043,17 @@
 								},
 							].map( ( vp ) =>
 								el(
-									Button,
+									ActionButton,
 									{
 										key: vp.id,
-										variant:
+										intent:
 											viewport === vp.id
 												? 'primary'
 												: 'secondary',
+										density: 'compact',
 										className: 'mds-preview-vp-btn',
 										'aria-pressed': viewport === vp.id,
-										'aria-label': sprintf(
+										ariaLabel: sprintf(
 											'%1$s (%2$s)',
 											vp.label,
 											vp.size
@@ -3035,32 +4100,48 @@
 							'div',
 							{ className: 'mds-preview-modal-actions' },
 							el(
-								Button,
+								ActionButton,
 								{
-									variant: 'secondary',
-									isBusy: previewLoading,
-									disabled: previewLoading,
+									intent: 'secondary',
+									density: 'compact',
+									loading: previewLoading,
+									loadingLabel: __(
+										'Refreshing…',
+										'mds-release-studio'
+									),
 									onClick: () =>
 										setPreviewTick( ( t ) => t + 1 ),
 								},
-								previewLoading
-									? __( 'Refreshing…', 'mds-release-studio' )
-									: __( '↻ Refresh', 'mds-release-studio' )
+								__( '↻ Refresh', 'mds-release-studio' )
 							),
 							data.permalink &&
-								el(
-									'a',
-									{
-										href: data.permalink,
-										target: '_blank',
-										rel: 'noopener noreferrer',
-										className: 'button button-secondary',
-									},
-									__(
-										'Open Live Page ↗',
-										'mds-release-studio'
+								( LinkButton
+									? el(
+										LinkButton,
+										{
+											href: data.permalink,
+											target: '_blank',
+											intent: 'secondary',
+											density: 'compact',
+										},
+										__(
+											'Open Live Page ↗',
+											'mds-release-studio'
+										)
 									)
-								)
+									: el(
+										'a',
+										{
+											href: data.permalink,
+											target: '_blank',
+											rel: 'noopener noreferrer',
+											className: 'button button-secondary',
+										},
+										__(
+											'Open Live Page ↗',
+											'mds-release-studio'
+										)
+									) )
 						)
 					),
 					previewRes &&
@@ -3116,19 +4197,5 @@
 		wp.element.createRoot( mountTarget ).render( app );
 	} else {
 		wp.element.render( app, mountTarget );
-	}
-	if ( artworkTarget ) {
-		const artworkSlot = el( EditorSlot, {
-			core: 'release-studio',
-			slot: 'release.artwork',
-			postType: 'release',
-			context: 'edit',
-			renderContext: { postId: data.postId },
-		} );
-		if ( wp.element.createRoot ) {
-			wp.element.createRoot( artworkTarget ).render( artworkSlot );
-		} else {
-			wp.element.render( artworkSlot, artworkTarget );
-		}
 	}
 } )( window.wp );

@@ -81,15 +81,15 @@ Use **Add Label** or **All Labels** to go directly to Label management.
 
 1. Open **Release Studio â†’ Artists** and select **Add Artist**.
 2. Enter the Artist name and add an **Artist Photo**.
-3. Use the **Artist Manager** workspace:
-   - **About Me:** Add the biography, official website, optional website redirect, default Buy Now address, and contact information.
+3. Use **Artist Details**:
+   - **Info:** Add the biography, official website, optional website redirect, default Buy Now address, and contact information.
    - **Discography:** Choose where Releases should lead and adjust individual Release destinations.
 4. Select **Live Artist Preview** to review desktop, tablet, and mobile layouts.
 5. Select **Publish** or **Update**.
 
-When an active companion supplies **Identifiers & Royalties**, open that section in **About Me** to manage its information. Follow the companion's own save controls; the Artist's **Publish** and **Update** buttons do not save companion data.
+When an active companion supplies **Identifiers & Royalties**, open that section in **Info** to manage its information. Follow the companion's own save controls; the Artist's **Publish** and **Update** buttons do not save companion data.
 
-After saving an Artist or Release, use the available workspace links beside its title to open companion workflows on their own pages. Those pages use saved record data, so save editor changes before switching.
+After saving an Artist or Release, find available companion tools in **Info**. Some tools save their changes separately from the main editor.
 
 Public Artist pages can display the portrait, biography, sharing controls, discography, official website, store, and booking or press links. A long biography uses a **Read more** control.
 
@@ -117,13 +117,13 @@ Existing text entered in the legacy Record Label field remains available during 
 1. Open **Release Studio â†’ Releases** and select **Add Release**.
 2. Enter the Release title and choose the cover art.
 3. Complete the Release workspace:
-   - **About Release:** Add the description, UPC/EAN, Release Type, primary Artist, Record Label, distributor, tags, copyright notices, and industry identifiers.
+   - **Info:** Add the description, UPC/EAN, Release Type, primary Artist, Record Label, distributor, tags, copyright notices, and industry identifiers.
    - **Streaming & Audio:** Add streaming addresses and an optional MP3 or M4A preview.
    - **Store & Buy Links:** Add media formats, store or edition names, purchase addresses, and a Release-specific routing choice when needed.
 4. Select **Live Release Preview** to review the public presentation.
 5. Select **Publish** or **Update**.
 
-When Backstage is active, expand **Tracklist** to manage tracks and recording codes. Select **Save Tracklist** separately; **Publish** and **Update** do not save tracklist changes.
+When Backstage is active, use **Tracklist** in **Info** to manage tracks and recording codes. Select **Save Tracklist** separately; **Publish** and **Update** do not save tracklist changes.
 
 If Backstage reserves a barcode for an empty Release field, review it and select **Publish** or **Update** to save it to the Release. Reserving a code does not save the Release.
 

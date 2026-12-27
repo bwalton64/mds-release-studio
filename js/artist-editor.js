@@ -1,6 +1,7 @@
 ( function ( wp ) {
 	const {
 		createElement: el,
+		createPortal,
 		Fragment,
 		useEffect,
 		useMemo,
@@ -13,15 +14,17 @@
 		Notice,
 		SearchControl,
 		SelectControl,
-		TabPanel,
 		TextControl,
 		TextareaControl,
 		ToggleControl,
 	} = wp.components;
 	const { __, sprintf } = wp.i18n;
-	const SettingsSection =
-		window.MdsAdminUi && window.MdsAdminUi.SettingsSection;
-	const EditorTabs = window.MdsAdminUi && window.MdsAdminUi.EditorTabs;
+	const StandardCard = window.MdsAdminUi && window.MdsAdminUi.StandardCard;
+	const SettingsTable = window.MdsAdminUi && window.MdsAdminUi.SettingsTable;
+	const PostTypeEditorWorkspace =
+		window.MdsAdminUi && window.MdsAdminUi.PostTypeEditorWorkspace;
+	const PostTypeInfoExtensions =
+		window.MdsAdminUi && window.MdsAdminUi.PostTypeInfoExtensions;
 	const EditorSlot = window.MdsAdminUi && window.MdsAdminUi.EditorSlot;
 	const FieldLabel = window.MdsAdminUi && window.MdsAdminUi.FieldLabel;
 	const fieldLabel = ( label, tooltip ) =>
@@ -43,6 +46,24 @@
 	const mountTarget = document.getElementById( 'mds-artist-editor-root' );
 	if ( ! data || ! mountTarget ) {
 		return;
+	}
+
+	const infoExtensionsTarget = document.createElement( 'div' );
+	function PersistentInfoExtensionsTarget() {
+		const hostRef = useRef( null );
+		useEffect( () => {
+			const host = hostRef.current;
+			if ( ! host ) {
+				return undefined;
+			}
+			host.appendChild( infoExtensionsTarget );
+			return () => {
+				if ( infoExtensionsTarget.parentNode === host ) {
+					host.removeChild( infoExtensionsTarget );
+				}
+			};
+		}, [] );
+		return el( 'div', { ref: hostRef } );
 	}
 
 	// Extensible top-bar "Artist Tools" registry for companion plugins.
@@ -101,6 +122,10 @@
 					`<link rel="stylesheet" href="${ escapeHtml( href ) }" />`
 			)
 			.join( '\n' );
+		const safeHtml = String( res.html || '' ).replace(
+			/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+			''
+		);
 		const scheme = data.themeScheme || {};
 		const bg = scheme.background || '#fff';
 		const fg = scheme.text || '#1e1e1e';
@@ -119,13 +144,13 @@
 						res.title
 				  ) }</h1>`
 				: '' ) +
-			( res.html || '' ) +
+			safeHtml +
 			'</body></html>'
 		);
 	}
 
 	function EditorSectionStack( { sections } ) {
-		if ( ! SettingsSection ) {
+		if ( ! StandardCard ) {
 			return null;
 		}
 		return el(
@@ -133,15 +158,14 @@
 			{ className: 'mds-ui-settings-content mds-artist-section-stack' },
 			sections.map( ( section ) =>
 				el(
-					SettingsSection,
+					StandardCard,
 					{
 						key: section.id,
-						title: section.title,
-						description: section.description || '',
+						title: section.title || '',
+						subtitle: section.description || '',
 						className:
 							'mds-artist-section mds-artist-section-' +
 							section.id,
-						columns: section.columns || 1,
 					},
 					section.render()
 				)
@@ -174,79 +198,17 @@
 		} );
 	}
 
-	const artistIdentifiersRegistry =
-		window.MdsAdminUi && window.MdsAdminUi.ExtensionRegistry;
-	const artistIdentifiersFilters = { postType: 'artist', context: 'edit' };
-	const canSubscribeArtistIdentifiers =
-		EditorSlot &&
-		artistIdentifiersRegistry &&
-		typeof artistIdentifiersRegistry.getEditorContributions ===
-			'function' &&
-		typeof artistIdentifiersRegistry.subscribeEditorContributions ===
-			'function';
-	const readArtistIdentifierContributions = () =>
-		canSubscribeArtistIdentifiers
-			? artistIdentifiersRegistry.getEditorContributions(
-					'release-studio',
-					'artist.identifiers-royalties',
-					artistIdentifiersFilters
-			  )
-			: [];
-
-	function ArtistIdentifiersSection() {
-		const [ contributions, setContributions ] = useState(
-			readArtistIdentifierContributions
-		);
-		useEffect( () => {
-			if ( ! canSubscribeArtistIdentifiers ) {
-				return undefined;
-			}
-			const unsubscribe =
-				artistIdentifiersRegistry.subscribeEditorContributions(
-					'release-studio',
-					'artist.identifiers-royalties',
-					artistIdentifiersFilters,
-					setContributions
-				);
-			setContributions( readArtistIdentifierContributions() );
-			return unsubscribe;
-		}, [] );
-
-		if ( ! canSubscribeArtistIdentifiers || ! contributions.length ) {
-			return null;
-		}
-
-		return el( EditorSectionStack, {
-			sections: [
-				{
-					id: 'artist-identifiers-royalties',
-					title: __(
-						'Identifiers & Royalties',
-						'mds-release-studio'
-					),
-					render: () =>
-						el( EditorSlot, {
-							core: 'release-studio',
-							slot: 'artist.identifiers-royalties',
-							postType: 'artist',
-							context: 'edit',
-							renderContext: { postId: data.postId },
-						} ),
-				},
-			],
-		} );
-	}
-
 	function ArtistWorkspace() {
 		const requestedTab = new URLSearchParams(
 			window.location.search || ''
 		).get( 'mds_rs_tab' );
-		const initialTab =
+		const initialTabRaw =
 			window.location.hash === '#mds_artist_release_routing'
 				? 'routing'
-				: [ 'about', 'routing' ].includes( requestedTab )
+				: [ 'info', 'routing' ].includes( requestedTab )
 				? requestedTab
-				: data.defaultTab || 'about';
+				: data.defaultTab || 'info';
+		const initialTab = 'about' === initialTabRaw ? 'info' : initialTabRaw;
 		const [ activeTab, setActiveTab ] = useState( initialTab );
 
 		// Profile state
@@ -365,24 +327,14 @@
 			if ( ! addNewBtn ) {
 				return;
 			}
-			const btn = document.createElement( 'button' );
-			btn.type = 'button';
-			btn.id = 'mds-header-live-preview-btn';
-			btn.className = 'page-title-action mds-header-preview-action';
-			btn.textContent = __( 'Live Artist Preview', 'mds-release-studio' );
-			btn.addEventListener( 'click', ( e ) => {
-				e.preventDefault();
-				setPreviewOpen( true );
-			} );
-			addNewBtn.insertAdjacentElement( 'afterend', btn );
-
 			const toolsWrap = document.createElement( 'span' );
 			toolsWrap.id = 'mds-header-artist-tools-wrap';
 			toolsWrap.className = 'mds-header-tools-wrap';
 			toolsWrap.hidden = true;
 
-			const toolsBtn = document.createElement( 'button' );
-			toolsBtn.type = 'button';
+			const toolsBtn = document.createElement( 'a' );
+			toolsBtn.href = '#';
+			toolsBtn.setAttribute( 'role', 'button' );
 			toolsBtn.className = 'page-title-action mds-header-tools-btn';
 			toolsBtn.setAttribute( 'aria-haspopup', 'menu' );
 			toolsBtn.setAttribute( 'aria-expanded', 'false' );
@@ -395,7 +347,7 @@
 
 			toolsWrap.appendChild( toolsBtn );
 			toolsWrap.appendChild( menu );
-			btn.insertAdjacentElement( 'afterend', toolsWrap );
+			addNewBtn.insertAdjacentElement( 'afterend', toolsWrap );
 
 			function closeMenu() {
 				menu.hidden = true;
@@ -787,7 +739,7 @@
 			! isValidExternalUrl( homepageUrl, data.permalink );
 
 		const tabs = [
-			{ name: 'about', title: __( 'About Me', 'mds-release-studio' ) },
+			{ name: 'info', title: __( 'Info', 'mds-release-studio' ) },
 			{
 				name: 'routing',
 				title: sprintf(
@@ -852,326 +804,352 @@
 				} )
 			),
 
-			EditorSlot &&
-				el( EditorSlot, {
-					core: 'release-studio',
-					slot: 'artist.context-actions',
-					postType: 'artist',
-					context: 'edit',
-					renderContext: { postId: data.postId },
-				} ),
-
+			PostTypeInfoExtensions &&
+				createPortal &&
+				createPortal(
+					el( PostTypeInfoExtensions, {
+						postType: 'artist',
+						renderContext: { postId: data.postId },
+					} ),
+					infoExtensionsTarget
+				),
 			el(
-				EditorTabs || TabPanel,
+				PostTypeEditorWorkspace,
 				{
-					className: 'mds-release-tabs',
-					core: EditorTabs ? 'release-studio' : undefined,
-					postType: EditorTabs ? 'artist' : undefined,
-					coreTabs: EditorTabs ? tabs : undefined,
-					renderContext: EditorTabs
-						? { postId: data.postId, activeTab, setActiveTab }
-						: undefined,
-					activeClass: 'is-active',
+					core: 'release-studio',
+					postType: 'artist',
+					renderContext: {
+						postId: data.postId,
+						activeTab,
+						setActiveTab,
+					},
+					coreTabs: tabs,
 					initialTabName: initialTab,
+					previewAction: {
+						label: __( 'Live Preview', 'mds-release-studio' ),
+						onClick: () => setPreviewOpen( true ),
+					},
 					onSelect: ( tabName ) => setActiveTab( tabName ),
-					tabs: EditorTabs ? undefined : tabs,
-				},
-				( tab ) => {
+					renderTab: ( tab ) => {
 					const currentTab = tab && tab.name ? tab.name : activeTab;
-					return el(
-						Fragment,
-						null,
-						el(
+					if ( currentTab === 'info' ) {
+						const LinkButton =
+							window.MdsAdminUi && window.MdsAdminUi.LinkButton;
+						return el(
 							'div',
-							{
-								className: 'mds-release-tab-body',
-								hidden: currentTab !== 'about',
-							},
+							{ className: 'mds-release-tab-body' },
 							el( EditorSectionStack, {
 								sections: [
 									{
 										id: 'artist-biography',
 										title: __(
-											'Biography',
+											'About',
 											'mds-release-studio'
 										),
 										render: () => el( BioEditorSlot ),
 									},
 									{
-										id: 'active-label',
+										id: 'artist-details',
 										title: __(
-											'Label',
+											'Artist Details',
 											'mds-release-studio'
 										),
 										render: () =>
-											el( SelectControl, {
-												...fieldLabelProps(
-													__(
-														'Active Label',
-														'mds-release-studio'
-													),
-													__(
-														'Changing this Label updates the Artist roster only. Existing Releases keep their original Label ownership.',
-														'mds-release-studio'
-													)
-												),
-												value: artistLabelId,
-												options: [
-													{
+											SettingsTable
+												? el( SettingsTable, {
 														label: __(
-															'No active Label',
+															'Artist Details',
 															'mds-release-studio'
 														),
-														value: '',
-													},
-													...labelOptions.map(
-														( label ) => ( {
-															label: label.name,
-															value: String(
-																label.id
-															),
-														} )
-													),
-												],
-												onChange: setArtistLabelId,
-												__next40pxDefaultSize: true,
-												__nextHasNoMarginBottom: true,
-											} ),
-									},
-									{
-										id: 'official-website-store',
-										title: __(
-											'Official Website & Store',
-											'mds-release-studio'
-										),
-										render: () =>
-											el(
-												Fragment,
-												null,
-												el(
-													'div',
-													{
-														className:
-															'mds-audio-bar',
-													},
-													el(
-														'div',
-														{
-															style: {
-																flex: '1 1 auto',
-															},
-														},
-														el( TextControl, {
-															...fieldLabelProps(
-																__(
-																	'Official Website URL',
+														sections: [
+															{
+																id: 'active-label',
+																title: __(
+																	'Label',
 																	'mds-release-studio'
 																),
-																__(
-																	'The official website shown on this Artist profile.',
+																rows: [
+																	{
+																		id: 'active-label-select',
+																		label: __(
+																			'Active Label',
+																			'mds-release-studio'
+																		),
+																		tooltip: __(
+																			'Changing this Label updates the Artist roster only. Existing Releases keep their original Label ownership.',
+																			'mds-release-studio'
+																		),
+																		control: el( SelectControl, {
+																			label: __(
+																				'Active Label',
+																				'mds-release-studio'
+																			),
+																			hideLabelFromVision: true,
+																			value: artistLabelId,
+																			options: [
+																				{
+																					label: __(
+																						'No active Label',
+																						'mds-release-studio'
+																					),
+																					value: '',
+																				},
+																				...labelOptions.map(
+																					( label ) => ( {
+																						label: label.name,
+																						value: String(
+																							label.id
+																						),
+																					} )
+																				),
+																			],
+																			onChange: setArtistLabelId,
+																			__next40pxDefaultSize: true,
+																			__nextHasNoMarginBottom: true,
+																		} ),
+																	},
+																],
+															},
+															{
+																id: 'official-website-store',
+																title: __(
+																	'Official Website & Store',
 																	'mds-release-studio'
-																)
-															),
-															type: 'url',
-															placeholder:
-																'https://...',
-															value: homepageUrl,
-															onChange:
-																setHomepageUrl,
-															__next40pxDefaultSize: true,
-															__nextHasNoMarginBottom: true,
-														} )
-													),
-													homepageUrl &&
-														/^https?:\/\//i.test(
-															homepageUrl
-														) &&
-														el(
-															'a',
+																),
+																rows: [
+																	{
+																		id: 'homepage-url',
+																		label: __(
+																			'Official Website URL',
+																			'mds-release-studio'
+																		),
+																		tooltip: __(
+																			'The official website shown on this Artist profile.',
+																			'mds-release-studio'
+																		),
+																		control: el(
+																			Fragment,
+																			null,
+																			el(
+																				'div',
+																				{
+																					style: {
+																						display: 'flex',
+																						gap: '8px',
+																						alignItems: 'center',
+																						flexWrap: 'nowrap',
+																					},
+																				},
+																				el(
+																					'div',
+																					{ style: { flex: 1, minWidth: 0 } },
+																					el( TextControl, {
+																						label: __(
+																							'Official Website URL',
+																							'mds-release-studio'
+																						),
+																						hideLabelFromVision: true,
+																						type: 'url',
+																						placeholder:
+																							'https://...',
+																						value: homepageUrl,
+																						onChange:
+																							setHomepageUrl,
+																						__next40pxDefaultSize: true,
+																						__nextHasNoMarginBottom: true,
+																					} )
+																				),
+																				homepageUrl &&
+																					/^https?:\/\//i.test(
+																						homepageUrl
+																					) &&
+																					( LinkButton
+																						? el(
+																								LinkButton,
+																								{
+																									intent: 'secondary',
+																									density: 'compact',
+																									href: homepageUrl,
+																									target: '_blank',
+																								},
+																								__( 'Open ↗', 'mds-release-studio' )
+																						  )
+																						: null )
+																			),
+																			showInvalidRedirectWarning &&
+																				el(
+																					'div',
+																					{
+																						style: {
+																							marginTop:
+																								'8px',
+																						},
+																					},
+																					el(
+																						Notice,
+																						{
+																							status: 'warning',
+																							isDismissible: false,
+																						},
+																						__(
+																							'Website redirect is enabled, but the URL above is missing or invalid. Visitors will see your built-in Artist Page until a valid external URL is entered.',
+																							'mds-release-studio'
+																						)
+																					)
+																				)
+																		),
+																	},
+																	{
+																		id: 'homepage-routing',
+																		label: __(
+																			'Send visitors straight to my official website',
+																			'mds-release-studio'
+																		),
+																		tooltip: __(
+																			'Redirect visitors from this Artist page to the valid official website above.',
+																			'mds-release-studio'
+																		),
+																		control: el( ToggleControl, {
+																			label: __(
+																				'Redirect visitors to official website',
+																				'mds-release-studio'
+																			),
+																			checked: homepageRouting,
+																			onChange:
+																				setHomepageRouting,
+																			__nextHasNoMarginBottom: true,
+																		} ),
+																	},
+																	{
+																		id: 'default-store-url',
+																		label: __(
+																			'Default Store / Buy Now URL',
+																			'mds-release-studio'
+																		),
+																		tooltip: __(
+																			'Fallback purchase link for this Artist’s releases that do not define their own Buy Now URL.',
+																			'mds-release-studio'
+																		),
+																		control: el( TextControl, {
+																			label: __(
+																				'Default Store / Buy Now URL',
+																				'mds-release-studio'
+																			),
+																			hideLabelFromVision: true,
+																			type: 'url',
+																			placeholder: 'https://...',
+																			value: defaultStoreUrl,
+																			onChange:
+																				setDefaultStoreUrl,
+																			__next40pxDefaultSize: true,
+																			__nextHasNoMarginBottom: true,
+																		} ),
+																	},
+																],
+															},
 															{
-																className:
-																	'button button-secondary mds-test-url-btn',
-																href: homepageUrl,
-																target: '_blank',
-																rel: 'noopener noreferrer',
-																'aria-label':
-																	__(
-																		'Open official website URL in a new tab',
-																		'mds-release-studio'
-																	),
+																id: 'contact-booking',
+																title: __(
+																	'Contact & Booking',
+																	'mds-release-studio'
+																),
+																rows: [
+																	{
+																		id: 'booking-email',
+																		label: __(
+																			'Booking / Press Email',
+																			'mds-release-studio'
+																		),
+																		tooltip: __(
+																			'Direct email for booking inquiries, press, or licensing.',
+																			'mds-release-studio'
+																		),
+																		control: el( TextControl, {
+																			label: __(
+																				'Booking / Press Email',
+																				'mds-release-studio'
+																			),
+																			hideLabelFromVision: true,
+																			type: 'email',
+																			placeholder:
+																				'booking@mydomain.com',
+																			value: bookingEmail,
+																			onChange: setBookingEmail,
+																			__next40pxDefaultSize: true,
+																			__nextHasNoMarginBottom: true,
+																		} ),
+																	},
+																	{
+																		id: 'management-contact',
+																		label: __(
+																			'Management / Label Contact',
+																			'mds-release-studio'
+																		),
+																		tooltip: __(
+																			'Optional management company, agent, or record label name.',
+																			'mds-release-studio'
+																		),
+																		control: el( TextControl, {
+																			label: __(
+																				'Management / Label Contact',
+																				'mds-release-studio'
+																			),
+																			hideLabelFromVision: true,
+																			placeholder: __(
+																				'e.g. Agency or Label Name',
+																				'mds-release-studio'
+																			),
+																			value: managementContact,
+																			onChange:
+																				setManagementContact,
+																			__next40pxDefaultSize: true,
+																			__nextHasNoMarginBottom: true,
+																		} ),
+																	},
+																	{
+																		id: 'contact-notes',
+																		label: __(
+																			'Additional Contact & Booking Notes',
+																			'mds-release-studio'
+																		),
+																		tooltip: __(
+																			'Optional contact details, territory representation, or press instructions shown on the Artist page.',
+																			'mds-release-studio'
+																		),
+																		control: el( TextareaControl, {
+																			label: __(
+																				'Additional Contact & Booking Notes',
+																				'mds-release-studio'
+																			),
+																			hideLabelFromVision: true,
+																			rows: 3,
+																			value: contactNotes,
+																			onChange: setContactNotes,
+																			__nextHasNoMarginBottom: true,
+																		} ),
+																	},
+																],
 															},
-															el( 'span', {
-																className:
-																	'dashicons dashicons-external',
-																'aria-hidden': true,
-															} )
-														)
-												),
-												el(
-													'div',
-													{
-														style: {
-															marginTop: '12px',
-														},
-													},
-													el( ToggleControl, {
-														...fieldLabelProps(
-															__(
-																'Send visitors straight to my official website',
-																'mds-release-studio'
-															),
-															__(
-																'Redirect visitors from this Artist page to the valid official website above.',
-																'mds-release-studio'
-															)
-														),
-														checked:
-															homepageRouting,
-														onChange:
-															setHomepageRouting,
-														__nextHasNoMarginBottom: true,
-													} )
-												),
-												el(
-													'div',
-													{
-														style: {
-															marginTop: '16px',
-														},
-													},
-													el( TextControl, {
-														...fieldLabelProps(
-															__(
-																'Default Store / Buy Now URL',
-																'mds-release-studio'
-															),
-															__(
-																'Fallback purchase link for this Artist’s releases that do not define their own Buy Now URL.',
-																'mds-release-studio'
-															)
-														),
-														type: 'url',
-														placeholder:
-															'https://...',
-														value: defaultStoreUrl,
-														onChange:
-															setDefaultStoreUrl,
-														__next40pxDefaultSize: true,
-														__nextHasNoMarginBottom: true,
-													} )
-												),
-												showInvalidRedirectWarning &&
-													el(
-														'div',
-														{
-															style: {
-																marginTop:
-																	'10px',
-															},
-														},
-														el(
-															Notice,
-															{
-																status: 'warning',
-																isDismissible: false,
-															},
-															__(
-																'Website redirect is enabled, but the URL above is missing or invalid. Visitors will see your built-in Artist Page until a valid external URL is entered.',
-																'mds-release-studio'
-															)
-														)
-													)
-											),
-									},
-									{
-										id: 'contact-booking',
-										title: __(
-											'Contact & Booking',
-											'mds-release-studio'
-										),
-										render: () =>
-											el(
-												'div',
-												{
-													className:
-														'mds-editor-grid mds-editor-grid--2col',
-												},
-												el( TextControl, {
-													...fieldLabelProps(
-														__(
-															'Booking / Press Email',
-															'mds-release-studio'
-														),
-														__(
-															'Direct email for booking inquiries, press, or licensing.',
-															'mds-release-studio'
-														)
-													),
-													type: 'email',
-													placeholder:
-														'booking@mydomain.com',
-													value: bookingEmail,
-													onChange: setBookingEmail,
-													__next40pxDefaultSize: true,
-													__nextHasNoMarginBottom: true,
-												} ),
-												el( TextControl, {
-													...fieldLabelProps(
-														__(
-															'Management / Label Contact',
-															'mds-release-studio'
-														),
-														__(
-															'Optional management company, agent, or record label name.',
-															'mds-release-studio'
-														)
-													),
-													placeholder: __(
-														'e.g. Agency or Label Name',
-														'mds-release-studio'
-													),
-													value: managementContact,
-													onChange:
-														setManagementContact,
-													__next40pxDefaultSize: true,
-													__nextHasNoMarginBottom: true,
-												} ),
-												el(
-													'div',
-													{
-														className:
-															'mds-editor-field mds-editor-field--full',
-													},
-													el( TextareaControl, {
-														...fieldLabelProps(
-															__(
-																'Additional Contact & Booking Notes',
-																'mds-release-studio'
-															),
-															__(
-																'Optional contact details, territory representation, or press instructions shown on the Artist page.',
-																'mds-release-studio'
-															)
-														),
-														rows: 3,
-														value: contactNotes,
-														onChange:
-															setContactNotes,
-														__nextHasNoMarginBottom: true,
-													} )
-												)
-											),
+														],
+												  } )
+												: null,
 									},
 								],
 							} ),
-							el( ArtistIdentifiersSection )
-						),
-						el(
+							PostTypeInfoExtensions &&
+								( createPortal
+									? el( PersistentInfoExtensionsTarget )
+									: el(
+											Notice,
+											{ status: 'error', isDismissible: false },
+											__( 'Additional details could not be loaded. Reload the editor.', 'mds-release-studio' )
+									  ) )
+						);
+					}
+					if ( currentTab === 'routing' ) {
+						return el(
 							'div',
-							{
-								className: 'mds-release-tab-body',
-								hidden: currentTab !== 'routing',
-							},
+							{ className: 'mds-release-tab-body' },
 							el( EditorSectionStack, {
 								sections: [
 									{
@@ -1715,8 +1693,10 @@
 									},
 								],
 							} )
-						)
-					);
+						);
+					}
+					return null;
+					},
 				}
 			),
 
@@ -1776,37 +1756,34 @@
 									label: __( 'Mobile', 'mds-release-studio' ),
 									size: '390px',
 								},
-							].map( ( vp ) =>
-								el(
-									Button,
-									{
-										key: vp.id,
-										variant:
-											viewport === vp.id
-												? 'primary'
-												: 'secondary',
-										className: 'mds-preview-vp-btn',
-										'aria-pressed': viewport === vp.id,
-										'aria-label': sprintf(
-											'%1$s (%2$s)',
-											vp.label,
-											vp.size
-										),
-										onClick: () => {
-											setViewport( vp.id );
-											speak(
-												sprintf(
-													/* translators: %s: Dynamic value. */
-													__(
-														'Preview viewport switched to %s.',
-														'mds-release-studio'
-													),
-													vp.label
-												),
-												'polite'
-											);
+							].map( ( vp ) => {
+								const ActionBtn = window.MdsAdminUi && window.MdsAdminUi.ActionButton;
+								return el(
+									ActionBtn || Button,
+									ActionBtn
+										? {
+											key: vp.id,
+											intent: viewport === vp.id ? 'primary' : 'secondary',
+											density: 'compact',
+											className: 'mds-preview-vp-btn',
+											'aria-pressed': viewport === vp.id,
+											'aria-label': sprintf( '%1$s (%2$s)', vp.label, vp.size ),
+											onClick: () => {
+												setViewport( vp.id );
+												speak( sprintf( __( 'Preview viewport switched to %s.', 'mds-release-studio' ), vp.label ), 'polite' );
+											},
+										}
+										: {
+											key: vp.id,
+											variant: viewport === vp.id ? 'primary' : 'secondary',
+											className: 'mds-preview-vp-btn',
+											'aria-pressed': viewport === vp.id,
+											'aria-label': sprintf( '%1$s (%2$s)', vp.label, vp.size ),
+											onClick: () => {
+												setViewport( vp.id );
+												speak( sprintf( __( 'Preview viewport switched to %s.', 'mds-release-studio' ), vp.label ), 'polite' );
+											},
 										},
-									},
 									el( 'span', {
 										className: 'dashicons ' + vp.icon,
 										'aria-hidden': true,
@@ -1827,39 +1804,58 @@
 										},
 										vp.size
 									)
-								)
-							)
+								);
+							} )
 						),
 						el(
 							'div',
 							{ className: 'mds-preview-modal-actions' },
-							el(
-								Button,
-								{
-									variant: 'secondary',
-									isBusy: previewLoading,
-									disabled: previewLoading,
-									onClick: () =>
-										setPreviewTick( ( t ) => t + 1 ),
-								},
-								previewLoading
-									? __( 'Refreshing…', 'mds-release-studio' )
-									: __( '↻ Refresh', 'mds-release-studio' )
-							),
+							( () => {
+								const ActionBtn = window.MdsAdminUi && window.MdsAdminUi.ActionButton;
+								return el(
+									ActionBtn || Button,
+									ActionBtn
+										? {
+											intent: 'secondary',
+											density: 'compact',
+											loading: previewLoading,
+											loadingLabel: __( 'Refreshing…', 'mds-release-studio' ),
+											disabled: previewLoading,
+											onClick: () => setPreviewTick( ( t ) => t + 1 ),
+										}
+										: {
+											variant: 'secondary',
+											isBusy: previewLoading,
+											disabled: previewLoading,
+											onClick: () => setPreviewTick( ( t ) => t + 1 ),
+										},
+									previewLoading
+										? __( 'Refreshing…', 'mds-release-studio' )
+										: __( '↻ Refresh', 'mds-release-studio' )
+								);
+							} )(),
 							data.permalink &&
-								el(
-									'a',
-									{
-										href: data.permalink,
-										target: '_blank',
-										rel: 'noopener noreferrer',
-										className: 'button button-secondary',
-									},
-									__(
-										'Open Live Page ↗',
-										'mds-release-studio'
+								( window.MdsAdminUi && window.MdsAdminUi.LinkButton
+									? el(
+										window.MdsAdminUi.LinkButton,
+										{
+											intent: 'secondary',
+											density: 'compact',
+											href: data.permalink,
+											target: '_blank',
+										},
+										__( 'Open Live Page ↗', 'mds-release-studio' )
 									)
-								)
+									: el(
+										'a',
+										{
+											href: data.permalink,
+											target: '_blank',
+											rel: 'noopener noreferrer',
+											className: 'button button-secondary',
+										},
+										__( 'Open Live Page ↗', 'mds-release-studio' )
+									) )
 						)
 					),
 					previewRes &&

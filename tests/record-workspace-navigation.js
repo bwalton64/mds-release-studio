@@ -3,122 +3,62 @@ const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const vm = require( 'node:vm' );
 
-let rendered;
-let listener;
-let mount;
-let compatibilityUrl = 'admin.php?page=toolkit&post=42';
-const loggedErrors = [];
-const modals = [
-	{
-		id: 'catalog',
-		label: 'Catalog',
-		workspaceUrl: ( context ) => `admin.php?page=catalog&post=${ context.postId }`,
-	},
-	{
-		id: 'commerce',
-		label: 'Commerce',
-		workspaceUrl: 'admin.php?page=commerce&post=42',
-	},
-	{ id: 'legacy', label: 'Legacy extension' },
-];
-const registry = {
-	getToolkitConfig: () => ( { recordWorkspaceUrl: compatibilityUrl } ),
-	getCptModals: () => modals,
-	subscribe: ( callback ) => {
-		listener = callback;
-		return () => {};
-	},
-};
-const anchor = {
-	insertAdjacentElement: ( position, node ) => {
-		mount = node;
-	},
-};
-const document = {
-	readyState: 'complete',
-	querySelector: ( selector ) =>
-		selector === '.wrap .page-title-action' ? anchor : null,
-	getElementById: ( id ) =>
-		id === 'mds-rs-cpt-host-mount' ? mount : null,
-	createElement: () => ( {} ),
-};
-const wp = {
-	element: {
-		createElement: ( type, props, ...children ) => ( {
-			type,
-			props: props || {},
-			children,
-		} ),
-		createRoot: () => ( {
-			render: ( tree ) => {
-				rendered = tree;
-			},
-		} ),
-	},
-};
-const window = {
-	wp,
-	MdsAdminUi: { RecordToolkit: function OldModal() {} },
-	MdsExtensionRegistry: registry,
-	mdsRsCptHost: { postId: 42, postType: 'release' },
-	requestAnimationFrame: () => {},
-	console: { error: ( ...args ) => loggedErrors.push( args ) },
-};
-vm.runInNewContext(
-	fs.readFileSync(
-		path.join( __dirname, '..', 'js', 'rs-cpt-host.js' ),
-		'utf8'
-	),
-	{ window, document }
+const source = fs.readFileSync(
+	path.join( __dirname, '..', 'js', 'rs-cpt-host.js' ),
+	'utf8'
 );
 
-function links( tree ) {
-	if ( ! tree || typeof tree !== 'object' ) {
-		return [];
-	}
-	return ( tree.type === 'a' ? [ tree.props.href ] : [] ).concat(
-		( tree.children || [] ).flatMap( ( child ) =>
-			Array.isArray( child ) ? child.flatMap( links ) : links( child )
-		)
+for ( const postType of [ 'artist', 'release', 'label' ] ) {
+	const providers = [];
+	const readiness = {
+		classList: {
+			add: () => {},
+			remove: () => {},
+		},
+		addEventListener: () => {},
+		setAttribute: () => {},
+	};
+	const heading = {
+		insertAdjacentElement: () => {},
+	};
+	const wrap = {
+		querySelector: ( sel ) => ( sel.includes( 'h1' ) ? heading : null ),
+		appendChild: () => {},
+	};
+	const document = {
+		readyState: 'complete',
+		getElementById: ( id ) => {
+			if ( id === 'mds-editor-readiness-strip' ) return readiness;
+			if ( id === `mds-${ postType }-editor-root` ) return {};
+			return null;
+		},
+		querySelector: ( sel ) => {
+			if ( sel.includes( '.wrap' ) ) return wrap;
+			return null;
+		},
+		querySelectorAll: () => [],
+		addEventListener: () => {},
+	};
+	const window = {
+		wp: { i18n: { __: ( s ) => s } },
+		mdsRsCptHost: { postType },
+		MdsAdminUi: {
+			ExtensionRegistry: {
+				registerChecklistProvider: ( core, item ) => {
+					assert.equal( core, 'release-studio' );
+					providers.push( item );
+				},
+			},
+		},
+		addEventListener: () => {},
+		dispatchEvent: () => {},
+	};
+
+	vm.runInNewContext( source, { window, document } );
+	assert.ok(
+		providers.some( ( p ) => Array.isArray( p.postTypes ) && p.postTypes.includes( postType ) ),
+		`Core checklist provider must be registered for ${ postType }`
 	);
 }
-assert.deepEqual( links( rendered ), [
-	'admin.php?page=catalog&post=42',
-	'admin.php?page=commerce&post=42',
-	'admin.php?page=toolkit&post=42',
-] );
-assert.ok( listener, 'Late registrations must update the links.' );
-modals.pop();
-listener();
-assert.deepEqual( links( rendered ), [
-	'admin.php?page=catalog&post=42',
-	'admin.php?page=commerce&post=42',
-] );
-modals.push( { id: 'legacy', label: 'Legacy extension' } );
-compatibilityUrl = '';
-listener();
-assert.deepEqual( links( rendered ), [
-	'admin.php?page=catalog&post=42',
-	'admin.php?page=commerce&post=42',
-] );
-assert.ok(
-	JSON.stringify( rendered ).includes(
-		'Update the Toolkit provider to access legacy record workspaces.'
-	)
-);
-const failure = new Error( 'Workspace resolver failed' );
-modals.push( {
-	id: 'broken',
-	label: 'Broken plugin',
-	workspaceUrl: () => {
-		throw failure;
-	},
-} );
-compatibilityUrl = 'admin.php?page=toolkit&post=42';
-listener();
-assert.equal( loggedErrors[ 0 ][ 1 ], 'broken' );
-assert.equal( loggedErrors[ 0 ][ 2 ], failure );
-assert.ok( links( rendered ).includes( compatibilityUrl ) );
-assert.ok( JSON.stringify( rendered ).includes( 'Broken plugin: Could not open this workspace.' ) );
-assert.ok( JSON.stringify( rendered ).includes( '"role":"alert"' ) );
-process.stdout.write( 'Record workspace navigation checks passed.\n' );
+
+process.stdout.write( 'Record workspace checklist & preamble checks passed.\n' );

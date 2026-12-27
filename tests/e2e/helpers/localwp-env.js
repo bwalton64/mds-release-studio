@@ -2,9 +2,9 @@ const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { execFileSync } = require( 'node:child_process' );
 
-const PLUGINS_ROOT = path.resolve( __dirname, '..', '..', '..' );
+const RM_ROOT = path.resolve( __dirname, '..', '..', '..' );
+const PLUGINS_ROOT = path.resolve( RM_ROOT, '..' );
 const WP_ROOT = path.resolve( PLUGINS_ROOT, '..', '..' );
-const RM_ROOT = path.resolve( __dirname, '..', '..' );
 
 function resolveLocalWpPaths() {
 	const localRoot = path.join( process.env.APPDATA || '', 'Local' );

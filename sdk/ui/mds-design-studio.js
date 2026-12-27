@@ -30,6 +30,7 @@
 		'ExtensionRegistry',
 		'IntegrationProviderModal',
 		'MdsAiContext',
+		'PostTypeInfoExtensions',
 		'STUDIO_ICONS',
 		'SettingsSectionCard',
 		'THEME_PRESETS',
@@ -287,7 +288,10 @@
 
 	const previewCategories = [
 		'Foundations',
-		'Shells',
+		'Page Layouts',
+		'Workspaces',
+		'Dialogs',
+		'Trays',
 		'Frames & Views',
 		'Studio Compositions',
 		'Navigation',
@@ -299,6 +303,40 @@
 		'Buttons & Actions',
 		'Other',
 	];
+	const categoryGuides = {
+		'Page Layouts': __(
+			'Top-level WordPress admin pages. These own the page header, primary navigation, body, notifications, and footer.',
+			'mds-admin-ui'
+		),
+		Workspaces: __(
+			'Inner working surfaces placed inside a page layout. They organize fields or focused tools without replacing page chrome.',
+			'mds-admin-ui'
+		),
+		Dialogs: __(
+			'Blocking task surfaces for review, confirmation, or a bounded multi-section workflow.',
+			'mds-admin-ui'
+		),
+		Trays: __(
+			'Side surfaces for focused work that preserves and temporarily overlays the underlying page.',
+			'mds-admin-ui'
+		),
+		'Frames & Views': __(
+			'Non-shell compositions that arrange content inside an existing page or workspace.',
+			'mds-admin-ui'
+		),
+		'Studio Compositions': __(
+			'Domain workflows assembled from layouts, navigation, cards, forms, and extension contributions.',
+			'mds-admin-ui'
+		),
+		Foundations: __(
+			'Atomic visual primitives and shared title/icon structures. They do not own page workflow.',
+			'mds-admin-ui'
+		),
+		'Buttons & Actions': __(
+			'Semantic command and navigation triggers. Pair intent with meaning and density with surface geometry.',
+			'mds-admin-ui'
+		),
+	};
 
 	function specimenShell( title, body ) {
 		return el(
@@ -310,14 +348,148 @@
 	}
 
 	function registerCorePreviews() {
-		const add = ( id, label, category, render, interactive = false ) =>
-			registerPreview( { id, label, category, render, interactive } );
+		const add = (
+			id,
+			label,
+			category,
+			render,
+			interactive = false,
+			guide = null
+		) =>
+			registerPreview( {
+				id,
+				label,
+				category,
+				render,
+				interactive,
+				guide,
+			} );
 
 		add( 'InfoBox', 'Information callout', 'Status & Feedback', () =>
 			el( ui.InfoBox, {
 				title: __( 'Shared information', 'mds-admin-ui' ),
 				text: __( 'This specimen verifies contextual copy and action contrast.', 'mds-admin-ui' ),
 			} )
+		);
+		add(
+			'PostTypeLayout',
+			'Post type layout — list and edit modes',
+			'Page Layouts',
+			() =>
+				el(
+					'div',
+					{ className: 'mds-ui-post-type-layout-specimen' },
+					el(
+						'div',
+						{ className: 'mds-ui-post-type-header' },
+						el(
+							'div',
+							{ className: 'mds-ui-post-type-header__inner' },
+							el(
+								'div',
+								{ className: 'mds-ui-post-type-header__brand' },
+								el( ui.StudioIcon, { name: 'catalog', size: 24 } ),
+								el(
+									'strong',
+									{ className: 'mds-ui-post-type-header__title' },
+									__( 'Edit Artist', 'mds-admin-ui' )
+								),
+								el(
+									'span',
+									{ className: 'mds-ui-post-type-header__version' },
+									'v3.2.4'
+								)
+							),
+							el(
+								'nav',
+								{
+									className:
+										'mds-ui-post-type-header__nav mds-ui-header-navigation',
+									'aria-label': __(
+										'Release Studio sections',
+										'mds-admin-ui'
+									),
+								},
+								[
+									'Dashboard',
+									'Releases',
+									'Artists',
+									'Labels',
+								].map( ( label ) =>
+									el(
+										'a',
+										{
+											key: label,
+											href: '#',
+											className:
+												'mds-ui-post-type-header__link' +
+												( 'Artists' === label
+													? ' is-active'
+													: '' ),
+										},
+										label
+									)
+								)
+							)
+						)
+					),
+					el(
+						'div',
+						{ className: 'mds-ui-post-type-frame' },
+						el(
+							'div',
+							{ className: 'mds-ui-post-type-frame__title-row' },
+							el( 'h1', null, __( 'Edit Artist', 'mds-admin-ui' ) ),
+							el(
+								ui.LinkButton,
+								{
+									href: '#',
+									intent: 'secondary',
+									label: __( 'Add New Artist', 'mds-admin-ui' ),
+								},
+								__( 'Add New Artist', 'mds-admin-ui' )
+							)
+						),
+						el(
+							'div',
+							{ className: 'mds-ui-post-type-frame__native-controls' },
+							el(
+								'label',
+								null,
+								__( 'Artist name', 'mds-admin-ui' ),
+								el( 'input', {
+									type: 'text',
+									defaultValue: 'Brian Walton',
+								} )
+							),
+							el(
+								'section',
+								{ className: 'postbox' },
+								el( 'header', null, el( 'h2', null, 'Artist Manager' ) ),
+								el(
+									'div',
+									{ className: 'inside' },
+									__( 'Native WordPress metaboxes and SDK-owned inner controls remain unchanged.', 'mds-admin-ui' )
+								)
+							)
+						)
+					)
+				),
+			false,
+			{
+				owns: __(
+					'Classic WordPress CPT list, edit, and term screens.',
+					'mds-admin-ui'
+				),
+				contains: __(
+					'PostTypeHeader, PostTypeFrame, WordPress controls, and SDK inner controls.',
+					'mds-admin-ui'
+				),
+				avoid: __(
+					'Standalone React SPA pages; use Page layout there.',
+					'mds-admin-ui'
+				),
+			}
 		);
 
 		add(
@@ -404,12 +576,31 @@
 				} )
 			)
 		);
-		add( 'StandardCard', 'Content card', 'Cards & Decks', () =>
-			el(
-				ui.StandardCard,
-				{ title: __( 'Card title', 'mds-admin-ui' ), subtitle: __( 'Card description', 'mds-admin-ui' ) },
-				el( 'p', null, __( 'Representative card content.', 'mds-admin-ui' ) )
-			)
+		add(
+			'StandardCard',
+			'Standard Card',
+			'Cards & Decks',
+			() =>
+				el(
+					ui.StandardCard,
+					{ title: __( 'Card title', 'mds-admin-ui' ) },
+					el( 'p', null, __( 'Representative card content.', 'mds-admin-ui' ) )
+				),
+			false,
+			{
+				owns: __(
+					'Primary grouped content, SettingsTables, and workflow panels inside workspaces, tabs, and modals.',
+					'mds-admin-ui'
+				),
+				contains: __(
+					'Optional semibold single-line header title, optional right-aligned ActionButtons, and padded body content. No subtitle by default.',
+					'mds-admin-ui'
+				),
+				avoid: __(
+					'Nesting StandardCard inside another StandardCard, verbose header subtitles, or raw .postbox/.mds-ui-card wrappers.',
+					'mds-admin-ui'
+				),
+			}
 		);
 		add( 'AccordionCard', 'Collapsible card', 'Cards & Decks', () =>
 			el(
@@ -478,7 +669,7 @@
 				onAction: () => {},
 			} )
 		);
-		add( 'ModalShell', 'Modal shell', 'Shells', ( openDemo ) =>
+		add( 'ModalShell', 'Dialog', 'Dialogs', ( openDemo ) =>
 			openDemo
 				? el(
 						ui.ModalShell,
@@ -504,9 +695,14 @@
 						__( 'Standard Dialog', 'mds-admin-ui' ),
 						el( 'div', { className: 'mds-ui-mini-studio' }, __( 'Task dialog specimen', 'mds-admin-ui' ) )
 				  ),
-			true
+			true,
+			{
+				owns: __( 'One focused task, confirmation, or review.', 'mds-admin-ui' ),
+				contains: __( 'Title, concise task content, and footer actions.', 'mds-admin-ui' ),
+				avoid: __( 'Long-lived record navigation or unrelated page content.', 'mds-admin-ui' ),
+			}
 		);
-		add( 'DrawerShell', 'Drawer shell', 'Shells', ( openDemo ) =>
+		add( 'DrawerShell', 'Side tray', 'Trays', ( openDemo ) =>
 			openDemo
 				? el(
 						ui.DrawerShell,
@@ -523,9 +719,14 @@
 						__( 'Drawer Modal', 'mds-admin-ui' ),
 						el( 'div', { className: 'mds-ui-mini-drawer' }, __( 'Focused side panel', 'mds-admin-ui' ) )
 				  ),
-			true
+			true,
+			{
+				owns: __( 'Focused editing or detail work beside the current page.', 'mds-admin-ui' ),
+				contains: __( 'A side panel, contextual content, and scoped actions.', 'mds-admin-ui' ),
+				avoid: __( 'Page-level navigation or a complete standalone workflow.', 'mds-admin-ui' ),
+			}
 		);
-		add( 'StudioModalShell', 'Studio application shell', 'Shells', ( openDemo ) =>
+		add( 'StudioModalShell', 'Large workflow dialog', 'Dialogs', ( openDemo ) =>
 			openDemo
 				? el(
 						ui.StudioModalShell,
@@ -546,7 +747,12 @@
 						__( 'Wide Dialog', 'mds-admin-ui' ),
 						el( 'div', { className: 'mds-ui-mini-studio' }, __( 'Full workflow surface', 'mds-admin-ui' ) )
 				  ),
-			true
+			true,
+			{
+				owns: __( 'A bounded but complex multi-section workflow.', 'mds-admin-ui' ),
+				contains: __( 'Workflow navigation, record context, body, and footer.', 'mds-admin-ui' ),
+				avoid: __( 'A permanent top-level admin page.', 'mds-admin-ui' ),
+			}
 		);
 	}
 
@@ -581,19 +787,106 @@
 			[ 'LoadingSkeleton', 'Loading skeleton', 'Status & Feedback', { scope: 'card', label: 'Loading workspace…', description: 'Refreshing scoped content.', rows: 3, columns: 2 } ],
 			[ 'KpiCard', 'KPI tile', 'Cards & Decks', { label: 'Released Catalog', value: '37', tone: 'success', sub: 'Ready to publish' } ],
 			[ 'DashboardWidgetCard', 'Dashboard widget card', 'Cards & Decks', { title: 'Operational widget', icon: 'dashboard' }, 'Representative widget content' ],
-			[ 'GoalsCard', 'Progress checklist', 'Cards & Decks', { title: 'Readiness goals', goals: [ { label: 'Catalog ready', status: 'pass' }, { label: 'Review rights', status: 'attention' } ] } ],
+			[
+				'GoalsCard',
+				'Progress checklist',
+				'Cards & Decks',
+				{
+					title: 'Readiness goals',
+					goals: [
+						{ label: 'Catalog ready', status: 'pass' },
+						{ label: 'Review rights', status: 'attention' },
+					],
+				},
+				null,
+				{
+					owns: __(
+						'Guided completion and readiness checklists for a record or workspace (such as Required to Publish & Distribute and Recommended for Growth & Revenue).',
+						'mds-admin-ui'
+					),
+					contains: __(
+						'Progress header with completion ratio, status-badged goal rows (pass, attention, fail), concise guidance hints, and direct action buttons to jump to the target tab or tool.',
+						'mds-admin-ui'
+					),
+					avoid: __(
+						'Duplicating readiness checklists inline across multiple tabs, using it for editable forms or settings tables, or showing raw diagnostic logs.',
+						'mds-admin-ui'
+					),
+				},
+			],
 			[ 'MiniKpiRow', 'Compact KPI strip', 'Cards & Decks', { items: [ { label: 'Healthy', value: '8' }, { label: 'Attention', value: '2' } ] } ],
 			[ 'DashboardHealthSummary', 'Operational status banner', 'Cards & Decks', { status: 'warning', title: 'Two groups need attention', metrics: [ { label: 'Healthy', value: '4' }, { label: 'Attention', value: '2' } ] } ],
 			[ 'DashboardFunctionalSummaries', 'Functional status cards', 'Cards & Decks', { items: [ { id: 'license', label: 'Licenses', status: 'healthy', value: '24', sub: 'Active' } ] } ],
 			[ 'DashboardDeck', 'Movable dashboard deck', 'Cards & Decks', { screenId: 'mds-design-dashboard', columns: 1, sections: [ { id: 'preview', title: 'Dashboard section', render: () => 'Dashboard widget specimen' } ] } ],
+			[ 'DetailCard', 'Detail card', 'Cards & Decks', { title: 'Identity', description: 'Fixed record detail group' }, 'Static fields or read-only detail content' ],
 			[ 'SubmenuToolbar', 'Submenu toolbar', 'Navigation', { items: [ { id: 'overview', label: 'Overview' }, { id: 'settings', label: 'Settings' } ], activeId: 'overview', onSelect: () => {} } ],
 			[ 'NavRail', 'Navigation rail', 'Navigation', { groups: [ { label: 'Workspace', items: [ { id: 'overview', label: 'Overview' }, { id: 'details', label: 'Details' } ] } ], activeId: 'overview', onSelect: () => {} }, 'Rail content' ],
 			[ 'ToolkitNavigation', 'Toolkit navigation', 'Navigation', { title: 'Toolkit', navItems: [ { id: 'overview', label: 'Overview' } ], activeNav: 'overview', onNavChange: () => {} } ],
 			[ 'HeaderNavigation', 'Header navigation', 'Navigation', { scope: 'preview', nodes: [ { id: 'home', type: 'item', label: 'Dashboard', slug: 'home', url: '#' }, { id: 'manage', type: 'group', label: 'Manage', items: [ { id: 'types', label: 'Types', slug: 'types', url: '#' } ] } ] } ],
 			[ 'ScreenMetaTray', 'Screen options tray', 'Navigation', { id: 'preview', label: 'Screen Options', renderPanel: () => 'Layout controls' } ],
-			[ 'PageShell', 'Page shell', 'Shells', { title: 'Preview Page', subtitle: 'Full-page chrome', tabs: [ { id: 'overview', label: 'Overview' } ], activeTab: 'overview', onTabChange: () => {}, appearanceContext: 'backstage' }, 'Page content' ],
-			[ 'SettingsShell', 'Settings shell', 'Shells', { tabs: [ { id: 'general', label: 'General' } ], activeTab: 'general', onTabChange: () => {}, contentMode: 'form' }, 'Settings content' ],
-			[ 'WorkspaceShell', 'Workspace shell', 'Shells', { inspector: 'Inspector' }, 'Workspace canvas' ],
+			[ 'PageShell', 'Page layout', 'Page Layouts', { title: 'Preview Page', subtitle: 'Full-page chrome', tabs: [ { id: 'overview', label: 'Overview' } ], activeTab: 'overview', onTabChange: () => {}, appearanceContext: 'backstage' }, 'Page content', {
+				owns: __( 'The complete top-level admin page.', 'mds-admin-ui' ),
+				contains: __( 'Brand, title, primary tabs, page body, and footer.', 'mds-admin-ui' ),
+				avoid: __( 'Embedding it inside metaboxes or another page layout.', 'mds-admin-ui' ),
+			} ],
+			[ 'SettingsShell', 'Settings workspace', 'Workspaces', { tabs: [ { id: 'general', label: 'General' } ], activeTab: 'general', onTabChange: () => {}, contentMode: 'form' }, 'Settings content', {
+				owns: __( 'Settings content inside an existing page.', 'mds-admin-ui' ),
+				contains: __( 'Settings subtabs, forms, and a parent save bar.', 'mds-admin-ui' ),
+				avoid: __( 'Top-level page headers or record-level navigation.', 'mds-admin-ui' ),
+			} ],
+			[ 'WorkspaceShell', 'Workspace', 'Workspaces', { inspector: 'Inspector' }, 'Workspace canvas', {
+				owns: __( 'A dense inner working area.', 'mds-admin-ui' ),
+				contains: __( 'Toolbar, optional inspector, canvas, and status.', 'mds-admin-ui' ),
+				avoid: __( 'Simple settings pages or a top-level page header.', 'mds-admin-ui' ),
+			} ],
+			[
+				'PostTypeEditorWorkspace',
+				'Post type editor workspace',
+				'Workspaces',
+				{
+					core: 'release-studio',
+					postType: 'release',
+					coreTabs: [
+						{ id: 'info', label: 'Info' },
+						{ id: 'distribution', label: 'Distribution' },
+					],
+					initialTabName: 'info',
+					renderTab: () =>
+						el(
+							'div',
+							{ className: 'mds-ui-detail-card' },
+							el(
+								'header',
+								{ className: 'mds-ui-detail-card-head' },
+								el(
+									'h2',
+									{ className: 'mds-ui-detail-card-title' },
+									__( 'Release identity', 'mds-admin-ui' )
+								)
+							),
+							el(
+								'div',
+								{ className: 'mds-ui-detail-card-body' },
+								__( 'Host-owned Info tab content with extension tabs beside it.', 'mds-admin-ui' )
+							)
+						),
+				},
+				undefined,
+				{
+					owns: __(
+						'The full editor workflow inside one Release Studio CPT Details metabox.',
+						'mds-admin-ui'
+					),
+					contains: __(
+						'Preamble actions, readiness, host-owned Info tab, companion tabs, DetailCards, and the single save/status area.',
+						'mds-admin-ui'
+					),
+					avoid: __(
+						'Top-level pages, native title/permalink controls, Artwork, Publish, or WordPress sidebar metabox chrome.',
+						'mds-admin-ui'
+					),
+				},
+			],
 			[
 				'OverlayTitle',
 				'Overlay title',
@@ -665,20 +958,17 @@
 			[ 'DebugFlagsCard', 'Debug flags', 'Data & Integrations', { title: 'Debug flags', state: { flags: {}, overrides: {} }, onSave: () => {} } ],
 			[
 				'ActionButton',
-				'Action button intents',
+				'Action Buttons',
 				'Buttons & Actions',
 				null,
 				null,
 			],
 			[
 				'LinkButton',
-				'Link button',
+				'Link Buttons',
 				'Buttons & Actions',
-				{
-					href: '#',
-					intent: 'link',
-					label: 'View Documentation ↗',
-				},
+				null,
+				null,
 			],
 			[
 				'IconButton',
@@ -733,18 +1023,83 @@
 			],
 		];
 		definitions.forEach( ( definition ) => {
-			const [ id, label, category, props, children ] = definition;
+			const [ id, label, category, props, children, guide ] = definition;
 			registerPreview( {
 				id,
 				label,
 				category,
+				guide: guide || null,
 				render: () => el( ui[ id ], props || {}, children ),
 			} );
 		} );
 		registerPreview( {
-			id: 'ActionButton',
-			label: 'Action button intents and densities',
+			id: 'LinkButton',
+			label: 'Link Buttons',
 			category: 'Buttons & Actions',
+			guide: {
+				owns: __(
+					'Hyperlink navigation and external/download actions that look and align identically to ActionButton.',
+					'mds-admin-ui'
+				),
+				contains: __(
+					'Semantic intents (primary, secondary, quiet, link, ghost), densities (comfortable, compact, condensed for table/checklist rows), optional icon, and automatic safe rel="noopener noreferrer" for external targets.',
+					'mds-admin-ui'
+				),
+				avoid: __(
+					'In-page mutations or modal triggers (use ActionButton), raw <a class="button"> HTML, or WordPress native preamble .page-title-action anchors.',
+					'mds-admin-ui'
+				),
+			},
+			render: () =>
+				el(
+					'div',
+					{ className: 'mds-ui-button-specimen-matrix' },
+					...[ 'comfortable', 'compact', 'condensed' ].map(
+						( density ) =>
+							el(
+								'div',
+								{
+									key: density,
+									className: 'mds-ui-button-specimen-row',
+								},
+								el( 'strong', null, density ),
+								[
+									[ 'primary', 'Open Studio ↗' ],
+									[ 'secondary', 'Open Portal ↗' ],
+									[ 'quiet', 'View Record' ],
+									[ 'link', 'Documentation ↗' ],
+								].map( ( item ) =>
+									el( ui.LinkButton, {
+										key: item[ 0 ],
+										href: '#',
+										intent: item[ 0 ],
+										density,
+										label: item[ 1 ],
+										onClick: ( e ) => e.preventDefault(),
+									} )
+								)
+							)
+					)
+				),
+		} );
+		registerPreview( {
+			id: 'ActionButton',
+			label: 'Action Buttons',
+			category: 'Buttons & Actions',
+			guide: {
+				owns: __(
+					'All in-page command, save, publish, modal, reset, AI, and destructive <button> controls across tabs and overlays.',
+					'mds-admin-ui'
+				),
+				contains: __(
+					'Semantic intents (primary, secondary, quiet, ghost, link, destructive, ai), densities (comfortable, compact for cards/modals, condensed for table rows), optional icon, and built-in loading state.',
+					'mds-admin-ui'
+				),
+				avoid: __(
+					'Navigation or external links (use LinkButton), WordPress native preamble .page-title-action anchors, or raw .button/.button-primary HTML buttons.',
+					'mds-admin-ui'
+				),
+			},
 			render: () =>
 				el(
 					'div',
@@ -874,6 +1229,12 @@
 				'section',
 				{ className: 'mds-ui-control-gallery-canvas', 'aria-label': activeCategory + ' control specimens' },
 				el( 'h2', null, activeCategory ),
+				categoryGuides[ activeCategory ] &&
+					el(
+						'p',
+						{ className: 'mds-ui-control-gallery-guide' },
+						categoryGuides[ activeCategory ]
+					),
 				selected.map( ( entry ) =>
 					el(
 						'div',
@@ -881,7 +1242,19 @@
 						el(
 							'div',
 							{ className: 'mds-ui-control-gallery-entry-header' },
-							el( 'h3', null, entry.label ),
+							el(
+								'div',
+								{ className: 'mds-ui-control-gallery-entry-title' },
+								el( 'h3', null, entry.label ),
+								entry.guide &&
+									el(
+										'p',
+										{ className: 'mds-ui-control-gallery-entry-contract' },
+										__( 'Owns', 'mds-admin-ui' ) +
+											': ' +
+											entry.guide.owns
+									)
+							),
 							entry.interactive &&
 								el(
 									ui.ActionButton,
@@ -893,6 +1266,15 @@
 									__( 'Open interactive demo', 'mds-admin-ui' )
 								)
 						),
+						entry.guide &&
+							el(
+								'dl',
+								{ className: 'mds-ui-control-gallery-contract' },
+								el( 'dt', null, __( 'Contains', 'mds-admin-ui' ) ),
+								el( 'dd', null, entry.guide.contains ),
+								el( 'dt', null, __( 'Do not use when', 'mds-admin-ui' ) ),
+								el( 'dd', null, entry.guide.avoid )
+							),
 						entry.render()
 					)
 				)

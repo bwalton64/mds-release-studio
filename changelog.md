@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-27
+
+### Changed
+- Rebuilt the Release Studio Dashboard into a focused, layman-first workspace with all-entity Needs Attention (Releases, Artists, Labels), Jump-to-Record search, conditional Upcoming Releases, and a clean PageShell header.
+- Overhauled Release, Artist, and Label CPT editors using unified SDK StandardCard, SettingsTable, SubmenuToolbar, ActionButton, and LinkButton components with full ISWC support.
+- Renamed the Manage menu group to Attributes and retired the redundant Add-ons navigation group.
+- Enhanced ReadinessEvaluator with unified Required and Growth summaries across Releases, Artists, and Labels.
+
 ### Changed
 - Added a canonical Label / imprint CPT with stable identity, logo and biography support, industry identifiers, Hub/Spoke synchronization, import/export compatibility, and independent Artist roster versus Release catalog ownership.
 - Release Studio is the single owner of Release picker routes and baseline presentation/theme contracts; Frontstage contributes enhancements without duplicate registrations.

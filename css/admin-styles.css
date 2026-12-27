@@ -2835,6 +2835,19 @@ body.post-type-label.mds-rs-editor-screen #poststuff {
 	padding: 0;
 }
 
+.mds-release-detail-stack,
+.mds-label-info-cards,
+.mds-artist-section-stack {
+	display: grid;
+	gap: 16px;
+}
+
+.mds-artist-section-stack .mds-ui-detail-card,
+.mds-release-detail-stack .mds-ui-detail-card,
+.mds-label-info-cards .mds-ui-detail-card {
+	border-color: var(--mds-ui-border, var(--mds-admin-border, #dcdcde));
+}
+
 .mds-dash-header__title,
 .mds-dash-header__logo {
 	color: var(--mds-admin-header-text, #fff);
@@ -2850,7 +2863,7 @@ body.post-type-label.mds-rs-editor-screen #poststuff {
 /* ==========================================================================
    Release & Artist Overview / Editor Layman-First UX & WCAG 2.2 AA Styles
    ========================================================================== */
-body.mds-rs-catalog-screen .mds-ui-classic-screen-header {
+body.mds-rs-catalog-screen .mds-ui-post-type-header {
 	margin: 8px 20px 12px 0;
 	border-radius: 6px;
 	clear: both;
@@ -2950,16 +2963,30 @@ body.mds-rs-catalog-screen .mds-ui-classic-screen-header {
 	font-weight: 600;
 }
 
-.mds-editor-readiness-pill.is-done {
-	background: #edfaef;
-	color: #005c14;
-	border: 1px solid #8fd19e;
+.mds-editor-readiness-pill.is-done,
+.mds-editor-readiness-pill.is-tier-100 {
+	background: #d1fae5;
+	color: #065f46;
+	border: 1px solid #6ee7b7;
 }
 
-.mds-editor-readiness-pill.is-todo {
-	background: #f6f7f7;
-	color: #50575e;
-	border: 1px solid #c3c4c7;
+.mds-editor-readiness-pill.is-tier-75 {
+	background: #ecfdf5;
+	color: #166534;
+	border: 1px solid #bbf7d0;
+}
+
+.mds-editor-readiness-pill.is-tier-40 {
+	background: #fff7ed;
+	color: #9a3412;
+	border: 1px solid #fdba74;
+}
+
+.mds-editor-readiness-pill.is-todo,
+.mds-editor-readiness-pill.is-tier-0 {
+	background: #ffedd5;
+	color: #9a3412;
+	border: 1px solid #fb923c;
 }
 
 .mds-editor-body-heading {
@@ -2990,6 +3017,15 @@ body.mds-rs-catalog-screen .mds-ui-classic-screen-header {
 	gap: 6px;
 	margin-left: 10px;
 	vertical-align: middle;
+}
+
+.mds-list-readiness-link {
+	margin-left: 0;
+	text-decoration: none;
+}
+
+.mds-list-readiness-link:hover {
+	opacity: 0.85;
 }
 
 .post-type-label .mds-editor-readiness-inline.is-on-title-row {

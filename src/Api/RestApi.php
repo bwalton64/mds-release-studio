@@ -243,6 +243,18 @@ final class RestApi {
 
 		register_rest_route(
 			'mds/v1',
+			'/labels/(?P<id>\d+)/preview',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'preview_label_api' ),
+				'permission_callback' => static function ( \WP_REST_Request $request ): bool {
+					return current_user_can( 'edit_post', (int) $request->get_param( 'id' ) );
+				},
+			)
+		);
+
+		register_rest_route(
+			'mds/v1',
 			'/purge-cache',
 			array(
 				'methods'             => 'POST',
@@ -534,14 +546,14 @@ final class RestApi {
 	 * @return \WP_REST_Response
 	 */
 	public static function list_labels_api(): \WP_REST_Response {
-		$posts = get_posts(
+		$posts  = get_posts(
 			array(
-				'post_type'              => 'label',
-				'post_status'            => 'publish',
-				'posts_per_page'         => 200,
-				'orderby'                => 'title',
-				'order'                  => 'ASC',
-				'no_found_rows'          => true,
+				'post_type'      => 'label',
+				'post_status'    => 'publish',
+				'posts_per_page' => 200,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+				'no_found_rows'  => true,
 			)
 		);
 		$labels = array();
@@ -571,31 +583,132 @@ final class RestApi {
 
 		return new \WP_REST_Response(
 			array(
-				'id'              => $post_id,
-				'title'           => (string) $post->post_title,
-				'uuid'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_UUID, true ),
-				'is_agency'       => '1' === (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_AGENCY, true ),
-				'is_label'        => '1' === (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_LABEL, true ),
-				'parent_agency'   => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PARENT_AGENCY, true ),
-				'parent_label'    => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PARENT_LABEL, true ),
-				'sort_name'       => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_SORT_NAME, true ),
-				'disambiguation'  => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DISAMBIGUATION, true ),
-				'type'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_TYPE, true ),
-				'area'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_AREA, true ),
-				'founded'         => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_FOUNDED, true ),
-				'ended'           => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ENDED, true ),
-				'homepage'        => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE, true ),
-				'label_code'      => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_LC, true ),
-				'isni'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISNI, true ),
-				'ipi'             => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IPI, true ),
-				'mbid'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_MBID, true ),
-				'dpid'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DPID, true ),
-				'catalog_prefix'  => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_CATALOG_PREFIX, true ),
-				'isrc_country'    => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_COUNTRY, true ),
-				'isrc_registrant' => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_REGISTRANT, true ),
+				'id'                  => $post_id,
+				'title'               => (string) $post->post_title,
+				'uuid'                => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_UUID, true ),
+				'is_agency'           => '1' === (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_AGENCY, true ),
+				'is_label'            => '1' === (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_LABEL, true ),
+				'parent_agency'       => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PARENT_AGENCY, true ),
+				'parent_label'        => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PARENT_LABEL, true ),
+				'sort_name'           => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_SORT_NAME, true ),
+				'disambiguation'      => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DISAMBIGUATION, true ),
+				'type'                => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_TYPE, true ),
+				'area'                => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_AREA, true ),
+				'founded'             => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_FOUNDED, true ),
+				'ended'               => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ENDED, true ),
+				'homepage'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE, true ),
+				'label_code'          => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_LC, true ),
+				'isni'                => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISNI, true ),
+				'ipi'                 => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IPI, true ),
+				'mbid'                => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_MBID, true ),
+				'dpid'                => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DPID, true ),
+				'catalog_prefix'      => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_CATALOG_PREFIX, true ),
+				'isrc_country'        => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_COUNTRY, true ),
+				'isrc_registrant'     => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_REGISTRANT, true ),
+				'default_distributor' => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_DISTRIBUTOR, true ),
+				'default_pro'         => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_PRO, true ),
+				'publisher_name'      => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_NAME, true ),
+				'publisher_ipi'       => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_IPI, true ),
+				'contact_email'       => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_CONTACT_EMAIL, true ),
+				'permalink'           => (string) get_permalink( $post_id ),
+				'artists'             => self::get_label_roster_artists( $post_id ),
+				'releases'            => self::get_label_catalog_releases( $post_id, (string) $post->post_title ),
 			),
 			200
 		);
+	}
+
+	/**
+	 * Lists Artists linked to a Label post.
+	 *
+	 * @param int $label_id Label post ID.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function get_label_roster_artists( int $label_id ): array {
+		$uuid = (string) get_post_meta( $label_id, \MDS\ReleaseStudio\Core\LabelModel::META_UUID, true );
+		if ( '' === $uuid ) {
+			return array();
+		}
+		$posts = get_posts(
+			array(
+				'post_type'      => 'artist',
+				'post_status'    => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+				'posts_per_page' => 100,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Label roster query bounded to 200.
+					array(
+						'key'   => \MDS\ReleaseStudio\Core\LabelModel::META_ARTIST_LABEL,
+						'value' => $uuid,
+					),
+				),
+			)
+		);
+		$rows  = array();
+		foreach ( $posts as $artist ) {
+			if ( ! $artist instanceof \WP_Post ) {
+				continue;
+			}
+			$rows[] = array(
+				'id'       => $artist->ID,
+				'title'    => (string) $artist->post_title,
+				'status'   => (string) $artist->post_status,
+				'edit_url' => (string) get_edit_post_link( $artist->ID, 'raw' ),
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * Lists Releases owned by a Label post.
+	 *
+	 * @param int    $label_id    Label post ID.
+	 * @param string $label_title Label post title for legacy record_label fallback.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function get_label_catalog_releases( int $label_id, string $label_title ): array {
+		$uuid       = (string) get_post_meta( $label_id, \MDS\ReleaseStudio\Core\LabelModel::META_UUID, true );
+		$meta_query = array( 'relation' => 'OR' );
+		if ( '' !== $uuid ) {
+			$meta_query[] = array(
+				'key'   => \MDS\ReleaseStudio\Core\LabelModel::META_RELEASE_LABEL,
+				'value' => $uuid,
+			);
+		}
+		if ( '' !== $label_title ) {
+			$meta_query[] = array(
+				'key'   => \MDS\ReleaseStudio\Core\LabelModel::LEGACY_RECORD_LABEL,
+				'value' => $label_title,
+			);
+		}
+		if ( count( $meta_query ) <= 1 ) {
+			return array();
+		}
+		$posts = get_posts(
+			array(
+				'post_type'      => 'release',
+				'post_status'    => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+				'posts_per_page' => 100,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+				'meta_query'     => $meta_query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Label catalog query bounded to 200.
+			)
+		);
+		$rows  = array();
+		foreach ( $posts as $rel ) {
+			if ( ! $rel instanceof \WP_Post ) {
+				continue;
+			}
+			$rows[] = array(
+				'id'           => $rel->ID,
+				'title'        => (string) $rel->post_title,
+				'status'       => (string) $rel->post_status,
+				'upc'          => (string) get_post_meta( $rel->ID, 'upc_ean', true ),
+				'release_date' => substr( (string) $rel->post_date, 0, 10 ),
+				'edit_url'     => (string) get_edit_post_link( $rel->ID, 'raw' ),
+			);
+		}
+		return $rows;
 	}
 
 	/**
@@ -620,21 +733,26 @@ final class RestApi {
 		}
 
 		$map = array(
-			'sort_name'       => \MDS\ReleaseStudio\Core\LabelModel::META_SORT_NAME,
-			'disambiguation'  => \MDS\ReleaseStudio\Core\LabelModel::META_DISAMBIGUATION,
-			'type'            => \MDS\ReleaseStudio\Core\LabelModel::META_TYPE,
-			'area'            => \MDS\ReleaseStudio\Core\LabelModel::META_AREA,
-			'founded'         => \MDS\ReleaseStudio\Core\LabelModel::META_FOUNDED,
-			'ended'           => \MDS\ReleaseStudio\Core\LabelModel::META_ENDED,
-			'homepage'        => \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE,
-			'label_code'      => \MDS\ReleaseStudio\Core\LabelModel::META_LC,
-			'isni'            => \MDS\ReleaseStudio\Core\LabelModel::META_ISNI,
-			'ipi'             => \MDS\ReleaseStudio\Core\LabelModel::META_IPI,
-			'mbid'            => \MDS\ReleaseStudio\Core\LabelModel::META_MBID,
-			'dpid'            => \MDS\ReleaseStudio\Core\LabelModel::META_DPID,
-			'catalog_prefix'  => \MDS\ReleaseStudio\Core\LabelModel::META_CATALOG_PREFIX,
-			'isrc_country'    => \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_COUNTRY,
-			'isrc_registrant' => \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_REGISTRANT,
+			'sort_name'           => \MDS\ReleaseStudio\Core\LabelModel::META_SORT_NAME,
+			'disambiguation'      => \MDS\ReleaseStudio\Core\LabelModel::META_DISAMBIGUATION,
+			'type'                => \MDS\ReleaseStudio\Core\LabelModel::META_TYPE,
+			'area'                => \MDS\ReleaseStudio\Core\LabelModel::META_AREA,
+			'founded'             => \MDS\ReleaseStudio\Core\LabelModel::META_FOUNDED,
+			'ended'               => \MDS\ReleaseStudio\Core\LabelModel::META_ENDED,
+			'homepage'            => \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE,
+			'label_code'          => \MDS\ReleaseStudio\Core\LabelModel::META_LC,
+			'isni'                => \MDS\ReleaseStudio\Core\LabelModel::META_ISNI,
+			'ipi'                 => \MDS\ReleaseStudio\Core\LabelModel::META_IPI,
+			'mbid'                => \MDS\ReleaseStudio\Core\LabelModel::META_MBID,
+			'dpid'                => \MDS\ReleaseStudio\Core\LabelModel::META_DPID,
+			'catalog_prefix'      => \MDS\ReleaseStudio\Core\LabelModel::META_CATALOG_PREFIX,
+			'isrc_country'        => \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_COUNTRY,
+			'isrc_registrant'     => \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_REGISTRANT,
+			'default_distributor' => \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_DISTRIBUTOR,
+			'default_pro'         => \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_PRO,
+			'publisher_name'      => \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_NAME,
+			'publisher_ipi'       => \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_IPI,
+			'contact_email'       => \MDS\ReleaseStudio\Core\LabelModel::META_CONTACT_EMAIL,
 		);
 		foreach ( $map as $field => $meta_key ) {
 			if ( array_key_exists( $field, $data ) ) {
@@ -949,6 +1067,68 @@ final class RestApi {
 				'html'           => $rendered,
 				'css_urls'       => $css_urls,
 				'routing_notice' => $routing_notice,
+			)
+		);
+	}
+
+	/**
+	 * Renders a live frontend preview for a Label CPT using unsaved editor values.
+	 *
+	 * @param \WP_REST_Request $request REST request containing Label ID and optional draft fields.
+	 * @return \WP_REST_Response|\WP_Error Rendered preview HTML and stylesheet URLs.
+	 */
+	public static function preview_label_api( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$post_id = absint( $request->get_param( 'id' ) );
+		$post    = get_post( $post_id );
+		if ( ! $post instanceof \WP_Post || 'label' !== $post->post_type ) {
+			return new \WP_Error( 'mds_rs_invalid_label', __( 'Label not found.', 'mds-release-studio' ), array( 'status' => 404 ) );
+		}
+
+		$data = $request->get_json_params();
+		if ( ! is_array( $data ) ) {
+			$data = $request->get_body_params();
+		}
+
+		$title        = isset( $data['title'] ) && is_string( $data['title'] ) ? sanitize_text_field( $data['title'] ) : $post->post_title;
+		$raw_content  = isset( $data['content'] ) && is_string( $data['content'] ) ? wp_kses_post( $data['content'] ) : $post->post_content;
+		$thumbnail_id = isset( $data['thumbnail_id'] ) ? absint( $data['thumbnail_id'] ) : (int) get_post_thumbnail_id( $post_id );
+		$identity     = is_array( $data['identity'] ?? null ) ? $data['identity'] : array();
+		$area         = isset( $identity['area'] ) ? sanitize_text_field( (string) $identity['area'] ) : '';
+		$homepage     = isset( $identity['homepage'] ) ? esc_url_raw( (string) $identity['homepage'] ) : '';
+		$type         = isset( $identity['type'] ) ? sanitize_text_field( (string) $identity['type'] ) : '';
+
+		$image_html = $thumbnail_id > 0
+			? (string) wp_get_attachment_image( $thumbnail_id, 'large', false, array( 'class' => 'mds-artist-fallback__image' ) )
+			: '';
+
+		$meta_bits = array();
+		if ( '' !== $type ) {
+			$meta_bits[] = esc_html( ucwords( str_replace( '_', ' ', $type ) ) );
+		}
+		if ( '' !== $area ) {
+			$meta_bits[] = esc_html( $area );
+		}
+		if ( '' !== $homepage ) {
+			$meta_bits[] = '<a href="' . esc_url( $homepage ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $homepage ) . '</a>';
+		}
+
+		$rendered = '<div class="mds-artist-fallback mds-label-preview">'
+			. ( '' !== $image_html ? '<div class="mds-artist-fallback__media">' . $image_html . '</div>' : '' )
+			. ( ! empty( $meta_bits ) ? '<p class="mds-label-preview__meta">' . implode( ' · ', $meta_bits ) . '</p>' : '' )
+			. '<div class="mds-artist-fallback__bio">' . wpautop( $raw_content ) . '</div>'
+			. '</div>';
+
+		$css_urls = array(
+			includes_url( 'css/dashicons.min.css' ),
+			MDS_RS_URL . 'css/artist-fallback.css?ver=' . filemtime( MDS_RS_PATH . 'css/artist-fallback.css' ),
+		);
+
+		return rest_ensure_response(
+			array(
+				'title'          => $title,
+				'html'           => $rendered,
+				'css_urls'       => $css_urls,
+				'routing_notice' => '',
 			)
 		);
 	}

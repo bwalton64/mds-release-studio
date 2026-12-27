@@ -18,29 +18,34 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class LabelModel {
 
-	public const META_UUID            = '_mds_label_uuid';
-	public const META_IS_AGENCY       = '_mds_label_is_agency';
-	public const META_IS_LABEL        = '_mds_label_is_label';
-	public const META_PARENT_AGENCY   = '_mds_label_parent_agency_id';
-	public const META_PARENT_LABEL    = '_mds_label_parent_label_id';
-	public const META_SORT_NAME       = '_mds_label_sort_name';
-	public const META_DISAMBIGUATION  = '_mds_label_disambiguation';
-	public const META_TYPE            = '_mds_label_type';
-	public const META_AREA            = '_mds_label_area';
-	public const META_FOUNDED         = '_mds_label_founded';
-	public const META_ENDED           = '_mds_label_ended';
-	public const META_HOMEPAGE        = 'label_homepage_url';
-	public const META_LC              = '_mds_label_lc';
-	public const META_ISNI            = '_mds_label_isni';
-	public const META_IPI             = '_mds_label_ipi';
-	public const META_MBID            = '_mds_label_mbid';
-	public const META_DPID            = '_mds_label_dpid';
-	public const META_CATALOG_PREFIX  = '_mds_label_catalog_prefix';
-	public const META_ISRC_COUNTRY    = '_mds_label_isrc_country';
-	public const META_ISRC_REGISTRANT = '_mds_label_isrc_registrant';
-	public const META_ARTIST_LABEL    = '_mds_artist_label_uuid';
-	public const META_RELEASE_LABEL   = '_mds_release_label_uuid';
-	public const LEGACY_RECORD_LABEL  = 'record_label';
+	public const META_UUID                = '_mds_label_uuid';
+	public const META_IS_AGENCY           = '_mds_label_is_agency';
+	public const META_IS_LABEL            = '_mds_label_is_label';
+	public const META_PARENT_AGENCY       = '_mds_label_parent_agency_id';
+	public const META_PARENT_LABEL        = '_mds_label_parent_label_id';
+	public const META_SORT_NAME           = '_mds_label_sort_name';
+	public const META_DISAMBIGUATION      = '_mds_label_disambiguation';
+	public const META_TYPE                = '_mds_label_type';
+	public const META_AREA                = '_mds_label_area';
+	public const META_FOUNDED             = '_mds_label_founded';
+	public const META_ENDED               = '_mds_label_ended';
+	public const META_HOMEPAGE            = 'label_homepage_url';
+	public const META_LC                  = '_mds_label_lc';
+	public const META_ISNI                = '_mds_label_isni';
+	public const META_IPI                 = '_mds_label_ipi';
+	public const META_MBID                = '_mds_label_mbid';
+	public const META_DPID                = '_mds_label_dpid';
+	public const META_CATALOG_PREFIX      = '_mds_label_catalog_prefix';
+	public const META_ISRC_COUNTRY        = '_mds_label_isrc_country';
+	public const META_ISRC_REGISTRANT     = '_mds_label_isrc_registrant';
+	public const META_DEFAULT_DISTRIBUTOR = '_mds_label_default_distributor';
+	public const META_DEFAULT_PRO         = '_mds_label_default_pro';
+	public const META_PUBLISHER_NAME      = '_mds_label_publisher_name';
+	public const META_PUBLISHER_IPI       = '_mds_label_publisher_ipi';
+	public const META_CONTACT_EMAIL       = '_mds_label_contact_email';
+	public const META_ARTIST_LABEL        = '_mds_artist_label_uuid';
+	public const META_RELEASE_LABEL       = '_mds_release_label_uuid';
+	public const LEGACY_RECORD_LABEL      = 'record_label';
 
 	/**
 	 * Registers identity lifecycle hooks.

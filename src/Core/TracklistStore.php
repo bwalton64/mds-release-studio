@@ -62,6 +62,35 @@ final class TracklistStore {
 	}
 
 	/**
+	 * Normalizes an ISO 15707 ISWC to canonical `T-NNN.NNN.NNN-C` when 10 digits follow `T`.
+	 *
+	 * @param string $iswc Raw ISWC string.
+	 * @return string
+	 */
+	public static function normalize_iswc( string $iswc ): string {
+		$raw = strtoupper( trim( $iswc ) );
+		if ( '' === $raw ) {
+			return '';
+		}
+		$compact = preg_replace( '/[^A-Z0-9]/', '', $raw ) ?? '';
+		if ( 1 === preg_match( '/^T(\d{3})(\d{3})(\d{3})(\d)$/', $compact, $m ) ) {
+			return sprintf( 'T-%s.%s.%s-%s', $m[1], $m[2], $m[3], $m[4] );
+		}
+		return preg_replace( '/[^A-Z0-9.\-]/', '', $raw ) ?? '';
+	}
+
+	/**
+	 * Validates ISO 15707 ISWC structure (`T-NNN.NNN.NNN-C`).
+	 *
+	 * @param string $iswc Raw or normalized ISWC.
+	 * @return bool
+	 */
+	public static function is_valid_iswc( string $iswc ): bool {
+		$clean = self::normalize_iswc( $iswc );
+		return 1 === preg_match( '/^T-\d{3}\.\d{3}\.\d{3}-\d$/', $clean );
+	}
+
+	/**
 	 * Reads the structured tracklist for a Release post.
 	 *
 	 * @param int $post_id Release post ID.
@@ -128,6 +157,7 @@ final class TracklistStore {
 				'version_title'     => sanitize_text_field( (string) ( $row['version_title'] ?? '' ) ),
 				'duration'          => max( 0, (int) ( $row['duration'] ?? 0 ) ),
 				'isrc'              => self::normalize_isrc( (string) ( $row['isrc'] ?? '' ) ),
+				'iswc'              => self::normalize_iswc( (string) ( $row['iswc'] ?? '' ) ),
 				'explicit'          => ! empty( $row['explicit'] ),
 				'featured_artists'  => sanitize_text_field( (string) ( $row['featured_artists'] ?? '' ) ),
 				'remixer'           => sanitize_text_field( (string) ( $row['remixer'] ?? '' ) ),

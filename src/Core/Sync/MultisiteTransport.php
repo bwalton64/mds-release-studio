@@ -530,7 +530,7 @@ final class MultisiteTransport implements SyncTransportInterface {
 	 * @return int Shadow post ID, or 0 if not found.
 	 */
 	private static function find_single_shadow_id( string $post_type, string $hub_release_key, string $uuid ): int {
-		$meta_key = '_mds_hub_release_key';
+		$meta_key   = '_mds_hub_release_key';
 		$meta_value = $hub_release_key;
 		if ( 'artist' === $post_type ) {
 			$meta_key   = '_mds_artist_uuid';

@@ -13,12 +13,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( ! class_exists( __NAMESPACE__ . '\ClassicScreenHeader', false ) ) {
+if ( ! class_exists( __NAMESPACE__ . '\PostTypeHeader', false ) ) {
 
 	/**
 	 * Renders a branded header from a registered WordPress parent submenu.
 	 */
-	final class ClassicScreenHeader {
+	final class PostTypeHeader {
 
 		/**
 		 * Render the compact header.
@@ -74,41 +74,41 @@ if ( ! class_exists( __NAMESPACE__ . '\ClassicScreenHeader', false ) ) {
 			$class_name        = sanitize_html_class( (string) ( $args['class_name'] ?? '' ) );
 			?>
 			<div
-				class="mds-ui-classic-screen-header<?php echo '' !== $class_name ? ' ' . esc_attr( $class_name ) : ''; ?>"
+				class="mds-ui-post-type-header<?php echo '' !== $class_name ? ' ' . esc_attr( $class_name ) : ''; ?>"
 				data-mds-ui-context="<?php echo esc_attr( $context ); ?>"
 				role="region"
 				aria-label="<?php echo esc_attr( $label ); ?>"
 			>
-				<div class="mds-ui-classic-screen-header__inner">
-					<div class="mds-ui-classic-screen-header__brand">
+				<div class="mds-ui-post-type-header__inner">
+					<div class="mds-ui-post-type-header__brand">
 						<?php if ( '' !== $brand_logo ) : ?>
 							<img
 								src="<?php echo esc_url( $brand_logo ); ?>"
 								alt=""
-								class="mds-ui-classic-screen-header__logo-img"
+								class="mds-ui-post-type-header__logo-img"
 								aria-hidden="true"
 							/>
 						<?php elseif ( '' !== $fallback_icon_svg ) : ?>
 							<span
-								class="mds-brand-icon mds-ui-classic-screen-header__logo"
+								class="mds-brand-icon mds-ui-post-type-header__logo"
 								aria-hidden="true"
 							>
 								<?php echo self::sanitize_icon_svg( $fallback_icon_svg ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized by sanitize_icon_svg(). ?>
 							</span>
 						<?php endif; ?>
 						<?php if ( '' !== $title ) : ?>
-							<strong class="mds-ui-classic-screen-header__title">
+							<strong class="mds-ui-post-type-header__title">
 								<?php echo esc_html( $title ); ?>
 							</strong>
 						<?php endif; ?>
 						<?php if ( '' !== $version ) : ?>
-							<span class="mds-ui-classic-screen-header__version">
+							<span class="mds-ui-post-type-header__version">
 								<?php echo esc_html( $version ); ?>
 							</span>
 						<?php endif; ?>
 					</div>
 					<nav
-						class="mds-ui-classic-screen-header__nav mds-ui-header-navigation"
+						class="mds-ui-post-type-header__nav mds-ui-header-navigation"
 						aria-label="<?php echo esc_attr( $nav_label ); ?>"
 					>
 						<?php foreach ( $items as $item ) : ?>
@@ -118,7 +118,7 @@ if ( ! class_exists( __NAMESPACE__ . '\ClassicScreenHeader', false ) ) {
 									name="mds-header-navigation-<?php echo esc_attr( $navigation_scope ); ?>"
 									class="mds-ui-header-navigation__group<?php echo $is_active ? ' is-active' : ''; ?>"
 								>
-									<summary class="mds-ui-classic-screen-header__link">
+									<summary class="mds-ui-post-type-header__link">
 										<?php echo esc_html( $item['label'] ); ?>
 									</summary>
 									<div class="mds-ui-header-navigation__menu">
@@ -136,7 +136,7 @@ if ( ! class_exists( __NAMESPACE__ . '\ClassicScreenHeader', false ) ) {
 							<?php else : ?>
 								<a
 									href="<?php echo esc_url( $item['url'] ); ?>"
-									class="mds-ui-classic-screen-header__link<?php echo $is_active ? ' is-active' : ''; ?>"
+									class="mds-ui-post-type-header__link<?php echo $is_active ? ' is-active' : ''; ?>"
 									<?php echo $is_active ? 'aria-current="page"' : ''; ?>
 								>
 									<?php echo esc_html( $item['label'] ); ?>

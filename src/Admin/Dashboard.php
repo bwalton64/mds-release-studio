@@ -45,7 +45,7 @@ final class Dashboard {
 	 *
 	 * @var string
 	 */
-	private const DATA_TRANSIENT = 'mds_rs_dashboard_data_v3';
+	private const DATA_TRANSIENT = 'mds_rs_dashboard_data_v4';
 
 	/**
 	 * Initial dashboard cache lifetime.
@@ -135,6 +135,15 @@ final class Dashboard {
 		foreach ( $cached['recentReleases'] ?? array() as $index => $release ) {
 			$cached['recentReleases'][ $index ]['editUrl'] = $edit_link( (int) ( $release['id'] ?? 0 ) );
 		}
+		foreach ( $cached['needsAttention'] ?? array() as $index => $item ) {
+			$cached['needsAttention'][ $index ]['editUrl'] = $edit_link( (int) ( $item['id'] ?? 0 ) );
+		}
+		foreach ( $cached['upcomingReleases'] ?? array() as $index => $item ) {
+			$cached['upcomingReleases'][ $index ]['editUrl'] = $edit_link( (int) ( $item['id'] ?? 0 ) );
+		}
+		foreach ( $cached['jumpIndex'] ?? array() as $index => $item ) {
+			$cached['jumpIndex'][ $index ]['editUrl'] = $edit_link( (int) ( $item['id'] ?? 0 ) );
+		}
 		$cached['portal'] = self::refresh_portal_edit_links( $cached['portal'] ?? array(), $edit_link );
 		return $cached;
 	}
@@ -216,7 +225,7 @@ final class Dashboard {
 			$navigation_groups = array(
 				array(
 					'id'            => 'manage',
-					'label'         => __( 'Manage', 'mds-release-studio' ),
+					'label'         => __( 'Attributes', 'mds-release-studio' ),
 					'launcher_slug' => 'mds-release-manage',
 					'capability'    => 'manage_categories',
 					'priority'      => 50,
@@ -227,13 +236,6 @@ final class Dashboard {
 					'launcher_slug' => 'mds-release-tools',
 					'capability'    => 'edit_posts',
 					'priority'      => 60,
-				),
-				array(
-					'id'            => 'addons',
-					'label'         => __( 'Add-ons', 'mds-release-studio' ),
-					'launcher_slug' => 'mds-release-addons',
-					'capability'    => 'edit_posts',
-					'priority'      => 70,
 				),
 			);
 			foreach ( $navigation_groups as $navigation_group ) {
@@ -344,8 +346,8 @@ final class Dashboard {
 
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Manage Release Studio', 'mds-release-studio' ),
-			__( 'Manage', 'mds-release-studio' ),
+			__( 'Release Studio Attributes', 'mds-release-studio' ),
+			__( 'Attributes', 'mds-release-studio' ),
 			'manage_categories',
 			'mds-release-manage',
 			array( AdminInterface::class, 'render_grouped_navigation_page' )
@@ -477,7 +479,7 @@ final class Dashboard {
 				'posts_per_page' => self::MAX_ARTIST_SCAN,
 				'orderby'        => 'title',
 				'fields'         => 'ids',
-				'order'          => 'DESC',
+				'order'          => 'ASC',
 				'no_found_rows'  => true,
 			)
 		);
@@ -486,11 +488,29 @@ final class Dashboard {
 			update_meta_cache( 'post', $artist_posts );
 		}
 		$artist_uuid_map = array();
+		$artist_name_map = array();
 		foreach ( $artist_posts as $artist_id ) {
-			$uuid = trim( (string) get_post_meta( $artist_id, '_mds_artist_uuid', true ) );
+			$artist_name_map[ $artist_id ] = (string) get_the_title( $artist_id );
+			$uuid                          = trim( (string) get_post_meta( $artist_id, '_mds_artist_uuid', true ) );
 			if ( '' !== $uuid ) {
 				$artist_uuid_map[ $uuid ] = isset( $artist_uuid_map[ $uuid ] ) ? 0 : $artist_id;
 			}
+		}
+
+		$label_posts = get_posts(
+			array(
+				'post_type'      => 'label',
+				'post_status'    => $post_statuses,
+				'posts_per_page' => 500,
+				'orderby'        => 'title',
+				'fields'         => 'ids',
+				'order'          => 'ASC',
+				'no_found_rows'  => true,
+			)
+		);
+		$label_posts = array_map( 'absint', $label_posts );
+		if ( $label_posts ) {
+			update_meta_cache( 'post', $label_posts );
 		}
 
 		$released_count    = 0;
@@ -503,7 +523,11 @@ final class Dashboard {
 		$attention         = array();
 		$healthy           = array();
 		$upcoming          = array();
+		$upcoming_releases = array();
+		$needs_attention   = array();
+		$jump_index        = array();
 		$artist_count_rows = array();
+		$today_ts          = strtotime( wp_date( 'Y-m-d' ) );
 
 		foreach ( $all_releases as $post ) {
 			$upc           = \MDS\ReleaseStudio\Core\ReleaseModel::normalize_upc( get_post_meta( $post->ID, 'upc_ean', true ) );
@@ -516,7 +540,59 @@ final class Dashboard {
 			$artist_ref    = trim( (string) get_post_meta( $post->ID, 'artist_id', true ) );
 			$has_artist    = '' !== $artist_ref;
 			$artist_id     = $artist_uuid_map[ $artist_ref ] ?? ( ctype_digit( $artist_ref ) ? (int) $artist_ref : 0 );
+			$artist_name   = $artist_id > 0 ? ( $artist_name_map[ $artist_id ] ?? '' ) : '';
 			$thumb_url     = get_the_post_thumbnail_url( $post->ID, 'thumbnail' );
+			$thumb_str     = is_string( $thumb_url ) ? $thumb_url : '';
+			$eval          = \MDS\ReleaseStudio\Core\ReadinessEvaluator::evaluate( (int) $post->ID );
+			$req_pct       = $eval['required_total'] > 0 ? (int) round( ( $eval['required_done'] / $eval['required_total'] ) * 100 ) : 100;
+			$grow_pct      = $eval['growth_total'] > 0 ? (int) round( ( $eval['growth_done'] / $eval['growth_total'] ) * 100 ) : 100;
+
+			$jump_index[] = array(
+				'id'          => (int) $post->ID,
+				'entityType'  => 'release',
+				'entityLabel' => __( 'Release', 'mds-release-studio' ),
+				'title'       => (string) $post->post_title,
+				'subtitle'    => $artist_name,
+				'editUrl'     => (string) get_edit_post_link( $post->ID, 'raw' ),
+			);
+
+			if ( $req_pct < 100 || $grow_pct < 100 ) {
+				$needs_attention[] = array(
+					'id'              => (int) $post->ID,
+					'entityType'      => 'release',
+					'entityLabel'     => __( 'Release', 'mds-release-studio' ),
+					'title'           => (string) $post->post_title,
+					'subtitle'        => $artist_name,
+					'status'          => (string) $post->post_status,
+					'releaseDate'     => $release_date,
+					'thumbUrl'        => $thumb_str,
+					'requiredDone'    => $eval['required_done'],
+					'requiredTotal'   => $eval['required_total'],
+					'requiredPct'     => $req_pct,
+					'growthDone'      => $eval['growth_done'],
+					'growthTotal'     => $eval['growth_total'],
+					'growthPct'       => $grow_pct,
+					'missingRequired' => $eval['missing_required'],
+					'missingGrowth'   => $eval['missing_growth'] ?? array(),
+					'editUrl'         => (string) get_edit_post_link( $post->ID, 'raw' ),
+				);
+			}
+
+			$rel_ts = '' !== $release_date ? strtotime( $release_date ) : false;
+			if ( false !== $rel_ts && false !== $today_ts && $rel_ts > $today_ts ) {
+				$upcoming_releases[] = array(
+					'id'          => (int) $post->ID,
+					'title'       => (string) $post->post_title,
+					'artistName'  => $artist_name,
+					'releaseDate' => $release_date,
+					'daysUntil'   => (int) ceil( ( $rel_ts - $today_ts ) / DAY_IN_SECONDS ),
+					'thumbUrl'    => $thumb_str,
+					'requiredPct' => $req_pct,
+					'growthPct'   => $grow_pct,
+					'editUrl'     => (string) get_edit_post_link( $post->ID, 'raw' ),
+				);
+			}
+
 			if ( $artist_id > 0 ) {
 				$artist_count_rows[] = array(
 					'artist_id'  => $artist_id,
@@ -574,11 +650,111 @@ final class Dashboard {
 				'releaseDate'  => $release_date,
 				'year'         => (string) get_the_date( 'Y', $post->ID ),
 				'upc'          => $upc,
-				'thumbUrl'     => is_string( $thumb_url ) ? $thumb_url : '',
+				'thumbUrl'     => $thumb_str,
 				'editUrl'      => (string) get_edit_post_link( $post->ID, 'raw' ),
 				'viewUrl'      => (string) get_permalink( $post->ID ),
 			);
 		}
+
+		// Evaluate Artists for Needs Attention & Jump Index.
+		foreach ( $artist_posts as $artist_id ) {
+			$title     = $artist_name_map[ $artist_id ] ?? (string) get_the_title( $artist_id );
+			$thumb_url = get_the_post_thumbnail_url( $artist_id, 'thumbnail' );
+			$eval      = \MDS\ReleaseStudio\Core\ReadinessEvaluator::evaluate( $artist_id );
+			$req_pct   = $eval['required_total'] > 0 ? (int) round( ( $eval['required_done'] / $eval['required_total'] ) * 100 ) : 100;
+			$grow_pct  = $eval['growth_total'] > 0 ? (int) round( ( $eval['growth_done'] / $eval['growth_total'] ) * 100 ) : 100;
+
+			$jump_index[] = array(
+				'id'          => $artist_id,
+				'entityType'  => 'artist',
+				'entityLabel' => __( 'Artist', 'mds-release-studio' ),
+				'title'       => $title,
+				'subtitle'    => '',
+				'editUrl'     => (string) get_edit_post_link( $artist_id, 'raw' ),
+			);
+
+			if ( $req_pct < 100 || $grow_pct < 100 ) {
+				$needs_attention[] = array(
+					'id'              => $artist_id,
+					'entityType'      => 'artist',
+					'entityLabel'     => __( 'Artist', 'mds-release-studio' ),
+					'title'           => $title,
+					'subtitle'        => '',
+					'status'          => (string) get_post_status( $artist_id ),
+					'releaseDate'     => '',
+					'thumbUrl'        => is_string( $thumb_url ) ? $thumb_url : '',
+					'requiredDone'    => $eval['required_done'],
+					'requiredTotal'   => $eval['required_total'],
+					'requiredPct'     => $req_pct,
+					'growthDone'      => $eval['growth_done'],
+					'growthTotal'     => $eval['growth_total'],
+					'growthPct'       => $grow_pct,
+					'missingRequired' => $eval['missing_required'],
+					'missingGrowth'   => $eval['missing_growth'] ?? array(),
+					'editUrl'         => (string) get_edit_post_link( $artist_id, 'raw' ),
+				);
+			}
+		}
+
+		// Evaluate Labels for Needs Attention & Jump Index.
+		foreach ( $label_posts as $label_id ) {
+			$title     = (string) get_the_title( $label_id );
+			$thumb_url = get_the_post_thumbnail_url( $label_id, 'thumbnail' );
+			$eval      = \MDS\ReleaseStudio\Core\ReadinessEvaluator::evaluate( $label_id );
+			$req_pct   = $eval['required_total'] > 0 ? (int) round( ( $eval['required_done'] / $eval['required_total'] ) * 100 ) : 100;
+			$grow_pct  = $eval['growth_total'] > 0 ? (int) round( ( $eval['growth_done'] / $eval['growth_total'] ) * 100 ) : 100;
+
+			$jump_index[] = array(
+				'id'          => $label_id,
+				'entityType'  => 'label',
+				'entityLabel' => __( 'Label', 'mds-release-studio' ),
+				'title'       => $title,
+				'subtitle'    => '',
+				'editUrl'     => (string) get_edit_post_link( $label_id, 'raw' ),
+			);
+
+			if ( $req_pct < 100 || $grow_pct < 100 ) {
+				$needs_attention[] = array(
+					'id'              => $label_id,
+					'entityType'      => 'label',
+					'entityLabel'     => __( 'Label', 'mds-release-studio' ),
+					'title'           => $title,
+					'subtitle'        => '',
+					'status'          => (string) get_post_status( $label_id ),
+					'releaseDate'     => '',
+					'thumbUrl'        => is_string( $thumb_url ) ? $thumb_url : '',
+					'requiredDone'    => $eval['required_done'],
+					'requiredTotal'   => $eval['required_total'],
+					'requiredPct'     => $req_pct,
+					'growthDone'      => $eval['growth_done'],
+					'growthTotal'     => $eval['growth_total'],
+					'growthPct'       => $grow_pct,
+					'missingRequired' => $eval['missing_required'],
+					'missingGrowth'   => $eval['missing_growth'] ?? array(),
+					'editUrl'         => (string) get_edit_post_link( $label_id, 'raw' ),
+				);
+			}
+		}
+
+		usort(
+			$needs_attention,
+			static function ( array $a, array $b ): int {
+				$a_req_incomplete = $a['requiredPct'] < 100 ? 0 : 1;
+				$b_req_incomplete = $b['requiredPct'] < 100 ? 0 : 1;
+				if ( $a_req_incomplete !== $b_req_incomplete ) {
+					return $a_req_incomplete <=> $b_req_incomplete;
+				}
+				if ( $a['requiredPct'] !== $b['requiredPct'] ) {
+					return $a['requiredPct'] <=> $b['requiredPct'];
+				}
+				return $a['growthPct'] <=> $b['growthPct'];
+			}
+		);
+
+		usort(
+			$upcoming_releases,
+			static fn( array $a, array $b ): int => $a['daysUntil'] <=> $b['daysUntil']
+		);
 
 		$total_checks = max( 0, count( $all_releases ) * 3 );
 		$passed       = max( 0, $total_checks - ( $missing_cover + $missing_upc + $missing_artist ) );
@@ -628,8 +804,15 @@ final class Dashboard {
 				'missingArtist' => $missing_artist,
 				'scanTruncated' => count( $all_releases ) >= self::MAX_RELEASE_SCAN || count( $artist_posts ) >= self::MAX_ARTIST_SCAN,
 			),
-			'recentReleases' => $recent,
-			'artists'        => $artists,
+			'recentReleases'   => $recent,
+			'artists'          => $artists,
+			'needsAttention'   => $needs_attention,
+			'upcomingReleases' => array_slice( $upcoming_releases, 0, 10 ),
+			'jumpIndex'        => $jump_index,
+			'isEmptyCatalog'   => empty( $all_releases ) || empty( $artist_posts ),
+			'hasArtists'       => ! empty( $artist_posts ),
+			'hasLabels'        => ! empty( $label_posts ),
+			'hasReleases'      => ! empty( $all_releases ),
 			'portal'         => array(
 				'nextAction'   => $attention[0] ?? null,
 				'activeRecord' => $recent[0] ?? null,
