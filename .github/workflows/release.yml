@@ -100,6 +100,7 @@ jobs:
           fi
 
       - name: Attest release artifact provenance
+        continue-on-error: true
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: dist/${{ env.PLUGIN_SLUG }}-${{ steps.meta.outputs.version }}.zip
