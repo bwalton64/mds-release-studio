@@ -1,0 +1,34 @@
+{
+    "schema_version": 1,
+    "plugin": "mds-release-studio",
+    "version": "3.3.0",
+    "generated_at": "2026-12-27T20:15:35+00:00",
+    "candidate_fingerprint": "a572f0a9dddcc9defb8bf5c8338396932a03bd32b05d9dfa7465e5f36e0db9d4",
+    "status": "passed",
+    "review": {
+        "mode": "full",
+        "open_critical": 0,
+        "open_high": 0
+    },
+    "gates": [
+        {
+            "name": "suite-integrity",
+            "status": "passed"
+        },
+        {
+            "name": "wp-lint",
+            "status": "passed"
+        },
+        {
+            "name": "wp-test",
+            "status": "passed"
+        }
+    ],
+    "artifact": {
+        "zip": "dist/mds-release-studio-3.3.0.zip",
+        "sha256": "63e223ecadbc90ef3a5ff3a123a1812986fdf52eacc9c3072a0f58218c6c49a4",
+        "rehearsal": {
+            "status": "passed"
+        }
+    }
+}
