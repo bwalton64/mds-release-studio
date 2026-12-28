@@ -137,6 +137,83 @@
 		const [ previewSrcdoc, setPreviewSrcdoc ] = useState( '' );
 		const [ previewViewport, setPreviewViewport ] = useState( 'desktop' );
 		const [ previewNonce, setPreviewNonce ] = useState( 0 );
+		const [ importOpen, setImportOpen ] = useState( false );
+		const [ importQuery, setImportQuery ] = useState( '' );
+		const [ importBusy, setImportBusy ] = useState( false );
+		const [ importSaving, setImportSaving ] = useState( false );
+		const [ importError, setImportError ] = useState( '' );
+		const [ importResults, setImportResults ] = useState( [] );
+		const [ importSelected, setImportSelected ] = useState( {} );
+
+		function openImportModal() {
+			const titleEl = document.getElementById( 'title' );
+			const defaultQuery = ( titleEl && titleEl.value ) || ( identity && identity.title ) || '';
+			setImportQuery( defaultQuery );
+			setImportError( '' );
+			setImportResults( [] );
+			setImportSelected( {} );
+			setImportOpen( true );
+		}
+
+		function searchLabelDiscography() {
+			if ( ! importQuery.trim() || importBusy ) {
+				return;
+			}
+			setImportBusy( true );
+			setImportError( '' );
+			wp.apiFetch( {
+				path: '/mds-md/v1/sonovault/label-discography',
+				method: 'POST',
+				data: { label_query: importQuery.trim(), limit: 50 },
+			} )
+				.then( ( res ) => {
+					const list = Array.isArray( res && res.releases ) ? res.releases : [];
+					setImportResults( list );
+					const nextSel = {};
+					list.forEach( ( r, idx ) => {
+						nextSel[ idx ] = true;
+					} );
+					setImportSelected( nextSel );
+					if ( ! list.length ) {
+						setImportError( __( 'No releases were found for this Label on Sonovault.', 'mds-release-studio' ) );
+					}
+				} )
+				.catch( ( err ) => {
+					setImportError( ( err && err.message ) || __( 'Could not query Sonovault label discography.', 'mds-release-studio' ) );
+				} )
+				.finally( () => setImportBusy( false ) );
+		}
+
+		function importSelectedReleases() {
+			const chosen = importResults.filter( ( _r, idx ) => !! importSelected[ idx ] );
+			if ( ! chosen.length || importSaving || ! data.postId ) {
+				return;
+			}
+			setImportSaving( true );
+			setImportError( '' );
+			wp.apiFetch( {
+				path: '/mds-md/v1/sonovault/label-import',
+				method: 'POST',
+				data: { label_post_id: data.postId, releases: chosen },
+			} )
+				.then( ( res ) => {
+					setImportOpen( false );
+					setNotice( {
+						ok: true,
+						text: ( res && res.imported_count ? res.imported_count : chosen.length ) + ' ' + __( 'draft release(s) imported and linked to this Label.', 'mds-release-studio' ),
+					} );
+					return wp.apiFetch( { path: '/mds/v1/labels/' + data.postId } );
+				} )
+				.then( ( refreshed ) => {
+					if ( refreshed ) {
+						setIdentity( refreshed );
+					}
+				} )
+				.catch( ( err ) => {
+					setImportError( ( err && err.message ) || __( 'Could not import selected releases.', 'mds-release-studio' ) );
+				} )
+				.finally( () => setImportSaving( false ) );
+		}
 
 		useEffect( () => {
 			if ( ! previewOpen || ! data.postId ) {
@@ -569,9 +646,16 @@
 				StandardCard,
 				{
 					title: __( 'Label Releases', 'mds-release-studio' ) + ' (' + releases.length + ')',
-					actions: LinkButton
-						? el( LinkButton, { intent: 'secondary', density: 'compact', href: 'post-new.php?post_type=release' }, __( '+ Add Release', 'mds-release-studio' ) )
-						: null,
+					actions: el(
+						'div',
+						{ style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+						ActionButton
+							? el( ActionButton, { intent: 'secondary', density: 'compact', disabled: ! data.postId, onClick: openImportModal }, __( 'Import Label Discography', 'mds-release-studio' ) )
+							: null,
+						LinkButton
+							? el( LinkButton, { intent: 'secondary', density: 'compact', href: 'post-new.php?post_type=release' }, __( '+ Add Release', 'mds-release-studio' ) )
+							: null
+					),
 				},
 				releases.length === 0
 					? el( 'p', { style: { margin: 0, color: '#646970', fontSize: '13px' } }, __( 'No releases are assigned to this Label yet.', 'mds-release-studio' ) )
@@ -617,6 +701,75 @@
 		);
 
 		const activeVp = VIEWPORTS.find( ( vp ) => vp.id === previewViewport ) || VIEWPORTS[ 0 ];
+
+		const importModal =
+			importOpen && Modal
+				? el(
+					Modal,
+					{
+						title: __( 'Import Label Discography (Sonovault)', 'mds-release-studio' ),
+						onRequestClose: () => setImportOpen( false ),
+					},
+					el(
+						'div',
+						{ style: { display: 'flex', gap: '8px', alignItems: 'flex-end', marginBottom: '12px' } },
+						el(
+							'div',
+							{ style: { flex: 1 } },
+							el( TextControl, {
+								label: __( 'Label Name', 'mds-release-studio' ),
+								value: importQuery,
+								onChange: setImportQuery,
+								__next40pxDefaultSize: true,
+								__nextHasNoMarginBottom: true,
+							} )
+						),
+						ActionButton
+							? el( ActionButton, { intent: 'primary', density: 'compact', loading: importBusy, disabled: importBusy || ! importQuery.trim(), onClick: searchLabelDiscography }, __( 'Search Catalog', 'mds-release-studio' ) )
+							: el( 'button', { type: 'button', className: 'button button-primary', disabled: importBusy, onClick: searchLabelDiscography }, __( 'Search Catalog', 'mds-release-studio' ) )
+					),
+					importError && el( Notice, { status: 'error', isDismissible: false }, importError ),
+					importResults.length > 0 &&
+						el(
+							'div',
+							{ style: { maxHeight: '300px', overflowY: 'auto', border: '1px solid #dcdcde', marginTop: '12px' } },
+							el(
+								'table',
+								{ className: 'widefat striped' },
+								el(
+									'tbody',
+									null,
+									importResults.map( ( rel, idx ) =>
+										el(
+											'tr',
+											{ key: rel.id || idx },
+											el(
+												'td',
+												{ style: { width: '28px' } },
+												el( 'input', {
+													type: 'checkbox',
+													checked: !! importSelected[ idx ],
+													onChange: ( ev ) => setImportSelected( ( cur ) => Object.assign( {}, cur, { [ idx ]: ev.target.checked } ) ),
+												} )
+											),
+											el( 'td', null, el( 'strong', null, rel.title || rel.name || __( '(Untitled)', 'mds-release-studio' ) ) ),
+											el( 'td', null, rel.upc || rel.ean || '—' ),
+											el( 'td', null, rel.release_date || '—' )
+										)
+									)
+								)
+							)
+						),
+					importResults.length > 0 &&
+						el(
+							'div',
+							{ style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '14px' } },
+							ActionButton
+								? el( ActionButton, { intent: 'primary', density: 'compact', loading: importSaving, disabled: importSaving, onClick: importSelectedReleases }, __( 'Import Selected Releases', 'mds-release-studio' ) )
+								: el( 'button', { type: 'button', className: 'button button-primary', disabled: importSaving, onClick: importSelectedReleases }, __( 'Import Selected Releases', 'mds-release-studio' ) )
+						)
+				)
+				: null;
 
 		return el(
 			Fragment,
@@ -727,7 +880,8 @@
 								srcDoc: previewSrcdoc,
 							} )
 					)
-				)
+				),
+			importModal
 		);
 	}
 

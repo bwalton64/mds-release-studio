@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-28
+
+### Added
+- Added Import Label Discography button and selection modal in Label Editor -> Roster & Catalog -> Label Releases powered by Cloud Gateway Sonovault.
+
 ## [3.3.3] - 2026-12-28
 
 ### Fixed
