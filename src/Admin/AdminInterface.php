@@ -636,6 +636,7 @@ final class AdminInterface {
 	 * @return void
 	 */
 	public static function render_label_details_box( WP_Post $post ): void {
+		wp_nonce_field( 'mds_label_meta_save', 'mds_label_meta_nonce' );
 		printf(
 			'<div class="mds-label-workspace-wrap"><div id="mds-label-editor-root" data-post-id="%d"></div><div id="mds-label-content-editor-slot-source" hidden>',
 			(int) $post->ID
@@ -684,6 +685,53 @@ final class AdminInterface {
 		$post = get_post( $post_id );
 		if ( ! $post instanceof WP_Post || 'label' !== $post->post_type ) {
 			return;
+		}
+		if (
+			isset( $_POST['mds_label_meta_nonce'], $_POST['mds_label_identity_json'] )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mds_label_meta_nonce'] ) ), 'mds_label_meta_save' )
+			&& current_user_can( 'edit_post', $post_id )
+		) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Decoded JSON fields are individually sanitized below.
+			$raw_json = wp_unslash( (string) $_POST['mds_label_identity_json'] );
+			$decoded  = json_decode( $raw_json, true );
+			if ( is_array( $decoded ) ) {
+				$map = array(
+					'sort_name'           => \MDS\ReleaseStudio\Core\LabelModel::META_SORT_NAME,
+					'disambiguation'      => \MDS\ReleaseStudio\Core\LabelModel::META_DISAMBIGUATION,
+					'type'                => \MDS\ReleaseStudio\Core\LabelModel::META_TYPE,
+					'area'                => \MDS\ReleaseStudio\Core\LabelModel::META_AREA,
+					'founded'             => \MDS\ReleaseStudio\Core\LabelModel::META_FOUNDED,
+					'ended'               => \MDS\ReleaseStudio\Core\LabelModel::META_ENDED,
+					'homepage'            => \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE,
+					'label_code'          => \MDS\ReleaseStudio\Core\LabelModel::META_LC,
+					'isni'                => \MDS\ReleaseStudio\Core\LabelModel::META_ISNI,
+					'ipi'                 => \MDS\ReleaseStudio\Core\LabelModel::META_IPI,
+					'mbid'                => \MDS\ReleaseStudio\Core\LabelModel::META_MBID,
+					'dpid'                => \MDS\ReleaseStudio\Core\LabelModel::META_DPID,
+					'catalog_prefix'      => \MDS\ReleaseStudio\Core\LabelModel::META_CATALOG_PREFIX,
+					'isrc_country'        => \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_COUNTRY,
+					'isrc_registrant'     => \MDS\ReleaseStudio\Core\LabelModel::META_ISRC_REGISTRANT,
+					'default_distributor' => \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_DISTRIBUTOR,
+					'default_pro'         => \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_PRO,
+					'publisher_name'      => \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_NAME,
+					'contact_email'       => \MDS\ReleaseStudio\Core\LabelModel::META_CONTACT_EMAIL,
+				);
+				foreach ( $map as $field => $meta_key ) {
+					if ( array_key_exists( $field, $decoded ) ) {
+						$val = 'ipi' === $field
+							? ( preg_replace( '/[^0-9]/', '', sanitize_text_field( (string) $decoded[ $field ] ) ) ?? '' )
+							: sanitize_text_field( (string) $decoded[ $field ] );
+						update_post_meta( $post_id, $meta_key, $val );
+					}
+				}
+				delete_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_IPI );
+				if ( array_key_exists( 'is_agency', $decoded ) ) {
+					update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_AGENCY, ! empty( $decoded['is_agency'] ) ? '1' : '0' );
+				}
+				if ( array_key_exists( 'is_label', $decoded ) ) {
+					update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_LABEL, ! empty( $decoded['is_label'] ) ? '1' : '0' );
+				}
+			}
 		}
 		\MDS\ReleaseStudio\Core\LabelModel::ensure_label_identity( $post_id, $post );
 		\MDS\ReleaseStudio\Core\Sync::broadcast_to_spokes( $post_id, 'label' );

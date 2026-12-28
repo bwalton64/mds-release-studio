@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [3.3.3] - 2026-12-28
+
+### Fixed
+- Persisted all Label Details fields (including IPI Number `_mds_label_ipi`) on WordPress Update/Publish in `AdminInterface::save_label_meta_data()`.
+- Converted Country or Region in the Label CPT editor to a native dropdown (`SelectControl`) and added plain-English tooltips to every Label Identity, Industry & Delivery, and Rights & Publishing field.
+
 ## [3.3.2] - 2026-12-28
 
 ### Fixed

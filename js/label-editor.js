@@ -35,6 +35,43 @@
 		{ label: 'JASRAC (Japan)', value: 'JASRAC' },
 	];
 
+	const COUNTRY_OPTIONS = [
+		{ label: __( '— Select Country or Region —', 'mds-release-studio' ), value: '' },
+		{ label: 'United States', value: 'United States' },
+		{ label: 'United Kingdom', value: 'United Kingdom' },
+		{ label: 'Canada', value: 'Canada' },
+		{ label: 'Australia', value: 'Australia' },
+		{ label: 'Germany', value: 'Germany' },
+		{ label: 'France', value: 'France' },
+		{ label: 'Japan', value: 'Japan' },
+		{ label: 'Netherlands', value: 'Netherlands' },
+		{ label: 'Sweden', value: 'Sweden' },
+		{ label: 'Norway', value: 'Norway' },
+		{ label: 'Denmark', value: 'Denmark' },
+		{ label: 'Finland', value: 'Finland' },
+		{ label: 'Ireland', value: 'Ireland' },
+		{ label: 'New Zealand', value: 'New Zealand' },
+		{ label: 'Spain', value: 'Spain' },
+		{ label: 'Italy', value: 'Italy' },
+		{ label: 'Portugal', value: 'Portugal' },
+		{ label: 'Belgium', value: 'Belgium' },
+		{ label: 'Switzerland', value: 'Switzerland' },
+		{ label: 'Austria', value: 'Austria' },
+		{ label: 'Poland', value: 'Poland' },
+		{ label: 'Brazil', value: 'Brazil' },
+		{ label: 'Mexico', value: 'Mexico' },
+		{ label: 'Argentina', value: 'Argentina' },
+		{ label: 'Colombia', value: 'Colombia' },
+		{ label: 'Chile', value: 'Chile' },
+		{ label: 'South Korea', value: 'South Korea' },
+		{ label: 'India', value: 'India' },
+		{ label: 'Singapore', value: 'Singapore' },
+		{ label: 'South Africa', value: 'South Africa' },
+		{ label: 'Nigeria', value: 'Nigeria' },
+		{ label: 'Jamaica', value: 'Jamaica' },
+		{ label: 'Worldwide / International', value: 'Worldwide' },
+	];
+
 	function escapeHtml( str ) {
 		return String( str || '' )
 			.replace( /&/g, '&amp;' )
@@ -231,6 +268,10 @@
 			} );
 
 		const homepageVal = identity ? String( identity.homepage || '' ) : '';
+		const areaVal = identity ? String( identity.area || '' ) : '';
+		const areaOptions = areaVal && ! COUNTRY_OPTIONS.some( ( o ) => o.value === areaVal )
+			? COUNTRY_OPTIONS.concat( [ { label: areaVal, value: areaVal } ] )
+			: COUNTRY_OPTIONS;
 		const proVal = identity ? String( identity.default_pro || '' ) : '';
 		const proOptions = proVal && ! PRO_OPTIONS.some( ( o ) => o.value === proVal )
 			? PRO_OPTIONS.concat( [ { label: proVal, value: proVal } ] )
@@ -239,6 +280,12 @@
 		const infoContent = el(
 			'div',
 			{ style: { display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' } },
+			identity &&
+				el( 'input', {
+					type: 'hidden',
+					name: 'mds_label_identity_json',
+					value: JSON.stringify( identity ),
+				} ),
 			notice &&
 				( SettingsNotice
 					? el(
@@ -289,6 +336,7 @@
 								{
 									id: 'type',
 									label: __( 'Label Type', 'mds-release-studio' ),
+									tooltip: __( 'Select whether this record represents a record label / imprint, a parent record company, or a distributor.', 'mds-release-studio' ),
 									control: el( SelectControl, {
 										label: __( 'Label Type', 'mds-release-studio' ),
 										hideLabelFromVision: true,
@@ -306,11 +354,21 @@
 								{
 									id: 'area',
 									label: __( 'Country or Region', 'mds-release-studio' ),
-									control: textControl( 'area', __( 'Country or Region', 'mds-release-studio' ), { placeholder: 'United States' } ),
+									tooltip: __( 'Primary country or territory where this Label operates, used for regional metadata and rights reporting.', 'mds-release-studio' ),
+									control: el( SelectControl, {
+										label: __( 'Country or Region', 'mds-release-studio' ),
+										hideLabelFromVision: true,
+										value: areaVal,
+										options: areaOptions,
+										onChange: ( value ) => update( 'area', value ),
+										__next40pxDefaultSize: true,
+										__nextHasNoMarginBottom: true,
+									} ),
 								},
 								{
 									id: 'homepage',
 									label: __( 'Official Website', 'mds-release-studio' ),
+									tooltip: __( 'Public website URL for this Label, linked on public label and release pages.', 'mds-release-studio' ),
 									control: el(
 										'div',
 										{ style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'nowrap' } },
@@ -323,16 +381,19 @@
 								{
 									id: 'contact-email',
 									label: __( 'Licensing / A&R Contact Email', 'mds-release-studio' ),
+									tooltip: __( 'Contact email for sync licensing, A&R submissions, and business inquiries.', 'mds-release-studio' ),
 									control: textControl( 'contact_email', __( 'Licensing / A&R Contact Email', 'mds-release-studio' ), { type: 'email', placeholder: 'licensing@label.com' } ),
 								},
 								{
 									id: 'founded',
 									label: __( 'Founded', 'mds-release-studio' ),
+									tooltip: __( 'Date this Label was established (optional).', 'mds-release-studio' ),
 									control: textControl( 'founded', __( 'Founded', 'mds-release-studio' ), { type: 'date' } ),
 								},
 								{
 									id: 'ended',
 									label: __( 'Ended (Optional)', 'mds-release-studio' ),
+									tooltip: __( 'Leave blank if the Label is still active; enter a date only if the imprint has ceased operations.', 'mds-release-studio' ),
 									control: textControl( 'ended', __( 'Ended', 'mds-release-studio' ), { type: 'date' } ),
 								},
 								{
@@ -372,6 +433,7 @@
 								{
 									id: 'isrc-country',
 									label: __( 'ISRC Country Code', 'mds-release-studio' ),
+									tooltip: __( 'Two-letter ISO country prefix for ISRCs issued by this Label, for example US, GB, or CA.', 'mds-release-studio' ),
 									control: textControl( 'isrc_country', __( 'ISRC Country Code', 'mds-release-studio' ), { maxLength: 2, placeholder: 'US' } ),
 								},
 								{
@@ -383,6 +445,7 @@
 								{
 									id: 'lc',
 									label: __( 'Label Code (LC)', 'mds-release-studio' ),
+									tooltip: __( 'Four- or five-digit European Label Code (for example, LC 12345) assigned by GVL or a neighboring rights society.', 'mds-release-studio' ),
 									control: textControl( 'label_code', __( 'Label Code', 'mds-release-studio' ) ),
 								},
 								{
@@ -394,6 +457,7 @@
 								{
 									id: 'isni',
 									label: __( 'ISNI', 'mds-release-studio' ),
+									tooltip: __( '16-digit International Standard Name Identifier uniquely identifying this Label across global music databases.', 'mds-release-studio' ),
 									control: textControl( 'isni', __( 'ISNI', 'mds-release-studio' ) ),
 								},
 								{
@@ -413,6 +477,7 @@
 								{
 									id: 'mbid',
 									label: __( 'MusicBrainz Label ID', 'mds-release-studio' ),
+									tooltip: __( 'UUID from MusicBrainz used to link this Label with public discography and metadata services.', 'mds-release-studio' ),
 									control: textControl( 'mbid', __( 'MusicBrainz Label ID', 'mds-release-studio' ) ),
 								},
 							],
@@ -424,11 +489,13 @@
 								{
 									id: 'default-distributor',
 									label: __( 'Default Distributor', 'mds-release-studio' ),
+									tooltip: __( 'Primary digital distributor (such as DistroKid, TuneCore, or Symphonic) pre-filled for new Releases under this Label.', 'mds-release-studio' ),
 									control: textControl( 'default_distributor', __( 'Default Distributor', 'mds-release-studio' ), { placeholder: 'DistroKid, TuneCore, Symphonic…' } ),
 								},
 								{
 									id: 'default-pro',
 									label: __( 'Default Royalty Society (PRO)', 'mds-release-studio' ),
+									tooltip: __( 'Default Performing Rights Organization (ASCAP, BMI, PRS, etc.) used for publishing splits on this Label’s Releases.', 'mds-release-studio' ),
 									control: el( SelectControl, {
 										label: __( 'Default Royalty Society (PRO)', 'mds-release-studio' ),
 										hideLabelFromVision: true,
@@ -442,6 +509,7 @@
 								{
 									id: 'publisher-name',
 									label: __( 'Default Publisher Name', 'mds-release-studio' ),
+									tooltip: __( 'Publishing entity name pre-filled on new Releases and CWR/royalty split sheets for this Label.', 'mds-release-studio' ),
 									control: textControl( 'publisher_name', __( 'Default Publisher Name', 'mds-release-studio' ) ),
 								},
 							],

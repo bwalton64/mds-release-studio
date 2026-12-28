@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.3.2
+Stable tag: 3.3.3
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -66,6 +66,10 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
+= 3.3.3 =
+* Persisted Label Details (including IPI Number) on WordPress Update/Publish via nonce-verified save_post_label handling in AdminInterface.
+* Converted Country or Region on the Label CPT editor to a native dropdown (SelectControl) and added plain-English tooltips across all Label Identity, Industry & Delivery, and Rights & Publishing fields.
+
 = 3.3.2 =
 * Fixed ReferenceError (form is not defined) in the Label CPT editor IPI Number field by reading from the identity state object.
 
