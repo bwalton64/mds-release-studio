@@ -404,7 +404,7 @@
 										label: __( 'IPI Number', 'mds-release-studio' ),
 										hideLabelFromVision: true,
 										placeholder: '00123456789',
-										value: form.ipi || '',
+										value: ( identity && identity.ipi ) || '',
 										onChange: ( value ) => update( 'ipi', String( value || '' ).replace( /[^0-9]/g, '' ) ),
 										__next40pxDefaultSize: true,
 										__nextHasNoMarginBottom: true,

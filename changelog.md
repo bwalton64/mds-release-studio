@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [3.3.2] - 2026-12-28
+
+### Fixed
+- Fixed `ReferenceError: form is not defined` in the Label CPT editor (`js/label-editor.js`) when rendering the IPI Number field.
+
 ## [3.3.1] - 2026-12-28
 
 ### Changed
