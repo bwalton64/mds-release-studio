@@ -762,6 +762,17 @@ final class AdminInterface {
 		}
 
 		$artist_label = \MDS\ReleaseStudio\Core\LabelModel::get_related_label( $post->ID, 'artist' );
+		$artist_ipi   = trim( (string) get_post_meta( $post->ID, '_mds_artist_ipi', true ) );
+		if ( '' === $artist_ipi ) {
+			$raw_rights = get_post_meta( $post->ID, '_mds_artist_rights', true );
+			$decoded    = is_string( $raw_rights ) ? json_decode( $raw_rights, true ) : $raw_rights;
+			if ( is_array( $decoded ) && ! empty( $decoded['ipi'] ) ) {
+				$artist_ipi = preg_replace( '/[^0-9]/', '', (string) $decoded['ipi'] ) ?? '';
+				if ( '' !== $artist_ipi ) {
+					update_post_meta( $post->ID, '_mds_artist_ipi', $artist_ipi );
+				}
+			}
+		}
 
 		return array(
 			'postId'                    => (int) $post->ID,
@@ -769,6 +780,7 @@ final class AdminInterface {
 			'restBase'                  => esc_url_raw( rest_url( 'mds/v1/' ) ),
 			'nonce'                     => wp_create_nonce( 'wp_rest' ),
 			'permalink'                 => (string) get_permalink( $post->ID ),
+			'artistIpi'                 => $artist_ipi,
 			'homepageUrl'               => (string) get_post_meta( $post->ID, 'artist_homepage_url', true ),
 			'defaultStoreUrl'           => (string) get_post_meta( $post->ID, 'artist_default_store_url', true ),
 			'bookingEmail'              => (string) get_post_meta( $post->ID, 'artist_booking_email', true ),
@@ -1178,6 +1190,11 @@ final class AdminInterface {
 
 		if ( isset( $_POST['artist_management_contact'] ) && is_string( $_POST['artist_management_contact'] ) ) {
 			update_post_meta( $post_id, 'artist_management_contact', sanitize_text_field( wp_unslash( $_POST['artist_management_contact'] ) ) );
+		}
+
+		if ( isset( $_POST['artist_ipi'] ) && is_string( $_POST['artist_ipi'] ) ) {
+			$clean_ipi = preg_replace( '/[^0-9]/', '', sanitize_text_field( wp_unslash( $_POST['artist_ipi'] ) ) ) ?? '';
+			update_post_meta( $post_id, '_mds_artist_ipi', $clean_ipi );
 		}
 
 		if ( isset( $_POST['artist_homepage_url'] ) && is_string( $_POST['artist_homepage_url'] ) ) {

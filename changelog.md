@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-28
+
+### Changed
+- Consolidated Artist IPI into canonical _mds_artist_ipi post meta on the Artist Info tab and standardized Label IPI on _mds_label_ipi (removing duplicate Default Publisher IPI).
+
 ## [3.3.0] - 2026-12-27
 
 ### Changed

@@ -581,6 +581,15 @@ final class RestApi {
 			return new \WP_Error( 'mds_rs_invalid_label', __( 'Label not found.', 'mds-release-studio' ), array( 'status' => 404 ) );
 		}
 
+		$label_ipi = trim( (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IPI, true ) );
+		if ( '' === $label_ipi ) {
+			$legacy_pub_ipi = preg_replace( '/[^0-9]/', '', (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_IPI, true ) ) ?? '';
+			if ( '' !== $legacy_pub_ipi ) {
+				$label_ipi = $legacy_pub_ipi;
+				update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IPI, $label_ipi );
+			}
+		}
+
 		return new \WP_REST_Response(
 			array(
 				'id'                  => $post_id,
@@ -599,7 +608,7 @@ final class RestApi {
 				'homepage'            => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_HOMEPAGE, true ),
 				'label_code'          => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_LC, true ),
 				'isni'                => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_ISNI, true ),
-				'ipi'                 => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IPI, true ),
+				'ipi'                 => $label_ipi,
 				'mbid'                => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_MBID, true ),
 				'dpid'                => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DPID, true ),
 				'catalog_prefix'      => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_CATALOG_PREFIX, true ),
@@ -608,7 +617,7 @@ final class RestApi {
 				'default_distributor' => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_DISTRIBUTOR, true ),
 				'default_pro'         => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_PRO, true ),
 				'publisher_name'      => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_NAME, true ),
-				'publisher_ipi'       => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_IPI, true ),
+				'publisher_ipi'       => $label_ipi,
 				'contact_email'       => (string) get_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_CONTACT_EMAIL, true ),
 				'permalink'           => (string) get_permalink( $post_id ),
 				'artists'             => self::get_label_roster_artists( $post_id ),
@@ -751,14 +760,21 @@ final class RestApi {
 			'default_distributor' => \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_DISTRIBUTOR,
 			'default_pro'         => \MDS\ReleaseStudio\Core\LabelModel::META_DEFAULT_PRO,
 			'publisher_name'      => \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_NAME,
-			'publisher_ipi'       => \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_IPI,
 			'contact_email'       => \MDS\ReleaseStudio\Core\LabelModel::META_CONTACT_EMAIL,
 		);
 		foreach ( $map as $field => $meta_key ) {
 			if ( array_key_exists( $field, $data ) ) {
-				update_post_meta( $post_id, $meta_key, sanitize_text_field( (string) $data[ $field ] ) );
+				$val = 'ipi' === $field
+					? ( preg_replace( '/[^0-9]/', '', sanitize_text_field( (string) $data[ $field ] ) ) ?? '' )
+					: sanitize_text_field( (string) $data[ $field ] );
+				update_post_meta( $post_id, $meta_key, $val );
 			}
 		}
+		if ( ! array_key_exists( 'ipi', $data ) && array_key_exists( 'publisher_ipi', $data ) ) {
+			$val = preg_replace( '/[^0-9]/', '', sanitize_text_field( (string) $data['publisher_ipi'] ) ) ?? '';
+			update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IPI, $val );
+		}
+		delete_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_PUBLISHER_IPI );
 
 		update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_AGENCY, ! empty( $data['is_agency'] ) ? '1' : '0' );
 		update_post_meta( $post_id, \MDS\ReleaseStudio\Core\LabelModel::META_IS_LABEL, ! empty( $data['is_label'] ) ? '1' : ( ! empty( $data['is_agency'] ) ? '0' : '1' ) );

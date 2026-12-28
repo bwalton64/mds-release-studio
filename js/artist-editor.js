@@ -212,6 +212,7 @@
 		const [ activeTab, setActiveTab ] = useState( initialTab );
 
 		// Profile state
+		const [ artistIpi, setArtistIpi ] = useState( data.artistIpi || '' );
 		const [ homepageUrl, setHomepageUrl ] = useState(
 			data.homepageUrl || ''
 		);
@@ -763,6 +764,11 @@
 				},
 				el( 'input', {
 					type: 'hidden',
+					name: 'artist_ipi',
+					value: artistIpi,
+				} ),
+				el( 'input', {
+					type: 'hidden',
 					name: 'artist_homepage_url',
 					value: homepageUrl,
 				} ),
@@ -865,10 +871,36 @@
 															{
 																id: 'active-label',
 																title: __(
-																	'Label',
+																	'Identity & Label',
 																	'mds-release-studio'
 																),
 																rows: [
+																	{
+																		id: 'artist-ipi-number',
+																		label: __(
+																			'IPI Number',
+																			'mds-release-studio'
+																		),
+																		tooltip: __(
+																			'Unique 9- to 11-digit Interested Party Information (IPI/CAE) number assigned by your Performing Rights Organization. Automatically linked across Rights, Splits, and CWR exports.',
+																			'mds-release-studio'
+																		),
+																		control: el( TextControl, {
+																			label: __(
+																				'IPI Number',
+																				'mds-release-studio'
+																			),
+																			hideLabelFromVision: true,
+																			placeholder: '00123456789',
+																			value: artistIpi,
+																			onChange: ( val ) =>
+																				setArtistIpi(
+																					String( val || '' ).replace( /[^0-9]/g, '' )
+																				),
+																			__next40pxDefaultSize: true,
+																			__nextHasNoMarginBottom: true,
+																		} ),
+																	},
 																	{
 																		id: 'active-label-select',
 																		label: __(

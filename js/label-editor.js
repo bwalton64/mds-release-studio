@@ -398,8 +398,17 @@
 								},
 								{
 									id: 'ipi',
-									label: __( 'Label IPI', 'mds-release-studio' ),
-									control: textControl( 'ipi', __( 'Label IPI', 'mds-release-studio' ) ),
+									label: __( 'IPI Number', 'mds-release-studio' ),
+									tooltip: __( 'Unique 9- to 11-digit Interested Party Information (IPI/CAE) number for this Label / Publisher. Automatically linked across Releases, Splits, and CWR exports.', 'mds-release-studio' ),
+									control: el( TextControl, {
+										label: __( 'IPI Number', 'mds-release-studio' ),
+										hideLabelFromVision: true,
+										placeholder: '00123456789',
+										value: form.ipi || '',
+										onChange: ( value ) => update( 'ipi', String( value || '' ).replace( /[^0-9]/g, '' ) ),
+										__next40pxDefaultSize: true,
+										__nextHasNoMarginBottom: true,
+									} ),
 								},
 								{
 									id: 'mbid',
@@ -434,11 +443,6 @@
 									id: 'publisher-name',
 									label: __( 'Default Publisher Name', 'mds-release-studio' ),
 									control: textControl( 'publisher_name', __( 'Default Publisher Name', 'mds-release-studio' ) ),
-								},
-								{
-									id: 'publisher-ipi',
-									label: __( 'Default Publisher IPI', 'mds-release-studio' ),
-									control: textControl( 'publisher_ipi', __( 'Default Publisher IPI', 'mds-release-studio' ), { placeholder: '00123456789' } ),
 								},
 							],
 						},
