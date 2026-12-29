@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "plugin": "mds-release-studio",
-  "version": "3.4.0",
-  "generated_at": "2026-12-28T15:13:22.191Z",
-  "candidate_fingerprint": "2dfb837afd0b7d64f210274ea2be9755064d04310f4623ade304f46a3290a54a",
+  "version": "3.4.1",
+  "generated_at": "2026-12-29T12:24:20.375Z",
+  "candidate_fingerprint": "d47203e01cc0c2867124135f6c1983a4d120badc406acdbca777fe89deb94ade",
   "status": "passed",
   "review": {
     "mode": "full",
@@ -25,8 +25,8 @@
     }
   ],
   "artifact": {
-    "zip": "dist/mds-release-studio-3.4.0.zip",
-    "sha256": "6730a9b20d76ca115a7e7d44bb56b05e4540fe461b6de5b8d0955e0f41f9b478",
+    "zip": "dist/mds-release-studio-3.4.1.zip",
+    "sha256": "e9eb98d250c273d7c42a42b04ffa77671fcb59b84270d31b262f78092f47cd65",
     "rehearsal": {
       "status": "passed"
     }

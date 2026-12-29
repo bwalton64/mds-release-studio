@@ -34,6 +34,13 @@ final class Dashboard {
 	private const MAX_ARTIST_SCAN  = 2000;
 
 	/**
+	 * Catalog post types tracked by the Dashboard report.
+	 *
+	 * @var string[]
+	 */
+	private const CATALOG_POST_TYPES = array( 'release', 'artist', 'label' );
+
+	/**
 	 * Top-level admin menu & Dashboard page slug.
 	 *
 	 * @var string
@@ -67,6 +74,10 @@ final class Dashboard {
 		add_action( 'save_post_release', array( self::class, 'invalidate_data_cache' ) );
 		add_action( 'save_post_artist', array( self::class, 'invalidate_data_cache' ) );
 		add_action( 'save_post_label', array( self::class, 'invalidate_data_cache' ) );
+		add_action( 'added_post_meta', array( self::class, 'invalidate_data_cache_for_meta' ), 10, 2 );
+		add_action( 'updated_post_meta', array( self::class, 'invalidate_data_cache_for_meta' ), 10, 2 );
+		add_action( 'deleted_post_meta', array( self::class, 'invalidate_data_cache_for_meta' ), 10, 2 );
+		add_action( 'set_object_terms', array( self::class, 'invalidate_data_cache_for_terms' ), 10, 1 );
 		add_action( 'deleted_post', array( self::class, 'invalidate_data_cache' ) );
 		add_action( 'trashed_post', array( self::class, 'invalidate_data_cache' ) );
 		add_action( 'untrashed_post', array( self::class, 'invalidate_data_cache' ) );
@@ -209,6 +220,34 @@ final class Dashboard {
 	 */
 	public static function invalidate_data_cache(): void {
 		delete_transient( self::DATA_TRANSIENT );
+	}
+
+	/**
+	 * Invalidate hydrated dashboard data when post meta changes on a catalog entity
+	 * (e.g., Cover Art/Artist Photo via media modal, REST/modal edits to links, tracks, or rights).
+	 *
+	 * @since 3.4.1
+	 * @param int|string[] $meta_id   Meta ID(s) affected.
+	 * @param int          $object_id Post ID whose metadata changed.
+	 * @return void
+	 */
+	public static function invalidate_data_cache_for_meta( $meta_id, int $object_id ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Preserve WordPress post_meta hook signature.
+		if ( $object_id > 0 && in_array( (string) get_post_type( $object_id ), self::CATALOG_POST_TYPES, true ) ) {
+			self::invalidate_data_cache();
+		}
+	}
+
+	/**
+	 * Invalidate hydrated dashboard data when taxonomy terms change on a catalog entity.
+	 *
+	 * @since 3.4.1
+	 * @param int $object_id Post ID whose terms changed.
+	 * @return void
+	 */
+	public static function invalidate_data_cache_for_terms( int $object_id ): void {
+		if ( $object_id > 0 && in_array( (string) get_post_type( $object_id ), self::CATALOG_POST_TYPES, true ) ) {
+			self::invalidate_data_cache();
+		}
 	}
 
 	/**

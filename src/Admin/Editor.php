@@ -55,6 +55,7 @@ final class Editor {
 		add_filter( 'get_user_option_metaboxhidden_artist', array( self::class, 'filter_artist_hidden_boxes' ) );
 		add_filter( 'get_user_option_metaboxhidden_label', array( self::class, 'filter_label_hidden_boxes' ) );
 		add_filter( 'default_hidden_meta_boxes', array( self::class, 'default_hidden_editor_boxes' ), 10, 2 );
+		add_action( 'edit_form_after_title', array( self::class, 'render_hidden_slug_input' ) );
 		add_action( 'edit_form_after_title', array( self::class, 'render_editor_guidance_banner' ) );
 		add_filter( 'admin_post_thumbnail_html', array( self::class, 'enhance_featured_image_dropzone' ), 10, 3 );
 	}
@@ -487,6 +488,29 @@ final class Editor {
 		}
 
 		return $hidden;
+	}
+
+	/**
+	 * Renders a hidden `#post_name` input so WordPress's inline permalink editor
+	 * (`#edit-slug-box` in `wp-admin/js/post.js`) can persist slug edits on form
+	 * submission even though the redundant `slugdiv` meta box is removed.
+	 *
+	 * @since 3.4.1
+	 * @param \WP_Post $post Current post object.
+	 * @return void
+	 */
+	public static function render_hidden_slug_input( \WP_Post $post ): void {
+		if ( ! in_array( $post->post_type, self::POST_TYPES, true ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core WordPress filter used by post_slug_meta_box().
+		$editable_slug = (string) apply_filters( 'editable_slug', (string) $post->post_name, $post );
+
+		printf(
+			'<input type="hidden" id="post_name" name="post_name" value="%s" />',
+			esc_attr( $editable_slug )
+		);
 	}
 
 	/**

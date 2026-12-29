@@ -1184,6 +1184,10 @@ final class ReleaseModel {
 		if ( ! Sync::is_hub() ) {
 			return $empty;
 		}
+		$status = isset( $postarr['post_status'] ) ? sanitize_key( (string) $postarr['post_status'] ) : 'draft';
+		if ( ! in_array( $status, array( 'publish', 'future' ), true ) ) {
+			return $empty;
+		}
 		$post_id = isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
 
 		// Verify nonce with proper sanitization.
@@ -1286,7 +1290,7 @@ final class ReleaseModel {
 		$post_id = (int) $request['id'];
 		$post    = $post_id ? get_post( $post_id ) : null;
 		$status  = isset( $prepared->post_status ) ? $prepared->post_status : ( $post ? $post->post_status : 'draft' );
-		if ( 'auto-draft' === $status ) {
+		if ( ! in_array( $status, array( 'publish', 'future' ), true ) ) {
 			return $prepared;
 		}
 		$meta    = $request->get_param( 'meta' );

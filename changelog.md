@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-29
+
+### Fixed
+- Fixed wp_die() when saving a new or draft Release without a UPC/EAN or Release Type by scoping strict validation to publish/future statuses.
+- Fixed Label, Artist, and Release permalinks not updating on save by rendering a hidden #post_name input for WordPress inline permalink editing.
+- Invalidated the Dashboard report transient immediately when Release, Artist, or Label post metadata or taxonomy terms change.
+
 ## [3.4.0] - 2026-12-28
 
 ### Added
