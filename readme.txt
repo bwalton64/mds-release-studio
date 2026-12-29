@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.4.3
+Stable tag: 3.4.4
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -66,6 +66,10 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
+= 3.4.4 =
+* Synced TracklistStore::save_tracklist() to write both _mds_rs_tracklist and _mds_md_tracklist while preserving companion splits/master_splits/credits/sync fields so ISRCs and ISWCs never disappear on Update.
+* Added Look Up ISRCs & ISWCs header button and per-track Lookup button in the Tracklist editor, and widened Track Title, ISRC, and ISWC columns.
+
 = 3.4.3 =
 * Added non-destructive AJAX save (js/cpt-ajax-save.js) for Release, Artist, and Label CPT editors so Publish/Update/Save Draft persists without hard page reloads, preserves active tab state, refreshes nonces/permalinks in-place, and surfaces validation errors inline.
 

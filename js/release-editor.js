@@ -478,6 +478,89 @@
 
 		// Sync tracklist updates saved by companion panels (e.g. Rights & Licensing splits).
 		const tracklistDirtyRef = useRef( false );
+		const [ trackLookupBusy, setTrackLookupBusy ] = useState( null );
+		const [ trackLookupNotice, setTrackLookupNotice ] = useState( null );
+
+		const lookupTrackCodes = ( onlyIndex ) => {
+			if ( trackLookupBusy !== null || ! data.postId || ! wp.apiFetch ) {
+				return;
+			}
+			const isSingle = Number.isInteger( onlyIndex ) && onlyIndex >= 0;
+			setTrackLookupBusy( isSingle ? onlyIndex : 'all' );
+			setTrackLookupNotice( null );
+			wp.apiFetch( {
+				path: '/mds-md/v1/releases/' + data.postId + '/lookup-iswcs',
+				method: 'POST',
+				data: {
+					tracks: tracklist,
+					track_index: isSingle ? onlyIndex : undefined,
+				},
+			} )
+				.then( ( res ) => {
+					const returned = Array.isArray( res && res.tracks ) ? res.tracks : [];
+					let filledIsrc = 0;
+					let filledIswc = 0;
+					if ( returned.length > 0 ) {
+						setTracklist( ( prev ) =>
+							prev.map( ( row, i ) => {
+								if ( isSingle && i !== onlyIndex ) {
+									return row;
+								}
+								const match = returned[ i ];
+								if ( ! match ) {
+									return row;
+								}
+								const next = { ...row };
+								if ( ! String( row.isrc || '' ).trim() && String( match.isrc || '' ).trim() ) {
+									next.isrc = String( match.isrc ).trim().toUpperCase();
+									filledIsrc++;
+								}
+								if ( ! String( row.iswc || '' ).trim() && String( match.iswc || '' ).trim() ) {
+									next.iswc = String( match.iswc ).trim().toUpperCase();
+									filledIswc++;
+								}
+								return next;
+							} )
+						);
+						if ( filledIsrc > 0 || filledIswc > 0 ) {
+							tracklistDirtyRef.current = true;
+						}
+					}
+					const portalLinks = Array.isArray( res && res.portal_links ) ? res.portal_links : [];
+					if ( filledIsrc > 0 || filledIswc > 0 ) {
+						setTrackLookupNotice( {
+							status: 'success',
+							message:
+								__( 'Matched ', 'mds-release-studio' ) +
+								filledIsrc +
+								' ISRC(s), ' +
+								filledIswc +
+								' ISWC(s). ' +
+								__( 'Click Update to save changes.', 'mds-release-studio' ),
+							portalLinks,
+						} );
+					} else {
+						setTrackLookupNotice( {
+							status: 'info',
+							message: __(
+								'No new ISRCs or ISWCs were found automatically for the missing fields. You can verify directly in the registries below or enter codes manually.',
+								'mds-release-studio'
+							),
+							portalLinks,
+						} );
+					}
+				} )
+				.catch( ( err ) => {
+					setTrackLookupNotice( {
+						status: 'error',
+						message:
+							( err && err.message ) ||
+							__( 'ISRC / ISWC lookup failed.', 'mds-release-studio' ),
+						portalLinks: [],
+					} );
+				} )
+				.finally( () => setTrackLookupBusy( null ) );
+		};
 		useEffect( () => {
 			const onSyncTracklist = ( event ) => {
 				const incoming = event && event.detail && event.detail.tracklist;
@@ -2265,18 +2348,110 @@
 											'mds-release-studio'
 										),
 										actions: el(
-											ActionButton,
+											'div',
 											{
-												intent: 'secondary',
-												density: 'compact',
-												onClick: addTrack,
+												style: {
+													display: 'flex',
+													gap: '8px',
+													flexWrap: 'wrap',
+												},
 											},
-											__(
-												'+ Add Track',
-												'mds-release-studio'
+											hasBackstage &&
+												tracklist.length > 0 &&
+												el(
+													ActionButton,
+													{
+														intent: 'secondary',
+														density: 'compact',
+														loading:
+															trackLookupBusy ===
+															'all',
+														disabled:
+															trackLookupBusy !==
+															null,
+														onClick: () =>
+															lookupTrackCodes(
+																-1
+															),
+													},
+													trackLookupBusy === 'all'
+														? __(
+																'Looking Up…',
+																'mds-release-studio'
+														  )
+														: __(
+																'Look Up ISRCs & ISWCs',
+																'mds-release-studio'
+														  )
+												),
+											el(
+												ActionButton,
+												{
+													intent: 'secondary',
+													density: 'compact',
+													onClick: addTrack,
+												},
+												__(
+													'+ Add Track',
+													'mds-release-studio'
+												)
 											)
 										),
 									},
+									trackLookupNotice &&
+										el(
+											'div',
+											{
+												className:
+													'notice inline notice-' +
+													( trackLookupNotice.status ===
+													'error'
+														? 'error'
+														: trackLookupNotice.status ===
+															  'success'
+															? 'success'
+															: 'info' ),
+												style: {
+													margin: '0 0 12px',
+													padding: '8px 12px',
+												},
+											},
+											el(
+												'p',
+												{ style: { margin: 0 } },
+												trackLookupNotice.message
+											),
+											Array.isArray(
+												trackLookupNotice.portalLinks
+											) &&
+												trackLookupNotice.portalLinks
+													.length > 0 &&
+												el(
+													'p',
+													{
+														style: {
+															margin: '6px 0 0',
+															display: 'flex',
+															gap: '12px',
+															flexWrap: 'wrap',
+															fontSize: '12px',
+														},
+													},
+													trackLookupNotice.portalLinks.map(
+														( pl ) =>
+															el(
+																'a',
+																{
+																	key: pl.url,
+																	href: pl.url,
+																	target: '_blank',
+																	rel: 'noopener noreferrer',
+																},
+																pl.label + ' ↗'
+															)
+													)
+												)
+										),
 									tracklist.length === 0
 										? el(
 												'p',
@@ -2287,11 +2462,21 @@
 												)
 										  )
 										: el(
-												'table',
+												'div',
 												{
-													className:
-														'widefat striped mds-rs-tracklist-table',
+													style: {
+														overflowX: 'auto',
+													},
 												},
+												el(
+													'table',
+													{
+														className:
+															'widefat striped mds-rs-tracklist-table',
+														style: {
+															minWidth: '980px',
+														},
+													},
 												el(
 													'thead',
 													null,
@@ -2324,7 +2509,12 @@
 														),
 														el(
 															'th',
-															null,
+															{
+																style: {
+																	minWidth:
+																		'185px',
+																},
+															},
 															__(
 																'Track Title',
 																'mds-release-studio'
@@ -2346,7 +2536,8 @@
 															'th',
 															{
 																style: {
-																	width: '140px',
+																	width: '135px',
+																	minWidth: '135px',
 																},
 																title: __(
 																	'12-character International Standard Recording Code from your distributor (e.g. USRC17607839).',
@@ -2362,7 +2553,8 @@
 															'th',
 															{
 																style: {
-																	width: '150px',
+																	width: '145px',
+																	minWidth: '145px',
 																},
 																title: __(
 																	'Optional International Standard Musical Work Code from a society like ASCAP, BMI, or SOCAN. Not required to publish.',
@@ -2658,6 +2850,30 @@
 																				ActionButton,
 																				{
 																					intent: 'secondary',
+																					density:
+																						'condensed',
+																					loading:
+																						trackLookupBusy ===
+																						idx,
+																					disabled:
+																						trackLookupBusy !==
+																						null,
+																					onClick:
+																						() =>
+																							lookupTrackCodes(
+																								idx
+																							),
+																				},
+																				__(
+																					'Lookup',
+																					'mds-release-studio'
+																				)
+																			),
+																		hasBackstage &&
+																			el(
+																				ActionButton,
+																				{
+																					intent: 'secondary',
 																					density: 'condensed',
 																					onClick: () =>
 																						openTrackModal(
@@ -2776,6 +2992,7 @@
 																)
 															)
 													)
+												)
 												)
 										  ),
 									el(

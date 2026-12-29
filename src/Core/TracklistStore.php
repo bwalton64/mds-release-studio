@@ -122,12 +122,60 @@ final class TracklistStore {
 			$decoded = json_decode( $raw, true );
 			$raw     = is_array( $decoded ) ? $decoded : array();
 		}
-		$clean = self::sanitize_tracklist( is_array( $raw ) ? $raw : array() );
+		$incoming = is_array( $raw ) ? $raw : array();
+
+		// Preserve extended companion keys (splits, master_splits, credits, sync) from existing rows when not supplied by Core form.
+		if ( $post_id > 0 && function_exists( 'get_post_meta' ) && array() !== $incoming ) {
+			$existing_raw = get_post_meta( $post_id, self::LEGACY_META_TRACKLIST, true );
+			if ( '' === $existing_raw || false === $existing_raw ) {
+				$existing_raw = get_post_meta( $post_id, self::META_TRACKLIST, true );
+			}
+			$existing = is_string( $existing_raw ) ? json_decode( $existing_raw, true ) : $existing_raw;
+			if ( is_array( $existing ) && array() !== $existing ) {
+				$preserved_keys = array( 'credits', 'splits', 'master_splits', 'sync' );
+				foreach ( $incoming as $idx => $row ) {
+					if ( ! is_array( $row ) ) {
+						continue;
+					}
+					$match = null;
+					$row_isrc = self::normalize_isrc( (string) ( $row['isrc'] ?? '' ) );
+					$row_title = strtolower( trim( (string) ( $row['title'] ?? '' ) ) );
+					foreach ( $existing as $ex ) {
+						if ( ! is_array( $ex ) ) {
+							continue;
+						}
+						if ( '' !== $row_isrc && self::normalize_isrc( (string) ( $ex['isrc'] ?? '' ) ) === $row_isrc ) {
+							$match = $ex;
+							break;
+						}
+						if ( '' !== $row_title && strtolower( trim( (string) ( $ex['title'] ?? '' ) ) ) === $row_title ) {
+							$match = $ex;
+							break;
+						}
+					}
+					if ( null === $match && isset( $existing[ $idx ] ) && is_array( $existing[ $idx ] ) ) {
+						$match = $existing[ $idx ];
+					}
+					if ( is_array( $match ) ) {
+						foreach ( $preserved_keys as $pk ) {
+							if ( ! array_key_exists( $pk, $row ) && array_key_exists( $pk, $match ) ) {
+								$incoming[ $idx ][ $pk ] = $match[ $pk ];
+							}
+						}
+					}
+				}
+			}
+		}
+
+		$clean = self::sanitize_tracklist( $incoming );
 		if ( $post_id > 0 && function_exists( 'update_post_meta' ) ) {
 			if ( empty( $clean ) ) {
 				delete_post_meta( $post_id, self::META_TRACKLIST );
+				delete_post_meta( $post_id, self::LEGACY_META_TRACKLIST );
 			} else {
-				update_post_meta( $post_id, self::META_TRACKLIST, wp_slash( (string) wp_json_encode( $clean, JSON_INVALID_UTF8_SUBSTITUTE ) ) );
+				$encoded = wp_slash( (string) wp_json_encode( $clean, JSON_INVALID_UTF8_SUBSTITUTE ) );
+				update_post_meta( $post_id, self::META_TRACKLIST, $encoded );
+				update_post_meta( $post_id, self::LEGACY_META_TRACKLIST, $encoded );
 			}
 			do_action( 'mds_rs_tracklist_saved', $post_id, $clean );
 		}
@@ -164,6 +212,12 @@ final class TracklistStore {
 				'preview_start_sec' => max( 0, (int) ( $row['preview_start_sec'] ?? 0 ) ),
 				'language'          => sanitize_text_field( (string) ( $row['language'] ?? '' ) ),
 			);
+
+			foreach ( array( 'credits', 'splits', 'master_splits', 'sync' ) as $ext_key ) {
+				if ( isset( $row[ $ext_key ] ) && is_array( $row[ $ext_key ] ) ) {
+					$clean[ $ext_key ] = $row[ $ext_key ];
+				}
+			}
 
 			/**
 			 * Filters a sanitized Core tracklist row so extensions can preserve additional

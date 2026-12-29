@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [3.4.4] - 2026-12-29
+
+### Fixed
+- Synced TracklistStore::save_tracklist() to write both _mds_rs_tracklist and _mds_md_tracklist while preserving companion splits/master_splits/credits/sync fields so ISRCs and ISWCs never disappear on Update.
+- Added Look Up ISRCs & ISWCs header button and per-track Lookup button in the Tracklist editor, and widened Track Title, ISRC, and ISWC columns.
+
 ## [3.4.3] - 2026-12-29
 
 ### Fixed
