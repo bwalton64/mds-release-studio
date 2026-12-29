@@ -405,6 +405,19 @@ final class Assets {
 			}
 		}
 
+		if ( $screen && 'post' === $screen->base && in_array( $screen->post_type, array( 'release', 'artist', 'label' ), true ) ) {
+			$ajax_save_script = 'js/cpt-ajax-save.js';
+			if ( file_exists( MDS_RS_PATH . $ajax_save_script ) ) {
+				wp_enqueue_script(
+					'mds-rs-cpt-ajax-save',
+					MDS_RS_URL . $ajax_save_script,
+					array( 'wp-a11y' ),
+					(string) filemtime( MDS_RS_PATH . $ajax_save_script ),
+					true
+				);
+			}
+		}
+
 		if ( $is_csv_screen ) {
 			wp_enqueue_style( 'wp-components' );
 			$wizard_script = 'js/csv-wizard.js';

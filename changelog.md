@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [3.4.3] - 2026-12-29
+
+### Fixed
+- Added non-destructive AJAX save (js/cpt-ajax-save.js) for Release, Artist, and Label CPT editors so Publish/Update/Save Draft persists without hard page reloads, preserves active tab state, refreshes nonces/permalinks in-place, and surfaces validation errors inline.
+
 ## [3.4.2] - 2026-12-29
 
 ### Fixed
