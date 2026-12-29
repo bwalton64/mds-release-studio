@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.4.1
+Stable tag: 3.4.2
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -66,6 +66,10 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
+= 3.4.2 =
+* Bumped Dashboard cache key to mds_rs_dashboard_data_v5, derived hasArtists/hasReleases defensively, and auto-detected existing Artist/Release posts in ArtistOnboarding.
+* Rendered mds-rs/release-player via render_block() in Release live previews, included SDK/player CSS, and loaded Font Awesome in preview iframes and Gutenberg enqueue_block_assets.
+
 = 3.4.1 =
 * Fixed wp_die() when saving a new or draft Release without a UPC/EAN or Release Type by scoping strict validation to publish/future statuses.
 * Fixed Label, Artist, and Release permalinks not updating on save by rendering a hidden #post_name input for WordPress inline permalink editing.

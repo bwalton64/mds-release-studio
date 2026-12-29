@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [3.4.2] - 2026-12-29
+
+### Fixed
+- Bumped Dashboard cache key to mds_rs_dashboard_data_v5, derived hasArtists/hasReleases defensively, and auto-detected existing Artist/Release posts in ArtistOnboarding.
+- Rendered mds-rs/release-player via render_block() in Release live previews, included SDK/player CSS, and loaded Font Awesome in preview iframes and Gutenberg enqueue_block_assets.
+
 ## [3.4.1] - 2026-12-29
 
 ### Fixed

@@ -52,7 +52,7 @@ final class Dashboard {
 	 *
 	 * @var string
 	 */
-	private const DATA_TRANSIENT = 'mds_rs_dashboard_data_v4';
+	private const DATA_TRANSIENT = 'mds_rs_dashboard_data_v5';
 
 	/**
 	 * Initial dashboard cache lifetime.
@@ -104,8 +104,11 @@ final class Dashboard {
 	 * @return array<string, mixed>
 	 */
 	private static function prepare_dashboard_data( array $cached ): array {
-		$cached['canManage'] = current_user_can( 'manage_options' );
-		$cached['canCreate'] = self::create_capabilities();
+		$cached['canManage']   = current_user_can( 'manage_options' );
+		$cached['canCreate']   = self::create_capabilities();
+		$cached['hasArtists']  = ! empty( $cached['hasArtists'] ) || ! empty( $cached['artists'] ) || ! empty( $cached['counts']['artistsPublished'] );
+		$cached['hasReleases'] = ! empty( $cached['hasReleases'] ) || ! empty( $cached['recentReleases'] ) || ! empty( $cached['counts']['releasesScanned'] );
+		$cached['isEmptyCatalog'] = ! $cached['hasArtists'] || ! $cached['hasReleases'];
 		$artist_counts       = array();
 		foreach ( $cached['artistRows'] ?? array() as $row ) {
 			$artist_id = (int) $row['artist_id'];

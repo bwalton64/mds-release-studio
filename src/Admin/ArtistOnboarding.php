@@ -190,10 +190,39 @@ final class ArtistOnboarding {
 		if ( $state['artist_id'] > 0 && 'artist' !== get_post_type( $state['artist_id'] ) ) {
 			$state['artist_id'] = 0;
 		}
+		if ( 0 === $state['artist_id'] ) {
+			$existing_artists = get_posts(
+				array(
+					'post_type'      => 'artist',
+					'post_status'    => array( 'publish', 'draft', 'private', 'pending', 'future' ),
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				)
+			);
+			if ( ! empty( $existing_artists ) ) {
+				$state['artist_id'] = (int) $existing_artists[0];
+			}
+		}
 		if ( $state['release_id'] > 0 && 'release' !== get_post_type( $state['release_id'] ) ) {
 			$state['release_id'] = 0;
 			$state['completed']  = false;
 			$state['step']       = 'release';
+		}
+		if ( 0 === $state['release_id'] && $state['artist_id'] > 0 ) {
+			$existing_releases = get_posts(
+				array(
+					'post_type'      => 'release',
+					'post_status'    => array( 'publish', 'draft', 'private', 'pending', 'future' ),
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				)
+			);
+			if ( ! empty( $existing_releases ) ) {
+				$state['release_id'] = (int) $existing_releases[0];
+				$state['completed']  = true;
+			}
 		}
 		$state              = self::normalize_state( $state );
 		$state['dismissed'] = $state['completed'] ? false : $state['dismissed'];

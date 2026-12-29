@@ -926,10 +926,21 @@ final class RestApi {
 				)
 			) : '';
 
-			$audio_url   = esc_url( (string) get_post_meta( $post_id, 'audio_preview_url', true ) );
-			$player_html = ! empty( $tpl['show_player'] ) && '' !== $audio_url
-				? sprintf( '<audio class="mds-release-audio" controls preload="metadata" src="%s"></audio>', $audio_url )
-				: '';
+			$player_html = ! empty( $tpl['show_player'] ) ? render_block(
+				array(
+					'blockName'    => 'mds-rs/release-player',
+					'attrs'        => array( 'releaseId' => $post_id ),
+					'innerBlocks'  => array(),
+					'innerHTML'    => '',
+					'innerContent' => array(),
+				)
+			) : '';
+			if ( '' === trim( $player_html ) && ! empty( $tpl['show_player'] ) ) {
+				$audio_url = esc_url( (string) get_post_meta( $post_id, 'audio_preview_url', true ) );
+				if ( '' !== $audio_url ) {
+					$player_html = sprintf( '<audio class="mds-release-audio" controls preload="metadata" src="%s"></audio>', $audio_url );
+				}
+			}
 
 			$links_html = ! empty( $tpl['show_links'] ) ? render_block(
 				array(
@@ -972,7 +983,16 @@ final class RestApi {
 			MDS_RS_URL . 'css/release-meta.css?ver=' . $asset_ver( 'css/release-meta.css' ),
 			MDS_RS_URL . 'css/release-links.css?ver=' . $asset_ver( 'css/release-links.css' ),
 		);
-		if ( 'cdn' === \MDS\ReleaseStudio\Frontend\Assets::resolve_font_awesome_source() ) {
+		if ( file_exists( MDS_RS_PATH . 'css/release-player.css' ) ) {
+			$css_urls[] = MDS_RS_URL . 'css/release-player.css?ver=' . $asset_ver( 'css/release-player.css' );
+		}
+		if ( class_exists( '\MDS\SuiteSdk\SuiteSdkLoader' ) ) {
+			$sdk_presentation_css = \MDS\SuiteSdk\SuiteSdkLoader::asset_url( 'assets/presentation/release-components.css' );
+			if ( '' !== $sdk_presentation_css ) {
+				$css_urls[] = $sdk_presentation_css . '?ver=' . rawurlencode( (string) \MDS\SuiteSdk\SuiteSdkLoader::active_version() );
+			}
+		}
+		if ( 'none' !== \MDS\ReleaseStudio\Frontend\Assets::resolve_font_awesome_source() ) {
 			$css_urls[] = (string) apply_filters( 'mds_rs_font_awesome_cdn_url', \MDS\ReleaseStudio\Frontend\Assets::FA_CDN_URL );
 		}
 

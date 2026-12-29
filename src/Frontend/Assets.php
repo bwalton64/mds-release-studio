@@ -48,6 +48,7 @@ final class Assets {
 	 */
 	public static function register_hooks(): void {
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue_frontend_assets' ) );
+		add_action( 'enqueue_block_assets', array( self::class, 'enqueue_font_awesome' ) );
 		add_action( 'enqueue_block_assets', array( \MDS\ReleaseStudio\Blocks\ReleaseMeta::class, 'enqueue_assets' ) );
 		add_action( 'enqueue_block_assets', array( \MDS\ReleaseStudio\Blocks\ReleaseLinks::class, 'enqueue_assets' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'admin_assets' ) );
