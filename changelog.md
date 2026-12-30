@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [3.4.5] - 2026-12-30
+
+### Changed & Fixed
+- Removed the retired Streaming & Audio -> Audio Providers editor slot now superseded by native iTunes/Deezer audio previews.
+
 ## [3.4.4] - 2026-12-29
 
 ### Fixed

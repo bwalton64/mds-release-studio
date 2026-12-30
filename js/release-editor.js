@@ -3773,15 +3773,7 @@
 												},
 											} )
 										)
-								),
-							EditorSlot &&
-								el( EditorSlot, {
-									core: 'release-studio',
-									slot: 'release.audio-providers',
-									postType: 'release',
-									context: 'edit',
-									renderContext: { postId: data.postId },
-								} )
+								)
 						);
 					}
 
