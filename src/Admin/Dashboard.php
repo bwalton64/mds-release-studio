@@ -300,6 +300,13 @@ final class Dashboard {
 					'priority'   => 20,
 				),
 				array(
+					'id'         => 'tracks',
+					'label'      => __( 'Tracks', 'mds-release-studio' ),
+					'slug'       => 'edit.php?post_type=track',
+					'capability' => 'edit_posts',
+					'priority'   => 25,
+				),
+				array(
 					'id'         => 'artists',
 					'label'      => __( 'Artists', 'mds-release-studio' ),
 					'slug'       => 'edit.php?post_type=artist',
@@ -344,6 +351,14 @@ final class Dashboard {
 					'group'      => 'manage',
 					'capability' => 'manage_categories',
 					'priority'   => 40,
+				),
+				array(
+					'id'         => 'royalty-societies',
+					'label'      => __( 'Royalty Societies', 'mds-release-studio' ),
+					'slug'       => 'edit-tags.php?taxonomy=royalty_society&post_type=artist',
+					'group'      => 'manage',
+					'capability' => 'manage_categories',
+					'priority'   => 50,
 				),
 			);
 			foreach ( $navigation_items as $navigation_item ) {
@@ -439,11 +454,11 @@ final class Dashboard {
 			return $parent_file;
 		}
 
-		$post_types = apply_filters( 'mds_rs_parent_menu_post_types', array( 'release', 'artist', 'label' ) );
+		$post_types = apply_filters( 'mds_rs_parent_menu_post_types', array( 'release', 'track', 'artist', 'label' ) );
 		if ( is_array( $post_types ) && in_array( $screen->post_type, $post_types, true ) ) {
 			return self::MENU_SLUG;
 		}
-		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor' ), true ) ) {
+		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society' ), true ) ) {
 			return self::MENU_SLUG;
 		}
 
@@ -469,7 +484,7 @@ final class Dashboard {
 			return $submenu_file;
 		}
 
-		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor' ), true ) ) {
+		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society' ), true ) ) {
 			return 'edit-tags.php?taxonomy=' . $screen->taxonomy . '&post_type=release';
 		}
 		if ( 'artist' === $screen->post_type ) {
@@ -480,6 +495,9 @@ final class Dashboard {
 		}
 		if ( 'release' === $screen->post_type ) {
 			return 'edit.php?post_type=release';
+		}
+		if ( 'track' === $screen->post_type ) {
+			return 'edit.php?post_type=track';
 		}
 
 		return $submenu_file;

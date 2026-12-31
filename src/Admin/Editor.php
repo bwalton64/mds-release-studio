@@ -135,7 +135,7 @@ final class Editor {
 	 *
 	 * @var string[]
 	 */
-	private const SPOKE_READONLY_TAXONOMIES = array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor' );
+	private const SPOKE_READONLY_TAXONOMIES = array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society' );
 
 	/**
 	 * Denies editing and deleting catalog items and managed taxonomies on spoke sites.

@@ -213,6 +213,7 @@
 
 		// Profile state
 		const [ artistIpi, setArtistIpi ] = useState( data.artistIpi || '' );
+		const [ artistPro, setArtistPro ] = useState( data.artistPro || '' );
 		const [ homepageUrl, setHomepageUrl ] = useState(
 			data.homepageUrl || ''
 		);
@@ -769,6 +770,11 @@
 				} ),
 				el( 'input', {
 					type: 'hidden',
+					name: 'artist_pro',
+					value: artistPro,
+				} ),
+				el( 'input', {
+					type: 'hidden',
 					name: 'artist_homepage_url',
 					value: homepageUrl,
 				} ),
@@ -897,6 +903,48 @@
 																				setArtistIpi(
 																					String( val || '' ).replace( /[^0-9]/g, '' )
 																				),
+																			__next40pxDefaultSize: true,
+																			__nextHasNoMarginBottom: true,
+																		} ),
+																	},
+																	{
+																		id: 'artist-royalty-society',
+																		label: __(
+																			'Royalty Society (PRO / CMO)',
+																			'mds-release-studio'
+																		),
+																		tooltip: __(
+																			'The Performing Rights Organization or CMO this artist is affiliated with (e.g. ASCAP, BMI, SOCAN, PRS). Inherited automatically by Release Splits. Manage options under Attributes → Royalty Societies.',
+																			'mds-release-studio'
+																		),
+																		control: el( SelectControl, {
+																			label: __(
+																				'Royalty Society (PRO / CMO)',
+																				'mds-release-studio'
+																			),
+																			hideLabelFromVision: true,
+																			value: artistPro,
+																			options: ( () => {
+																				const opts = [
+																					{
+																						label: __( '— Select Royalty Society —', 'mds-release-studio' ),
+																						value: '',
+																					},
+																				];
+																				const list = Array.isArray( data.royaltySocietyOptions ) ? data.royaltySocietyOptions : [];
+																				const seen = new Set();
+																				list.forEach( ( s ) => {
+																					if ( s && s.code ) {
+																						seen.add( s.code );
+																						opts.push( { label: s.name || s.code, value: s.code } );
+																					}
+																				} );
+																				if ( artistPro && ! seen.has( artistPro ) ) {
+																					opts.push( { label: artistPro, value: artistPro } );
+																				}
+																				return opts;
+																			} )(),
+																			onChange: setArtistPro,
 																			__next40pxDefaultSize: true,
 																			__nextHasNoMarginBottom: true,
 																		} ),

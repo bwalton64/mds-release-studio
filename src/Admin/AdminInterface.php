@@ -810,14 +810,26 @@ final class AdminInterface {
 		}
 
 		$artist_label = \MDS\ReleaseStudio\Core\LabelModel::get_related_label( $post->ID, 'artist' );
-		$artist_ipi   = trim( (string) get_post_meta( $post->ID, '_mds_artist_ipi', true ) );
-		if ( '' === $artist_ipi ) {
-			$raw_rights = get_post_meta( $post->ID, '_mds_artist_rights', true );
-			$decoded    = is_string( $raw_rights ) ? json_decode( $raw_rights, true ) : $raw_rights;
-			if ( is_array( $decoded ) && ! empty( $decoded['ipi'] ) ) {
-				$artist_ipi = preg_replace( '/[^0-9]/', '', (string) $decoded['ipi'] ) ?? '';
-				if ( '' !== $artist_ipi ) {
-					update_post_meta( $post->ID, '_mds_artist_ipi', $artist_ipi );
+		$artist_ipi = trim( (string) get_post_meta( $post->ID, '_mds_artist_ipi', true ) );
+		$artist_pro = trim( (string) get_post_meta( $post->ID, '_mds_artist_pro', true ) );
+		if ( '' === $artist_ipi || '' === $artist_pro ) {
+			$raw_rights = get_post_meta( $post->ID, '_mds_md_artist_rights', true );
+			if ( '' === $raw_rights || false === $raw_rights ) {
+				$raw_rights = get_post_meta( $post->ID, '_mds_artist_rights', true );
+			}
+			$decoded = is_string( $raw_rights ) ? json_decode( $raw_rights, true ) : $raw_rights;
+			if ( is_array( $decoded ) ) {
+				if ( '' === $artist_ipi && ! empty( $decoded['ipi'] ) ) {
+					$artist_ipi = preg_replace( '/[^0-9]/', '', (string) $decoded['ipi'] ) ?? '';
+					if ( '' !== $artist_ipi ) {
+						update_post_meta( $post->ID, '_mds_artist_ipi', $artist_ipi );
+					}
+				}
+				if ( '' === $artist_pro && ! empty( $decoded['pro'] ) ) {
+					$artist_pro = sanitize_text_field( (string) $decoded['pro'] );
+					if ( '' !== $artist_pro ) {
+						update_post_meta( $post->ID, '_mds_artist_pro', $artist_pro );
+					}
 				}
 			}
 		}
@@ -829,6 +841,8 @@ final class AdminInterface {
 			'nonce'                     => wp_create_nonce( 'wp_rest' ),
 			'permalink'                 => (string) get_permalink( $post->ID ),
 			'artistIpi'                 => $artist_ipi,
+			'artistPro'                 => $artist_pro,
+			'royaltySocietyOptions'     => \MDS\ReleaseStudio\Core\RoyaltySocietyTaxonomy::get_options(),
 			'homepageUrl'               => (string) get_post_meta( $post->ID, 'artist_homepage_url', true ),
 			'defaultStoreUrl'           => (string) get_post_meta( $post->ID, 'artist_default_store_url', true ),
 			'bookingEmail'              => (string) get_post_meta( $post->ID, 'artist_booking_email', true ),
@@ -1244,6 +1258,10 @@ final class AdminInterface {
 		if ( isset( $_POST['artist_ipi'] ) && is_string( $_POST['artist_ipi'] ) ) {
 			$clean_ipi = preg_replace( '/[^0-9]/', '', sanitize_text_field( wp_unslash( $_POST['artist_ipi'] ) ) ) ?? '';
 			update_post_meta( $post_id, '_mds_artist_ipi', $clean_ipi );
+		}
+		if ( isset( $_POST['artist_pro'] ) && is_string( $_POST['artist_pro'] ) ) {
+			$clean_pro = sanitize_text_field( wp_unslash( $_POST['artist_pro'] ) );
+			\MDS\ReleaseStudio\Core\RoyaltySocietyTaxonomy::sync_entity_society( $post_id, $clean_pro, '_mds_artist_pro' );
 		}
 
 		if ( isset( $_POST['artist_homepage_url'] ) && is_string( $_POST['artist_homepage_url'] ) ) {

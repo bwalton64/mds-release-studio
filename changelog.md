@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-31
+
+### Added & Fixed
+- Added admin-only Master Track CPT (track) under Release Studio -> Tracks with automatic ISRC-deduplicated migration of existing Release tracklists, PRO Work IDs storage, and cross-release tracking.
+- Added admin-only Royalty Societies taxonomy (royalty_society) seeded with 22 global PROs/CMOs under Attributes -> Royalty Societies.
+- Added Royalty Society (PRO / CMO) dropdown directly under IPI Number on Artist -> Info so Release Splits inherit Artist and Label IPI/PRO automatically.
+
 ## [3.5.0] - 2026-12-31
 
 ### Added & Changed

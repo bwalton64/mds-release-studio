@@ -132,7 +132,7 @@ final class TracklistStore {
 			}
 			$existing = is_string( $existing_raw ) ? json_decode( $existing_raw, true ) : $existing_raw;
 			if ( is_array( $existing ) && array() !== $existing ) {
-				$preserved_keys = array( 'credits', 'splits', 'master_splits', 'sync', 'streaming_links', 'soundcloud_urn' );
+				$preserved_keys = array( 'credits', 'splits', 'master_splits', 'sync', 'streaming_links', 'soundcloud_urn', 'pro_work_ids', 'track_id' );
 				foreach ( $incoming as $idx => $row ) {
 					if ( ! is_array( $row ) ) {
 						continue;
@@ -213,10 +213,13 @@ final class TracklistStore {
 				'language'          => sanitize_text_field( (string) ( $row['language'] ?? '' ) ),
 			);
 
-			foreach ( array( 'credits', 'splits', 'master_splits', 'sync', 'streaming_links' ) as $ext_key ) {
+			foreach ( array( 'credits', 'splits', 'master_splits', 'sync', 'streaming_links', 'pro_work_ids' ) as $ext_key ) {
 				if ( isset( $row[ $ext_key ] ) && is_array( $row[ $ext_key ] ) ) {
 					$clean[ $ext_key ] = $row[ $ext_key ];
 				}
+			}
+			if ( isset( $row['track_id'] ) && (int) $row['track_id'] > 0 ) {
+				$clean['track_id'] = (int) $row['track_id'];
 			}
 			if ( isset( $row['soundcloud_urn'] ) && is_string( $row['soundcloud_urn'] ) && '' !== trim( $row['soundcloud_urn'] ) ) {
 				$clean['soundcloud_urn'] = sanitize_text_field( $row['soundcloud_urn'] );

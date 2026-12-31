@@ -270,6 +270,28 @@ final class PostTypes {
 			) + $spoke_caps
 		);
 
+		register_post_type(
+			'track',
+			array(
+				'labels'              => array(
+					'name'          => __( 'Tracks', 'mds-release-studio' ),
+					'singular_name' => __( 'Track', 'mds-release-studio' ),
+					'menu_name'     => __( 'Tracks', 'mds-release-studio' ),
+					'add_new_item'  => __( 'Add New Track', 'mds-release-studio' ),
+					'edit_item'     => __( 'Edit Track', 'mds-release-studio' ),
+				),
+				'public'              => false,
+				'publicly_queryable'  => false,
+				'exclude_from_search' => true,
+				'show_ui'             => true,
+				'show_in_menu'        => false,
+				'show_in_rest'        => false,
+				'has_archive'         => false,
+				'rewrite'             => false,
+				'supports'            => array( 'title' ),
+			)
+		);
+
 		register_taxonomy(
 			'release_tag',
 			'release',
@@ -333,6 +355,30 @@ final class PostTypes {
 					'menu_name'     => __( 'Distributors', 'mds-release-studio' ),
 					'add_new_item'  => __( 'Add New Distributor', 'mds-release-studio' ),
 					'edit_item'     => __( 'Edit Distributor', 'mds-release-studio' ),
+				),
+				'public'             => false,
+				'publicly_queryable' => false,
+				'hierarchical'       => false,
+				'show_admin_column'  => false,
+				'show_ui'            => true,
+				'show_in_menu'       => false,
+				'show_in_rest'       => true,
+				'meta_box_cb'        => false,
+				'show_in_quick_edit' => false,
+				'rewrite'            => false,
+			)
+		);
+
+		register_taxonomy(
+			'royalty_society',
+			array( 'artist', 'label' ),
+			array(
+				'labels'             => array(
+					'name'          => __( 'Royalty Societies', 'mds-release-studio' ),
+					'singular_name' => __( 'Royalty Society', 'mds-release-studio' ),
+					'menu_name'     => __( 'Royalty Societies', 'mds-release-studio' ),
+					'add_new_item'  => __( 'Add New Royalty Society', 'mds-release-studio' ),
+					'edit_item'     => __( 'Edit Royalty Society', 'mds-release-studio' ),
 				),
 				'public'             => false,
 				'publicly_queryable' => false,
