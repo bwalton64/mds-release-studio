@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.4.5
+Stable tag: 3.5.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -66,6 +66,12 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
+= 3.5.0 =
+* Added admin-only Distributors taxonomy (release_distributor) seeded with 21 indie & pro distributors under Attributes -> Distributors and converted the Release Distributor field to a taxonomy-backed dropdown.
+* Renamed Tracklist tab to Tracks, moved Up/Down arrows into the # column, and standardized row actions to single-line pipe-separated inline text links.
+* Made ISRC/ISWC lookups non-destructive (updated non-empty values take precedence; existing values are never cleared with empty).
+* Added per-track Streaming Links modal for EPs and Albums (Singles continue using the main Release Streaming & Audio links) and wired individual Track Lookup to pre-populate with ISRC or Artist + Title.
+
 = 3.4.5 =
 * Removed the retired Streaming & Audio -> Audio Providers editor slot now superseded by native iTunes/Deezer audio previews.
 

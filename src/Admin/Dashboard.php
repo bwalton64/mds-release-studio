@@ -337,6 +337,14 @@ final class Dashboard {
 					'capability' => 'manage_categories',
 					'priority'   => 30,
 				),
+				array(
+					'id'         => 'distributors',
+					'label'      => __( 'Distributors', 'mds-release-studio' ),
+					'slug'       => 'edit-tags.php?taxonomy=release_distributor&post_type=release',
+					'group'      => 'manage',
+					'capability' => 'manage_categories',
+					'priority'   => 40,
+				),
 			);
 			foreach ( $navigation_items as $navigation_item ) {
 				\MDS\AdminUi\NavigationRegistry::register_item( 'release-studio', $navigation_item );
@@ -435,7 +443,7 @@ final class Dashboard {
 		if ( is_array( $post_types ) && in_array( $screen->post_type, $post_types, true ) ) {
 			return self::MENU_SLUG;
 		}
-		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag' ), true ) ) {
+		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor' ), true ) ) {
 			return self::MENU_SLUG;
 		}
 
@@ -461,7 +469,7 @@ final class Dashboard {
 			return $submenu_file;
 		}
 
-		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag' ), true ) ) {
+		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor' ), true ) ) {
 			return 'edit-tags.php?taxonomy=' . $screen->taxonomy . '&post_type=release';
 		}
 		if ( 'artist' === $screen->post_type ) {

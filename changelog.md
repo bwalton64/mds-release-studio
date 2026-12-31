@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-31
+
+### Added & Changed
+- Added admin-only Distributors taxonomy (release_distributor) seeded with 21 indie & pro distributors under Attributes -> Distributors and converted the Release Distributor field to a taxonomy-backed dropdown.
+- Renamed Tracklist tab to Tracks, moved Up/Down arrows into the # column, and standardized row actions to single-line pipe-separated inline text links.
+- Made ISRC/ISWC lookups non-destructive (updated non-empty values take precedence; existing values are never cleared with empty).
+- Added per-track Streaming Links modal for EPs and Albums (Singles continue using the main Release Streaming & Audio links) and wired individual Track Lookup to pre-populate with ISRC or Artist + Title.
+
 ## [3.4.5] - 2026-12-30
 
 ### Changed & Fixed

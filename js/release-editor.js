@@ -480,6 +480,26 @@
 		const tracklistDirtyRef = useRef( false );
 		const [ trackLookupBusy, setTrackLookupBusy ] = useState( null );
 		const [ trackLookupNotice, setTrackLookupNotice ] = useState( null );
+		const [ trackLinksModal, setTrackLinksModal ] = useState( null );
+		const [ trackLinksBusy, setTrackLinksBusy ] = useState( false );
+
+		const TRACK_PLATFORMS = [
+			{ key: 'spotify', label: 'Spotify' },
+			{ key: 'apple_music', label: 'Apple Music' },
+			{ key: 'soundcloud', label: 'SoundCloud' },
+			{ key: 'youtube_music', label: 'YouTube Music' },
+			{ key: 'deezer', label: 'Deezer' },
+			{ key: 'tidal', label: 'Tidal' },
+			{ key: 'bandcamp', label: 'Bandcamp' },
+			{ key: 'amazon_music', label: 'Amazon Music' },
+		];
+
+		const isSingleRelease = ( () => {
+			const match = ( data.releaseTypes || [] ).find(
+				( t ) => String( t.id ) === String( releaseType )
+			);
+			return Boolean( match && String( match.name || '' ).trim().toLowerCase() === 'single' );
+		} )();
 
 		const lookupTrackCodes = ( onlyIndex ) => {
 			if ( trackLookupBusy !== null || ! data.postId || ! wp.apiFetch ) {
@@ -511,12 +531,16 @@
 									return row;
 								}
 								const next = { ...row };
-								if ( ! String( row.isrc || '' ).trim() && String( match.isrc || '' ).trim() ) {
-									next.isrc = String( match.isrc ).trim().toUpperCase();
+								const curIsrc = String( row.isrc || '' ).trim().toUpperCase();
+								const newIsrc = String( match.isrc || '' ).trim().toUpperCase();
+								if ( newIsrc && newIsrc !== curIsrc ) {
+									next.isrc = newIsrc;
 									filledIsrc++;
 								}
-								if ( ! String( row.iswc || '' ).trim() && String( match.iswc || '' ).trim() ) {
-									next.iswc = String( match.iswc ).trim().toUpperCase();
+								const curIswc = String( row.iswc || '' ).trim().toUpperCase();
+								const newIswc = String( match.iswc || '' ).trim().toUpperCase();
+								if ( newIswc && newIswc !== curIswc ) {
+									next.iswc = newIswc;
 									filledIswc++;
 								}
 								return next;
@@ -1374,7 +1398,7 @@
 			},
 			{
 				name: 'tracklist',
-				title: __( 'Tracklist', 'mds-release-studio' ),
+				title: __( 'Tracks', 'mds-release-studio' ),
 				order: 20,
 			},
 			{
@@ -2165,22 +2189,41 @@
 																	'mds-release-studio'
 																),
 																tooltip: __(
-																	'The service or company distributing this release to stores and DSPs.',
+																	'The service or company distributing this release to stores and DSPs. Manage options under Attributes → Distributors.',
 																	'mds-release-studio'
 																),
 																control: el(
-																	TextControl,
+																	SelectControl,
 																	{
 																		label: __(
 																			'Distributor',
 																			'mds-release-studio'
 																		),
 																		hideLabelFromVision: true,
-																		placeholder: __(
-																			'e.g. DistroKid, CD Baby, TuneCore',
-																			'mds-release-studio'
-																		),
 																		value: distributor,
+																		options: ( () => {
+																			const opts = [
+																				{
+																					label: __(
+																						'— Select Distributor —',
+																						'mds-release-studio'
+																					),
+																					value: '',
+																				},
+																			];
+																			const list = Array.isArray( data.distributorOptions ) ? data.distributorOptions : [];
+																			const seen = new Set();
+																			list.forEach( ( d ) => {
+																				if ( d && d.name ) {
+																					seen.add( d.name );
+																					opts.push( { label: d.name, value: d.name } );
+																				}
+																			} );
+																			if ( distributor && ! seen.has( distributor ) ) {
+																				opts.push( { label: distributor, value: distributor } );
+																			}
+																			return opts;
+																		} )(),
 																		onChange:
 																			setDistributor,
 																		__next40pxDefaultSize: true,
@@ -2344,7 +2387,7 @@
 									StandardCard,
 									{
 										title: __(
-											'Tracklist',
+											'Tracks',
 											'mds-release-studio'
 										),
 										actions: el(
@@ -2474,7 +2517,8 @@
 														className:
 															'widefat striped mds-rs-tracklist-table',
 														style: {
-															minWidth: '980px',
+															width: '100%',
+															tableLayout: 'auto',
 														},
 													},
 												el(
@@ -2487,7 +2531,9 @@
 															'th',
 															{
 																style: {
-																	width: '48px',
+																	width: '54px',
+																	paddingLeft: '8px',
+																	paddingRight: '4px',
 																},
 															},
 															__(
@@ -2499,7 +2545,9 @@
 															'th',
 															{
 																style: {
-																	width: '64px',
+																	width: '48px',
+																	paddingLeft: '4px',
+																	paddingRight: '4px',
 																},
 															},
 															__(
@@ -2512,7 +2560,7 @@
 															{
 																style: {
 																	minWidth:
-																		'185px',
+																		'140px',
 																},
 															},
 															__(
@@ -2524,11 +2572,11 @@
 															'th',
 															{
 																style: {
-																	width: '96px',
+																	width: '66px',
 																},
 															},
 															__(
-																'Duration',
+																'Time',
 																'mds-release-studio'
 															)
 														),
@@ -2536,8 +2584,8 @@
 															'th',
 															{
 																style: {
-																	width: '135px',
-																	minWidth: '135px',
+																	width: '124px',
+																	minWidth: '124px',
 																},
 																title: __(
 																	'12-character International Standard Recording Code from your distributor (e.g. USRC17607839).',
@@ -2553,8 +2601,8 @@
 															'th',
 															{
 																style: {
-																	width: '145px',
-																	minWidth: '145px',
+																	width: '132px',
+																	minWidth: '132px',
 																},
 																title: __(
 																	'Optional International Standard Musical Work Code from a society like ASCAP, BMI, or SOCAN. Not required to publish.',
@@ -2570,11 +2618,16 @@
 															'th',
 															{
 																style: {
-																	width: '72px',
+																	width: '48px',
+																	textAlign: 'center',
 																},
+																title: __(
+																	'Explicit lyrics / parental advisory',
+																	'mds-release-studio'
+																),
 															},
 															__(
-																'Explicit',
+																'Exp.',
 																'mds-release-studio'
 															)
 														),
@@ -2582,7 +2635,7 @@
 															'th',
 															{
 																style: {
-																	width: '110px',
+																	whiteSpace: 'nowrap',
 																},
 															},
 															__(
@@ -2604,8 +2657,56 @@
 																},
 																el(
 																	'td',
-																	null,
-																	idx + 1
+																	{
+																		style: {
+																			whiteSpace: 'nowrap',
+																		},
+																	},
+																	el(
+																		'span',
+																		{
+																			style: {
+																				display: 'inline-flex',
+																				alignItems: 'center',
+																				gap: '4px',
+																			},
+																		},
+																		el( 'strong', { style: { minWidth: '18px' } }, idx + 1 ),
+																		el(
+																			'button',
+																			{
+																				type: 'button',
+																				className: 'button-link',
+																				disabled: idx === 0,
+																				'aria-label': __( 'Move track up', 'mds-release-studio' ),
+																				title: __( 'Move track up', 'mds-release-studio' ),
+																				style: {
+																					textDecoration: 'none',
+																					padding: '0 2px',
+																					opacity: idx === 0 ? 0.35 : 1,
+																				},
+																				onClick: () => moveTrack( idx, -1 ),
+																			},
+																			'↑'
+																		),
+																		el(
+																			'button',
+																			{
+																				type: 'button',
+																				className: 'button-link',
+																				disabled: idx === tracklist.length - 1,
+																				'aria-label': __( 'Move track down', 'mds-release-studio' ),
+																				title: __( 'Move track down', 'mds-release-studio' ),
+																				style: {
+																					textDecoration: 'none',
+																					padding: '0 2px',
+																					opacity: idx === tracklist.length - 1 ? 0.35 : 1,
+																				},
+																				onClick: () => moveTrack( idx, 1 ),
+																			},
+																			'↓'
+																		)
+																	)
 																),
 																el(
 																	'td',
@@ -2835,160 +2936,119 @@
 																),
 																el(
 																	'td',
-																	null,
-																	el(
-																		'div',
-																		{
-																			style: {
-																				display:
-																					'flex',
-																				gap: '4px',
-																			},
+																	{
+																		style: {
+																			whiteSpace: 'nowrap',
 																		},
-																		hasBackstage &&
-																			el(
-																				ActionButton,
-																				{
-																					intent: 'secondary',
-																					density:
-																						'condensed',
-																					loading:
-																						trackLookupBusy ===
-																						idx,
-																					disabled:
-																						trackLookupBusy !==
-																						null,
-																					onClick:
-																						() =>
-																							lookupTrackCodes(
-																								idx
-																							),
+																	},
+																	( () => {
+																		const rowActions = [];
+																		if ( hasBackstage ) {
+																			rowActions.push( {
+																				key: 'lookup',
+																				label: __( 'Lookup', 'mds-release-studio' ),
+																				onClick: () => {
+																					const titleEl = document.getElementById( 'title' );
+																					window.dispatchEvent(
+																						new CustomEvent( 'mds-backstage:open-track-lookup', {
+																							detail: {
+																								postId: data.postId,
+																								trackIndex: idx,
+																								track,
+																								artistName: artistTitle || '',
+																								releaseTitle: ( titleEl && titleEl.value ) || '',
+																								isSingleRelease,
+																							},
+																						} )
+																					);
 																				},
-																				__(
-																					'Lookup',
-																					'mds-release-studio'
-																				)
-																			),
-																		hasBackstage &&
-																			el(
-																				ActionButton,
-																				{
-																					intent: 'secondary',
-																					density: 'condensed',
-																					onClick: () =>
-																						openTrackModal(
-																							'mds-backstage:open-track-lyrics',
-																							idx,
-																							track
-																						),
-																				},
-																				__(
-																					'Lyrics',
-																					'mds-release-studio'
-																				)
-																			),
-																		hasBackstage &&
-																			el(
-																				ActionButton,
-																				{
-																					intent: 'secondary',
-																					density: 'condensed',
-																					onClick: () =>
-																						openTrackModal(
-																							'mds-backstage:open-track-splits',
-																							idx,
-																							track
-																						),
-																				},
-																				Array.isArray( track.splits ) && track.splits.length > 0
+																			} );
+																		}
+																		if ( ! isSingleRelease ) {
+																			const linkCount = track.streaming_links && typeof track.streaming_links === 'object'
+																				? Object.values( track.streaming_links ).filter( Boolean ).length
+																				: 0;
+																			rowActions.push( {
+																				key: 'links',
+																				label: linkCount > 0 ? __( 'Links', 'mds-release-studio' ) + ' (' + linkCount + ')' : __( 'Links', 'mds-release-studio' ),
+																				onClick: () =>
+																					setTrackLinksModal( {
+																						index: idx,
+																						title: track.title || __( 'Untitled Track', 'mds-release-studio' ),
+																						isrc: track.isrc || '',
+																						links: Object.assign( {}, track.streaming_links || {} ),
+																					} ),
+																			} );
+																		}
+																		if ( hasBackstage ) {
+																			rowActions.push( {
+																				key: 'lyrics',
+																				label: __( 'Lyrics', 'mds-release-studio' ),
+																				onClick: () =>
+																					openTrackModal( 'mds-backstage:open-track-lyrics', idx, track ),
+																			} );
+																			rowActions.push( {
+																				key: 'splits',
+																				label: Array.isArray( track.splits ) && track.splits.length > 0
 																					? __( 'Splits ✓', 'mds-release-studio' )
-																					: __( 'Splits', 'mds-release-studio' )
-																			),
-																		hasBackstage &&
-																			el(
-																				ActionButton,
-																				{
-																					intent: 'secondary',
-																					density: 'condensed',
-																					onClick: () =>
-																						openTrackModal(
-																							'mds-backstage:open-track-sync',
-																							idx,
-																							track
-																						),
-																				},
-																				track.sync &&
+																					: __( 'Splits', 'mds-release-studio' ),
+																				onClick: () =>
+																					openTrackModal( 'mds-backstage:open-track-splits', idx, track ),
+																			} );
+																			rowActions.push( {
+																				key: 'sync',
+																				label: track.sync &&
 																					( track.sync.bpm ||
 																						track.sync.musical_key ||
 																						( track.sync.deliverables &&
 																							Object.keys( track.sync.deliverables ).length > 0 ) )
 																					? __( 'Sync ✓', 'mds-release-studio' )
-																					: __( 'Sync', 'mds-release-studio' )
-																			),
-																		el(
-																			ActionButton,
+																					: __( 'Sync', 'mds-release-studio' ),
+																				onClick: () =>
+																					openTrackModal( 'mds-backstage:open-track-sync', idx, track ),
+																			} );
+																		}
+																		rowActions.push( {
+																			key: 'remove',
+																			label: __( 'Remove', 'mds-release-studio' ),
+																			destructive: true,
+																			onClick: () => removeTrack( idx ),
+																		} );
+
+																		return el(
+																			'span',
 																			{
-																				intent: 'quiet',
-																				density: 'condensed',
-																				disabled:
-																					idx ===
-																					0,
-																				ariaLabel:
-																					__(
-																						'Move track up',
-																						'mds-release-studio'
-																					),
-																				onClick:
-																					() =>
-																						moveTrack(
-																							idx,
-																							-1
-																						),
+																				style: {
+																					display: 'inline-flex',
+																					alignItems: 'center',
+																					gap: '6px',
+																					whiteSpace: 'nowrap',
+																				},
 																			},
-																			'↑'
-																		),
-																		el(
-																			ActionButton,
-																			{
-																				intent: 'quiet',
-																				density: 'condensed',
-																				disabled:
-																					idx ===
-																					tracklist.length -
-																						1,
-																				ariaLabel:
-																					__(
-																						'Move track down',
-																						'mds-release-studio'
-																					),
-																				onClick:
-																					() =>
-																						moveTrack(
-																							idx,
-																							1
-																						),
-																			},
-																			'↓'
-																		),
-																		el(
-																			ActionButton,
-																			{
-																				intent: 'destructive',
-																				density: 'condensed',
-																				ariaLabel:
-																					__(
-																						'Remove track',
-																						'mds-release-studio'
-																					),
-																				onClick:
-																					() =>
-																						removeTrack(
-																							idx
-																						),
-																			},
-																			'×'
-																		)
-																	)
+																			rowActions.map( ( act, aIdx ) =>
+																				el(
+																					Fragment,
+																					{ key: act.key },
+																					aIdx > 0 &&
+																						el( 'span', { 'aria-hidden': 'true', style: { color: '#c3c4c7' } }, '|' ),
+																					el(
+																						'button',
+																						{
+																							type: 'button',
+																							className: 'button-link' + ( act.destructive ? ' button-link-delete' : '' ),
+																							style: {
+																								textDecoration: 'none',
+																								padding: 0,
+																								color: act.destructive ? '#b32d2e' : undefined,
+																							},
+																							onClick: act.onClick,
+																						},
+																						act.label
+																					)
+																				)
+																			)
+																		);
+																	} )()
 																)
 															)
 													)
@@ -3001,9 +3061,114 @@
 											className: 'description',
 											style: { marginTop: '10px' },
 										},
-										__(
-											'Tracklist changes save automatically when you click Update / Publish.',
-											'mds-release-studio'
+										isSingleRelease
+											? __(
+													'Track changes save automatically when you click Update / Publish. Single releases use the main Streaming & Audio platform links.',
+													'mds-release-studio'
+											  )
+											: __(
+													'Track changes save automatically when you click Update / Publish. Use "Links" on each track to manage per-track streaming links for this EP/Album.',
+													'mds-release-studio'
+											  )
+									)
+								),
+							trackLinksModal &&
+								Modal &&
+								el(
+									Modal,
+									{
+										title:
+											__( 'Track Streaming Links — ', 'mds-release-studio' ) +
+											trackLinksModal.title,
+										onRequestClose: () => setTrackLinksModal( null ),
+										style: { maxWidth: '640px', width: '100%' },
+									},
+									el(
+										'div',
+										{ style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+										el(
+											'p',
+											{ style: { margin: 0, color: '#50575e', fontSize: '13px' } },
+											__(
+												'Store individual streaming URLs for this track on EPs and Albums. Click "Save Track Links" then Update the release to persist.',
+												'mds-release-studio'
+											)
+										),
+										TRACK_PLATFORMS.map( ( plat ) =>
+											el(
+												'div',
+												{
+													key: plat.key,
+													style: {
+														display: 'grid',
+														gridTemplateColumns: '130px 1fr',
+														gap: '10px',
+														alignItems: 'center',
+													},
+												},
+												el( 'label', { style: { fontWeight: 600, fontSize: '12px' } }, plat.label ),
+												el( 'input', {
+													type: 'url',
+													className: 'regular-text',
+													style: { width: '100%' },
+													placeholder: 'https://...',
+													value: ( trackLinksModal.links && trackLinksModal.links[ plat.key ] ) || '',
+													onChange: ( ev ) =>
+														setTrackLinksModal( ( prev ) =>
+															prev
+																? {
+																		...prev,
+																		links: {
+																			...( prev.links || {} ),
+																			[ plat.key ]: ev.target.value,
+																		},
+																  }
+																: prev
+														),
+												} )
+											)
+										),
+										el(
+											'div',
+											{
+												style: {
+													display: 'flex',
+													justifyContent: 'flex-end',
+													gap: '8px',
+													marginTop: '10px',
+												},
+											},
+											el(
+												ActionButton,
+												{
+													intent: 'secondary',
+													density: 'compact',
+													onClick: () => setTrackLinksModal( null ),
+												},
+												__( 'Cancel', 'mds-release-studio' )
+											),
+											el(
+												ActionButton,
+												{
+													intent: 'primary',
+													density: 'compact',
+													disabled: trackLinksBusy,
+													onClick: () => {
+														const cleaned = {};
+														Object.entries( trackLinksModal.links || {} ).forEach( ( [ k, v ] ) => {
+															const trimmed = String( v || '' ).trim();
+															if ( trimmed ) {
+																cleaned[ k ] = trimmed;
+															}
+														} );
+														updateTrack( trackLinksModal.index, {
+															streaming_links: cleaned,
+														} );
+														setTrackLinksModal( null );
+													},
+												},
+												__( 'Save Track Links', 'mds-release-studio' )
+											)
 										)
 									)
 								),

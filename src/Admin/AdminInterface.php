@@ -1022,6 +1022,7 @@ final class AdminInterface {
 			'releaseLabelUuid'    => (string) ( $args['release_label_uuid'] ?? '' ),
 			'releaseLabelName'    => (string) ( $args['release_label_name'] ?? '' ),
 			'distributor'         => (string) $args['distributor'],
+			'distributorOptions'  => \MDS\ReleaseStudio\Core\DistributorTaxonomy::get_options(),
 			'tags'                => array_values( array_map( 'strval', (array) $current_tags ) ),
 			'tagSuggestions'      => array_values( array_map( 'strval', (array) $all_tags ) ),
 			'providers'           => array_values( array_map( 'strval', (array) $args['providers'] ) ),
@@ -1365,7 +1366,10 @@ final class AdminInterface {
 			}
 
 			if ( isset( $_POST['distributor'] ) && is_string( $_POST['distributor'] ) ) {
-				update_post_meta( $post_id, 'distributor', sanitize_text_field( wp_unslash( $_POST['distributor'] ) ) );
+				\MDS\ReleaseStudio\Core\DistributorTaxonomy::sync_release_distributor(
+					$post_id,
+					sanitize_text_field( wp_unslash( $_POST['distributor'] ) )
+				);
 			}
 
 			if ( isset( $_POST['mds_buy_now_url'] ) && is_array( $_POST['mds_buy_now_url'] ) ) {

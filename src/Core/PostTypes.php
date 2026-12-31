@@ -322,5 +322,29 @@ final class PostTypes {
 				'rewrite'            => array( 'slug' => 'media-format' ),
 			)
 		);
+
+		register_taxonomy(
+			'release_distributor',
+			'release',
+			array(
+				'labels'             => array(
+					'name'          => __( 'Distributors', 'mds-release-studio' ),
+					'singular_name' => __( 'Distributor', 'mds-release-studio' ),
+					'menu_name'     => __( 'Distributors', 'mds-release-studio' ),
+					'add_new_item'  => __( 'Add New Distributor', 'mds-release-studio' ),
+					'edit_item'     => __( 'Edit Distributor', 'mds-release-studio' ),
+				),
+				'public'             => false,
+				'publicly_queryable' => false,
+				'hierarchical'       => false,
+				'show_admin_column'  => false,
+				'show_ui'            => true,
+				'show_in_menu'       => false,
+				'show_in_rest'       => true,
+				'meta_box_cb'        => false,
+				'show_in_quick_edit' => false,
+				'rewrite'            => false,
+			)
+		);
 	}
 }
