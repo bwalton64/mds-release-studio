@@ -28,16 +28,27 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class TrackModel {
 
-	public const POST_TYPE         = 'track';
-	public const MIGRATED_OPTION   = 'mds_rs_tracks_migrated_v1';
-	public const META_ISRC         = '_mds_track_isrc';
-	public const META_ISWC         = '_mds_track_iswc';
-	public const META_PRO_WORK_IDS = '_mds_track_pro_work_ids';
-	public const META_DURATION     = '_mds_track_duration';
-	public const META_EXPLICIT     = '_mds_track_explicit';
-	public const META_SC_URN       = '_mds_track_soundcloud_urn';
-	public const META_LINKS        = '_mds_track_streaming_links';
-	public const META_RELEASE_IDS  = '_mds_track_release_ids';
+	public const POST_TYPE          = 'track';
+	public const MIGRATED_OPTION    = 'mds_rs_tracks_migrated_v1';
+	public const META_ISRC          = '_mds_track_isrc';
+	public const META_ISWC          = '_mds_track_iswc';
+	public const META_PRO_WORK_IDS  = '_mds_track_pro_work_ids';
+	public const META_DURATION      = '_mds_track_duration';
+	public const META_EXPLICIT      = '_mds_track_explicit';
+	public const META_SC_URN        = '_mds_track_soundcloud_urn';
+	public const META_LINKS         = '_mds_track_streaming_links';
+	public const META_RELEASE_IDS   = '_mds_track_release_ids';
+	public const META_SPLITS        = '_mds_track_splits';
+	public const META_MASTER_SPLITS = '_mds_track_master_splits';
+	public const META_SYNC          = '_mds_track_sync';
+	public const META_LYRICS        = '_mds_track_lyrics';
+
+	/**
+	 * Re-entrancy guard preventing Release -> Master Track -> Release sync loops.
+	 *
+	 * @var bool
+	 */
+	private static bool $syncing = false;
 
 	/**
 	 * Registers hooks for migration, live Release sync, admin columns, and meta box.
@@ -47,6 +58,7 @@ final class TrackModel {
 	public static function register_hooks(): void {
 		add_action( 'admin_init', array( self::class, 'maybe_migrate_existing_releases' ), 30 );
 		add_action( 'mds_rs_tracklist_saved', array( self::class, 'sync_from_release_tracklist' ), 10, 2 );
+		add_action( 'mds_rs_lyrics_saved', array( self::class, 'sync_from_release_lyrics' ), 10, 2 );
 		add_action( 'add_meta_boxes_' . self::POST_TYPE, array( self::class, 'register_meta_boxes' ) );
 		add_action( 'save_post_' . self::POST_TYPE, array( self::class, 'save_track_meta_box' ), 10, 2 );
 		add_filter( 'manage_' . self::POST_TYPE . '_posts_columns', array( self::class, 'filter_columns' ) );
@@ -93,20 +105,245 @@ final class TrackModel {
 	}
 
 	/**
-	 * Syncs a saved Release tracklist into Master Track CPT records (deduplicated by ISRC / title).
+	 * Syncs a saved Release tracklist into Master Track CPT records (deduplicated by ISRC / title),
+	 * binds `track_id` back onto the Release rows, and propagates changes to all sibling Releases.
 	 *
 	 * @param int                             $release_id Release post ID.
 	 * @param array<int, array<string,mixed>> $tracks     Sanitized tracklist rows.
 	 * @return void
 	 */
 	public static function sync_from_release_tracklist( int $release_id, array $tracks ): void {
-		if ( $release_id <= 0 || ! post_type_exists( self::POST_TYPE ) ) {
+		if ( self::$syncing || $release_id <= 0 || ! post_type_exists( self::POST_TYPE ) ) {
 			return;
 		}
-		foreach ( $tracks as $row ) {
-			if ( is_array( $row ) && ! empty( $row['title'] ) ) {
-				self::upsert_from_release_row( $release_id, $row );
+		self::$syncing = true;
+		try {
+			$bound_changed   = false;
+			$updated_masters = array();
+			foreach ( $tracks as $idx => $row ) {
+				if ( ! is_array( $row ) || empty( $row['title'] ) ) {
+					continue;
+				}
+				$tid = self::upsert_from_release_row( $release_id, $row );
+				if ( $tid <= 0 ) {
+					continue;
+				}
+				if ( (int) ( $tracks[ $idx ]['track_id'] ?? 0 ) !== $tid ) {
+					$tracks[ $idx ]['track_id'] = $tid;
+					$bound_changed              = true;
+				}
+				$hydrated = self::hydrate_row_from_master( $tracks[ $idx ], $tid );
+				if ( $hydrated !== $tracks[ $idx ] ) {
+					$tracks[ $idx ] = $hydrated;
+					$bound_changed  = true;
+				}
+				$updated_masters[] = $tid;
 			}
+
+			if ( $bound_changed ) {
+				$encoded = wp_slash( (string) wp_json_encode( $tracks, JSON_INVALID_UTF8_SUBSTITUTE ) );
+				update_post_meta( $release_id, TracklistStore::META_TRACKLIST, $encoded );
+				update_post_meta( $release_id, TracklistStore::LEGACY_META_TRACKLIST, $encoded );
+			}
+
+			foreach ( array_unique( $updated_masters ) as $master_id ) {
+				self::propagate_master_to_releases( $master_id, $release_id );
+			}
+		} finally {
+			self::$syncing = false;
+		}
+	}
+
+	/**
+	 * Hydrates any empty canonical fields on a Release track row from its bound Master Track CPT.
+	 *
+	 * @param array<string, mixed> $row      Release track row.
+	 * @param int                  $track_id Master Track CPT post ID.
+	 * @return array<string, mixed>
+	 */
+	public static function hydrate_row_from_master( array $row, int $track_id ): array {
+		$m_isrc = (string) get_post_meta( $track_id, self::META_ISRC, true );
+		$m_iswc = (string) get_post_meta( $track_id, self::META_ISWC, true );
+		$m_dur  = (int) get_post_meta( $track_id, self::META_DURATION, true );
+		$m_urn  = (string) get_post_meta( $track_id, self::META_SC_URN, true );
+		$m_wids = self::get_json_meta( $track_id, self::META_PRO_WORK_IDS );
+		$m_lnks = self::get_json_meta( $track_id, self::META_LINKS );
+		$m_spl  = self::get_json_meta( $track_id, self::META_SPLITS );
+		$m_mspl = self::get_json_meta( $track_id, self::META_MASTER_SPLITS );
+		$m_sync = self::get_json_meta( $track_id, self::META_SYNC );
+
+		if ( '' !== $m_isrc && '' === trim( (string) ( $row['isrc'] ?? '' ) ) ) {
+			$row['isrc'] = $m_isrc;
+		}
+		if ( '' !== $m_iswc && '' === trim( (string) ( $row['iswc'] ?? '' ) ) ) {
+			$row['iswc'] = $m_iswc;
+		}
+		if ( $m_dur > 0 && (int) ( $row['duration'] ?? 0 ) <= 0 ) {
+			$row['duration'] = $m_dur;
+		}
+		if ( '' !== $m_urn && '' === trim( (string) ( $row['soundcloud_urn'] ?? '' ) ) ) {
+			$row['soundcloud_urn'] = $m_urn;
+		}
+		if ( ! empty( $m_wids ) && empty( $row['pro_work_ids'] ) ) {
+			$row['pro_work_ids'] = $m_wids;
+		}
+		if ( ! empty( $m_lnks ) && empty( $row['streaming_links'] ) ) {
+			$row['streaming_links'] = $m_lnks;
+		}
+		if ( ! empty( $m_spl ) && empty( $row['splits'] ) ) {
+			$row['splits'] = $m_spl;
+		}
+		if ( ! empty( $m_mspl ) && empty( $row['master_splits'] ) ) {
+			$row['master_splits'] = $m_mspl;
+		}
+		if ( ! empty( $m_sync ) && empty( $row['sync'] ) ) {
+			$row['sync'] = $m_sync;
+		}
+		return $row;
+	}
+
+	/**
+	 * Propagates canonical Master Track metadata to all linked Releases (optionally skipping the origin Release).
+	 * Preserves each Release's own `disc`, `number`, and `version_title`.
+	 *
+	 * @param int $track_id        Master Track CPT post ID.
+	 * @param int $skip_release_id Optional Release post ID to skip.
+	 * @return int Number of sibling Releases updated.
+	 */
+	public static function propagate_master_to_releases( int $track_id, int $skip_release_id = 0 ): int {
+		$rids = self::get_json_meta( $track_id, self::META_RELEASE_IDS );
+		if ( empty( $rids ) ) {
+			return 0;
+		}
+		$m_isrc = (string) get_post_meta( $track_id, self::META_ISRC, true );
+		$m_iswc = (string) get_post_meta( $track_id, self::META_ISWC, true );
+		$m_dur  = (int) get_post_meta( $track_id, self::META_DURATION, true );
+		$m_urn  = (string) get_post_meta( $track_id, self::META_SC_URN, true );
+		$m_wids = self::get_json_meta( $track_id, self::META_PRO_WORK_IDS );
+		$m_lnks = self::get_json_meta( $track_id, self::META_LINKS );
+		$m_spl  = self::get_json_meta( $track_id, self::META_SPLITS );
+		$m_mspl = self::get_json_meta( $track_id, self::META_MASTER_SPLITS );
+		$m_sync = self::get_json_meta( $track_id, self::META_SYNC );
+		$m_post = get_post( $track_id );
+		$m_norm = $m_post instanceof \WP_Post ? self::normalize_title( (string) $m_post->post_title ) : '';
+
+		$updated_count = 0;
+		foreach ( $rids as $rid ) {
+			$rid = (int) $rid;
+			if ( $rid <= 0 || $rid === $skip_release_id ) {
+				continue;
+			}
+			$rows = TracklistStore::get_tracklist( $rid );
+			if ( empty( $rows ) ) {
+				continue;
+			}
+			$changed = false;
+			foreach ( $rows as $idx => $r ) {
+				$r_tid  = (int) ( $r['track_id'] ?? 0 );
+				$r_isrc = TracklistStore::normalize_isrc( (string) ( $r['isrc'] ?? '' ) );
+				$r_norm = self::normalize_title( (string) ( $r['title'] ?? '' ) );
+				$match  = ( $r_tid === $track_id )
+					|| ( '' !== $m_isrc && $r_isrc === $m_isrc )
+					|| ( '' !== $m_norm && $r_norm === $m_norm );
+				if ( ! $match ) {
+					continue;
+				}
+				$rows[ $idx ]['track_id'] = $track_id;
+				if ( '' !== $m_isrc ) {
+					$rows[ $idx ]['isrc'] = $m_isrc;
+				}
+				if ( '' !== $m_iswc ) {
+					$rows[ $idx ]['iswc'] = $m_iswc;
+				}
+				if ( $m_dur > 0 ) {
+					$rows[ $idx ]['duration'] = $m_dur;
+				}
+				if ( '' !== $m_urn ) {
+					$rows[ $idx ]['soundcloud_urn'] = $m_urn;
+				}
+				if ( ! empty( $m_wids ) ) {
+					$rows[ $idx ]['pro_work_ids'] = $m_wids;
+				}
+				if ( ! empty( $m_lnks ) ) {
+					$rows[ $idx ]['streaming_links'] = $m_lnks;
+				}
+				if ( ! empty( $m_spl ) ) {
+					$rows[ $idx ]['splits'] = $m_spl;
+				}
+				if ( ! empty( $m_mspl ) ) {
+					$rows[ $idx ]['master_splits'] = $m_mspl;
+				}
+				if ( ! empty( $m_sync ) ) {
+					$rows[ $idx ]['sync'] = $m_sync;
+				}
+				$changed = true;
+			}
+			if ( $changed ) {
+				$encoded = wp_slash( (string) wp_json_encode( $rows, JSON_INVALID_UTF8_SUBSTITUTE ) );
+				update_post_meta( $rid, TracklistStore::META_TRACKLIST, $encoded );
+				update_post_meta( $rid, TracklistStore::LEGACY_META_TRACKLIST, $encoded );
+				++$updated_count;
+			}
+		}
+		return $updated_count;
+	}
+
+	/**
+	 * Syncs saved Release lyrics onto each bound Master Track CPT and propagates to sibling Releases.
+	 *
+	 * @param int                  $release_id      Release post ID.
+	 * @param array<string, mixed> $lyrics_envelope Sanitized lyrics envelope (`tracks => [...]`).
+	 * @return void
+	 */
+	public static function sync_from_release_lyrics( int $release_id, array $lyrics_envelope ): void {
+		if ( self::$syncing || $release_id <= 0 || ! post_type_exists( self::POST_TYPE ) ) {
+			return;
+		}
+		$lyric_tracks = is_array( $lyrics_envelope['tracks'] ?? null ) ? $lyrics_envelope['tracks'] : array();
+		if ( empty( $lyric_tracks ) ) {
+			return;
+		}
+		self::$syncing = true;
+		try {
+			$rows = TracklistStore::get_tracklist( $release_id );
+			foreach ( $rows as $idx => $row ) {
+				$isrc  = TracklistStore::normalize_isrc( (string) ( $row['isrc'] ?? '' ) );
+				$num   = isset( $row['number'] ) && (int) $row['number'] > 0 ? (int) $row['number'] : ( $idx + 1 );
+				$key   = '' !== $isrc ? $isrc : 'track_' . $num;
+				$entry = $lyric_tracks[ $key ] ?? $lyric_tracks[ 'track_' . $num ] ?? null;
+				if ( ! is_array( $entry ) ) {
+					continue;
+				}
+				$tid = self::upsert_from_release_row( $release_id, $row );
+				if ( $tid <= 0 ) {
+					continue;
+				}
+				update_post_meta( $tid, self::META_LYRICS, wp_slash( (string) wp_json_encode( $entry, JSON_INVALID_UTF8_SUBSTITUTE ) ) );
+
+				// Propagate lyrics to sibling Releases sharing this Master Track.
+				$rids = self::get_json_meta( $tid, self::META_RELEASE_IDS );
+				foreach ( $rids as $sib_id ) {
+					$sib_id = (int) $sib_id;
+					if ( $sib_id <= 0 || $sib_id === $release_id ) {
+						continue;
+					}
+					$sib_raw = get_post_meta( $sib_id, '_mds_md_lyrics', true );
+					$sib_env = is_string( $sib_raw ) ? json_decode( $sib_raw, true ) : $sib_raw;
+					if ( ! is_array( $sib_env ) ) {
+						$sib_env = array(
+							'schema_version' => 1,
+							'tracks'         => array(),
+						);
+					}
+					if ( ! is_array( $sib_env['tracks'] ?? null ) ) {
+						$sib_env['tracks'] = array();
+					}
+					$sib_env['tracks'][ $key ] = $entry;
+					update_post_meta( $sib_id, '_mds_md_lyrics', wp_slash( (string) wp_json_encode( $sib_env, JSON_INVALID_UTF8_SUBSTITUTE ) ) );
+				}
+			}
+		} finally {
+			self::$syncing = false;
 		}
 	}
 
@@ -217,6 +454,15 @@ final class TrackModel {
 				}
 			}
 			update_post_meta( $track_id, self::META_PRO_WORK_IDS, wp_slash( (string) wp_json_encode( $cur_wids ) ) );
+		}
+		if ( ! empty( $row['splits'] ) && is_array( $row['splits'] ) ) {
+			update_post_meta( $track_id, self::META_SPLITS, wp_slash( (string) wp_json_encode( $row['splits'], JSON_INVALID_UTF8_SUBSTITUTE ) ) );
+		}
+		if ( ! empty( $row['master_splits'] ) && is_array( $row['master_splits'] ) ) {
+			update_post_meta( $track_id, self::META_MASTER_SPLITS, wp_slash( (string) wp_json_encode( $row['master_splits'], JSON_INVALID_UTF8_SUBSTITUTE ) ) );
+		}
+		if ( ! empty( $row['sync'] ) && is_array( $row['sync'] ) ) {
+			update_post_meta( $track_id, self::META_SYNC, wp_slash( (string) wp_json_encode( $row['sync'], JSON_INVALID_UTF8_SUBSTITUTE ) ) );
 		}
 		if ( $release_id > 0 ) {
 			$rids = self::get_json_meta( $track_id, self::META_RELEASE_IDS );
@@ -375,6 +621,14 @@ final class TrackModel {
 			unset( $wids['ASCAP'] );
 		}
 		update_post_meta( $post_id, self::META_PRO_WORK_IDS, wp_slash( (string) wp_json_encode( $wids ) ) );
+		if ( ! self::$syncing ) {
+			self::$syncing = true;
+			try {
+				self::propagate_master_to_releases( $post_id );
+			} finally {
+				self::$syncing = false;
+			}
+		}
 	}
 
 	/**

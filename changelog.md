@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [3.6.1] - 2026-12-31
+
+### Fixed
+- Made Master Track CPT (track) the bidirectional SSOT for ISRC, ISWC, PRO Work IDs, duration, SoundCloud URN, streaming links, splits, master splits, sync metadata, and lyrics.
+- Bound track_id back onto Release tracklist rows and propagated updates across all sibling Releases sharing a Master Track while preserving each Release’s disc, track number, and version title.
+
 ## [3.6.0] - 2026-12-31
 
 ### Added & Fixed

@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.6.0
+Stable tag: 3.6.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -66,6 +66,10 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
+= 3.6.1 =
+* Made Master Track CPT (track) the bidirectional SSOT for ISRC, ISWC, PRO Work IDs, duration, SoundCloud URN, streaming links, splits, master splits, sync metadata, and lyrics.
+* Bound track_id back onto Release tracklist rows and propagated updates across all sibling Releases sharing a Master Track while preserving each Release’s disc, track number, and version title.
+
 = 3.6.0 =
 * Added admin-only Master Track CPT (track) under Release Studio -> Tracks with automatic ISRC-deduplicated migration of existing Release tracklists, PRO Work IDs storage, and cross-release tracking.
 * Added admin-only Royalty Societies taxonomy (royalty_society) seeded with 22 global PROs/CMOs under Attributes -> Royalty Societies.
