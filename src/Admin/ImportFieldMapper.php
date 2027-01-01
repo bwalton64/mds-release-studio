@@ -122,7 +122,9 @@ final class ImportFieldMapper {
 	 */
 	public static function provider_names(): array {
 		$names      = array( 'Spotify', 'Apple Music', 'Amazon Music', 'YouTube Music', 'SoundCloud', 'Bandcamp' );
-		$configured = function_exists( 'get_option' ) ? get_option( 'mds_rs_providers', array() ) : array();
+		$configured = class_exists( \MDS\ReleaseStudio\Core\Providers::class )
+			? \MDS\ReleaseStudio\Core\Providers::defaults()
+			: ( function_exists( 'get_option' ) ? get_option( 'mds_rs_providers', array() ) : array() );
 		if ( is_array( $configured ) ) {
 			foreach ( $configured as $entry ) {
 				$name = is_array( $entry ) ? trim( (string) ( $entry['name'] ?? '' ) ) : '';

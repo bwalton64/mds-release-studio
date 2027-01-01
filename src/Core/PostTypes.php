@@ -292,6 +292,28 @@ final class PostTypes {
 			)
 		);
 
+		register_post_type(
+			'lyric',
+			array(
+				'labels'              => array(
+					'name'          => __( 'Lyrics', 'mds-release-studio' ),
+					'singular_name' => __( 'Lyric Sheet', 'mds-release-studio' ),
+					'menu_name'     => __( 'Lyrics', 'mds-release-studio' ),
+					'add_new_item'  => __( 'Add New Lyric Sheet', 'mds-release-studio' ),
+					'edit_item'     => __( 'Edit Lyric Sheet', 'mds-release-studio' ),
+				),
+				'public'              => false,
+				'publicly_queryable'  => false,
+				'exclude_from_search' => true,
+				'show_ui'             => true,
+				'show_in_menu'        => false,
+				'show_in_rest'        => false,
+				'has_archive'         => false,
+				'rewrite'             => false,
+				'supports'            => array( 'title' ),
+			)
+		);
+
 		register_taxonomy(
 			'release_tag',
 			'release',

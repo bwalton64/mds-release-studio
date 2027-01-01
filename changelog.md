@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [3.7.0] - 2027-01-01
+
+### Added & Fixed
+- Added admin-only Master Lyrics CPT (lyric) with variation support (Original, Radio Edit, Clean, Disco Mix, etc.), bidirectional sync to Master Tracks & Releases, and one-time idempotent migration.
+- Moved Tracks and Lyrics above Releases in the Release Studio admin menu and top navigation bar.
+- Added admin-only Streaming Providers taxonomy (streaming_provider) under Attributes with editable brand colors, Font Awesome icons, aliases, and verified {artist}/{title}/{album}/{isrc} search URL templates used as defaults until overwritten by Lookup.
+- Synced Settings -> Block Defaults provider edits and CSV/XML importers with StreamingProviderTaxonomy, and updated Free Core LyricsStore to key by track_id.
+
 ## [3.6.1] - 2026-12-31
 
 ### Fixed

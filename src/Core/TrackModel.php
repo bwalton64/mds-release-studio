@@ -42,6 +42,7 @@ final class TrackModel {
 	public const META_MASTER_SPLITS = '_mds_track_master_splits';
 	public const META_SYNC          = '_mds_track_sync';
 	public const META_LYRICS        = '_mds_track_lyrics';
+	public const META_LYRIC_ID      = '_mds_track_lyric_id';
 
 	/**
 	 * Re-entrancy guard preventing Release -> Master Track -> Release sync loops.
@@ -307,39 +308,28 @@ final class TrackModel {
 		try {
 			$rows = TracklistStore::get_tracklist( $release_id );
 			foreach ( $rows as $idx => $row ) {
-				$isrc  = TracklistStore::normalize_isrc( (string) ( $row['isrc'] ?? '' ) );
-				$num   = isset( $row['number'] ) && (int) $row['number'] > 0 ? (int) $row['number'] : ( $idx + 1 );
-				$key   = '' !== $isrc ? $isrc : 'track_' . $num;
-				$entry = $lyric_tracks[ $key ] ?? $lyric_tracks[ 'track_' . $num ] ?? null;
-				if ( ! is_array( $entry ) ) {
-					continue;
-				}
 				$tid = self::upsert_from_release_row( $release_id, $row );
 				if ( $tid <= 0 ) {
 					continue;
 				}
-				update_post_meta( $tid, self::META_LYRICS, wp_slash( (string) wp_json_encode( $entry, JSON_INVALID_UTF8_SUBSTITUTE ) ) );
-
-				// Propagate lyrics to sibling Releases sharing this Master Track.
-				$rids = self::get_json_meta( $tid, self::META_RELEASE_IDS );
-				foreach ( $rids as $sib_id ) {
-					$sib_id = (int) $sib_id;
-					if ( $sib_id <= 0 || $sib_id === $release_id ) {
-						continue;
+				$isrc  = TracklistStore::normalize_isrc( (string) ( $row['isrc'] ?? '' ) );
+				$num   = isset( $row['number'] ) && (int) $row['number'] > 0 ? (int) $row['number'] : ( $idx + 1 );
+				$entry = $lyric_tracks[ 'track_id_' . $tid ]
+					?? ( '' !== $isrc ? ( $lyric_tracks[ $isrc ] ?? null ) : null )
+					?? $lyric_tracks[ 'track_' . $num ]
+					?? null;
+				if ( ! is_array( $entry ) ) {
+					continue;
+				}
+				$lyric_id = isset( $entry['lyric_id'] ) ? (int) $entry['lyric_id'] : (int) get_post_meta( $tid, self::META_LYRIC_ID, true );
+				if ( class_exists( LyricModel::class ) && post_type_exists( LyricModel::POST_TYPE ) && LyricModel::has_content( $entry ) ) {
+					$entry['iswc'] = (string) ( $row['iswc'] ?? get_post_meta( $tid, self::META_ISWC, true ) );
+					$saved_lid     = LyricModel::save_entry( $lyric_id, $entry, $tid, (string) ( $row['title'] ?? '' ) );
+					if ( $saved_lid > 0 ) {
+						$entry['lyric_id'] = $saved_lid;
 					}
-					$sib_raw = get_post_meta( $sib_id, '_mds_md_lyrics', true );
-					$sib_env = is_string( $sib_raw ) ? json_decode( $sib_raw, true ) : $sib_raw;
-					if ( ! is_array( $sib_env ) ) {
-						$sib_env = array(
-							'schema_version' => 1,
-							'tracks'         => array(),
-						);
-					}
-					if ( ! is_array( $sib_env['tracks'] ?? null ) ) {
-						$sib_env['tracks'] = array();
-					}
-					$sib_env['tracks'][ $key ] = $entry;
-					update_post_meta( $sib_id, '_mds_md_lyrics', wp_slash( (string) wp_json_encode( $sib_env, JSON_INVALID_UTF8_SUBSTITUTE ) ) );
+				} else {
+					update_post_meta( $tid, self::META_LYRICS, wp_slash( (string) wp_json_encode( $entry, JSON_INVALID_UTF8_SUBSTITUTE ) ) );
 				}
 			}
 		} finally {
@@ -567,6 +557,31 @@ final class TrackModel {
 			<tr>
 				<th><label for="mds_track_sc_urn"><?php esc_html_e( 'SoundCloud Track URN', 'mds-release-studio' ); ?></label></th>
 				<td><input type="text" id="mds_track_sc_urn" name="mds_track_sc_urn" value="<?php echo esc_attr( $sc_urn ); ?>" class="regular-text code" placeholder="soundcloud:tracks:123456789" /></td>
+			</tr>
+			<tr>
+				<th><?php esc_html_e( 'Linked Lyric Sheet', 'mds-release-studio' ); ?></th>
+				<td>
+					<?php
+					$lyric_id = (int) get_post_meta( $post->ID, self::META_LYRIC_ID, true );
+					$lp       = $lyric_id > 0 ? get_post( $lyric_id ) : null;
+					if ( $lp instanceof \WP_Post && LyricModel::POST_TYPE === $lp->post_type ) {
+						$l_var = (string) get_post_meta( $lp->ID, LyricModel::META_VARIANT, true );
+						printf(
+							'<a href="%s">%s</a>%s',
+							esc_url( (string) get_edit_post_link( $lp->ID ) ),
+							esc_html( $lp->post_title ),
+							'' !== $l_var ? ' <span class="description">(' . esc_html( $l_var ) . ')</span>' : ''
+						);
+					} else {
+						echo '<em>' . esc_html__( 'No Lyric Sheet linked yet.', 'mds-release-studio' ) . '</em> ';
+						printf(
+							'<a href="%s">%s</a>',
+							esc_url( admin_url( 'post-new.php?post_type=' . LyricModel::POST_TYPE ) ),
+							esc_html__( 'Create Lyric Sheet', 'mds-release-studio' )
+						);
+					}
+					?>
+				</td>
 			</tr>
 			<tr>
 				<th><?php esc_html_e( 'Used On Releases', 'mds-release-studio' ); ?></th>

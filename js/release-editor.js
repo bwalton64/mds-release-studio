@@ -3572,8 +3572,28 @@
 																				(
 																					e
 																				) => {
+																					const picked =
+																						e
+																							.target
+																							.value;
 																					const next =
 																						streamingLinks.slice();
+																					const currentUrl =
+																						String(
+																							( next[ idx ] &&
+																								next[ idx ].url ) ||
+																								''
+																						).trim();
+																					const defaultSearch =
+																						picked &&
+																						data.providerSearchUrls &&
+																						data.providerSearchUrls[
+																							picked
+																						]
+																							? data.providerSearchUrls[
+																									picked
+																							  ]
+																							: '';
 																					next[
 																						idx
 																					] = {
@@ -3581,9 +3601,12 @@
 																							idx
 																						],
 																						provider:
-																							e
-																								.target
-																								.value,
+																							picked,
+																						url:
+																							currentUrl !==
+																							''
+																								? currentUrl
+																								: defaultSearch,
 																					};
 																					setStreamingLinks(
 																						next

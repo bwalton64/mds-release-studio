@@ -24,6 +24,14 @@ final class Providers {
 	 * @return array The configured provider data.
 	 */
 	public static function defaults(): array {
+		if ( class_exists( StreamingProviderTaxonomy::class ) && taxonomy_exists( StreamingProviderTaxonomy::TAXONOMY ) ) {
+			$taxonomy_providers = StreamingProviderTaxonomy::get_all();
+			if ( ! empty( $taxonomy_providers ) ) {
+				$providers = apply_filters( 'mds_rs_provider_defaults', $taxonomy_providers );
+				return is_array( $providers ) ? $providers : array();
+			}
+		}
+
 		$providers = get_option( 'mds_rs_providers', false );
 
 		if ( empty( $providers ) || ! is_array( $providers ) ) {

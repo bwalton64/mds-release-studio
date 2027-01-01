@@ -84,19 +84,18 @@ final class LyricsStore {
 	}
 
 	/**
-	 * Resolves canonical track key (ISRC when present, else `track_{number}`).
+	 * Resolves canonical track key (bound Master Track `track_id_{id}` when present, else `track_{pos}`).
 	 *
 	 * @param array<string, mixed> $track Track row.
 	 * @param int                  $index 0-based index.
 	 * @return string
 	 */
 	public static function track_key( array $track, int $index = 0 ): string {
-		$isrc = TracklistStore::normalize_isrc( (string) ( $track['isrc'] ?? '' ) );
-		if ( '' !== $isrc ) {
-			return $isrc;
+		$tid = isset( $track['track_id'] ) ? (int) $track['track_id'] : 0;
+		if ( $tid > 0 ) {
+			return 'track_id_' . $tid;
 		}
-		$num = isset( $track['number'] ) && (int) $track['number'] > 0 ? (int) $track['number'] : ( $index + 1 );
-		return 'track_' . $num;
+		return 'track_' . ( $index + 1 );
 	}
 
 	/**

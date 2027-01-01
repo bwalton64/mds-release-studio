@@ -293,18 +293,25 @@ final class Dashboard {
 					'priority'   => 10,
 				),
 				array(
+					'id'         => 'tracks',
+					'label'      => __( 'Tracks', 'mds-release-studio' ),
+					'slug'       => 'edit.php?post_type=track',
+					'capability' => 'edit_posts',
+					'priority'   => 15,
+				),
+				array(
+					'id'         => 'lyrics',
+					'label'      => __( 'Lyrics', 'mds-release-studio' ),
+					'slug'       => 'edit.php?post_type=lyric',
+					'capability' => 'edit_posts',
+					'priority'   => 18,
+				),
+				array(
 					'id'         => 'releases',
 					'label'      => __( 'Releases', 'mds-release-studio' ),
 					'slug'       => 'edit.php?post_type=release',
 					'capability' => 'edit_posts',
 					'priority'   => 20,
-				),
-				array(
-					'id'         => 'tracks',
-					'label'      => __( 'Tracks', 'mds-release-studio' ),
-					'slug'       => 'edit.php?post_type=track',
-					'capability' => 'edit_posts',
-					'priority'   => 25,
 				),
 				array(
 					'id'         => 'artists',
@@ -360,6 +367,14 @@ final class Dashboard {
 					'capability' => 'manage_categories',
 					'priority'   => 50,
 				),
+				array(
+					'id'         => 'streaming-providers',
+					'label'      => __( 'Streaming Providers', 'mds-release-studio' ),
+					'slug'       => 'edit-tags.php?taxonomy=streaming_provider&post_type=release',
+					'group'      => 'manage',
+					'capability' => 'manage_categories',
+					'priority'   => 60,
+				),
 			);
 			foreach ( $navigation_items as $navigation_item ) {
 				\MDS\AdminUi\NavigationRegistry::register_item( 'release-studio', $navigation_item );
@@ -383,6 +398,22 @@ final class Dashboard {
 			'edit_posts',
 			self::MENU_SLUG,
 			array( self::class, 'render_page' )
+		);
+
+		add_submenu_page(
+			self::MENU_SLUG,
+			__( 'Tracks', 'mds-release-studio' ),
+			__( 'Tracks', 'mds-release-studio' ),
+			'edit_posts',
+			'edit.php?post_type=track'
+		);
+
+		add_submenu_page(
+			self::MENU_SLUG,
+			__( 'Lyrics', 'mds-release-studio' ),
+			__( 'Lyrics', 'mds-release-studio' ),
+			'edit_posts',
+			'edit.php?post_type=lyric'
 		);
 
 		add_submenu_page(
@@ -454,11 +485,11 @@ final class Dashboard {
 			return $parent_file;
 		}
 
-		$post_types = apply_filters( 'mds_rs_parent_menu_post_types', array( 'release', 'track', 'artist', 'label' ) );
+		$post_types = apply_filters( 'mds_rs_parent_menu_post_types', array( 'release', 'track', 'lyric', 'artist', 'label' ) );
 		if ( is_array( $post_types ) && in_array( $screen->post_type, $post_types, true ) ) {
 			return self::MENU_SLUG;
 		}
-		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society' ), true ) ) {
+		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society', 'streaming_provider' ), true ) ) {
 			return self::MENU_SLUG;
 		}
 
@@ -484,7 +515,7 @@ final class Dashboard {
 			return $submenu_file;
 		}
 
-		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society' ), true ) ) {
+		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society', 'streaming_provider' ), true ) ) {
 			return 'edit-tags.php?taxonomy=' . $screen->taxonomy . '&post_type=release';
 		}
 		if ( 'artist' === $screen->post_type ) {
@@ -498,6 +529,9 @@ final class Dashboard {
 		}
 		if ( 'track' === $screen->post_type ) {
 			return 'edit.php?post_type=track';
+		}
+		if ( 'lyric' === $screen->post_type ) {
+			return 'edit.php?post_type=lyric';
 		}
 
 		return $submenu_file;

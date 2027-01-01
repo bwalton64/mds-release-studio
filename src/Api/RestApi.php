@@ -500,6 +500,9 @@ final class RestApi {
 				);
 			}
 			update_option( 'mds_rs_providers', $providers );
+			if ( class_exists( \MDS\ReleaseStudio\Core\StreamingProviderTaxonomy::class ) ) {
+				\MDS\ReleaseStudio\Core\StreamingProviderTaxonomy::sync_from_settings_providers( $providers );
+			}
 		}
 
 		if ( isset( $params['mds_rs_fa_support'] ) ) {

@@ -1040,6 +1040,7 @@ final class AdminInterface {
 			'tags'                => array_values( array_map( 'strval', (array) $current_tags ) ),
 			'tagSuggestions'      => array_values( array_map( 'strval', (array) $all_tags ) ),
 			'providers'           => array_values( array_map( 'strval', (array) $args['providers'] ) ),
+			'providerSearchUrls'  => (array) ( $args['provider_search_urls'] ?? array() ),
 			'streamingLinks'      => $streaming_rows,
 			'audioPreviewUrl'     => (string) $args['audio_preview_url'],
 			'tracklist'           => \MDS\ReleaseStudio\Core\TracklistStore::get_tracklist( $post->ID ),
@@ -1101,15 +1102,26 @@ final class AdminInterface {
 			}
 		}
 
-		$global_providers = get_option( 'mds_rs_providers', array() );
-		$global_providers = is_array( $global_providers ) ? $global_providers : array();
-		$provider_names   = array();
+		$global_providers      = \MDS\ReleaseStudio\Core\Providers::defaults();
+		$provider_names        = array();
+		$provider_search_urls  = array();
+		$release_title_decoded = html_entity_decode( (string) get_the_title( $post->ID ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		foreach ( $global_providers as $gp ) {
 			if ( ! isset( $gp['name'] ) ) {
 				continue;
 			}
-
-			$provider_names[] = $gp['name'];
+			$pname            = (string) $gp['name'];
+			$provider_names[] = $pname;
+			if ( ! empty( $gp['search_url'] ) && class_exists( \MDS\ReleaseStudio\Core\StreamingProviderTaxonomy::class ) ) {
+				$provider_search_urls[ $pname ] = \MDS\ReleaseStudio\Core\StreamingProviderTaxonomy::build_search_url(
+					(string) $gp['search_url'],
+					array(
+						'artist' => $selected_artist_title,
+						'title'  => $release_title_decoded,
+						'album'  => $release_title_decoded,
+					)
+				);
+			}
 		}
 
 		$streaming_links_value = get_post_meta( $post->ID, 'streaming_links', true );
@@ -1174,6 +1186,7 @@ final class AdminInterface {
 			'selected_artist_edit_url' => $selected_artist_edit_url,
 			'artist_homepage_url'      => $artist_homepage_url,
 			'providers'                => $provider_names,
+			'provider_search_urls'     => $provider_search_urls,
 			'streaming_links'          => $streaming_links,
 			'upc_ean'                  => $upc_ean,
 			'record_label'             => $record_label,
@@ -1751,6 +1764,8 @@ final class AdminInterface {
 
 		$top_slugs    = array(
 			Dashboard::MENU_SLUG,
+			'edit.php?post_type=track',
+			'edit.php?post_type=lyric',
 			'edit.php?post_type=release',
 			'edit.php?post_type=artist',
 			'edit.php?post_type=label',

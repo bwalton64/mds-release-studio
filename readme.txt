@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.6.1
+Stable tag: 3.7.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -66,6 +66,12 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
+= 3.7.0 =
+* Added admin-only Master Lyrics CPT (lyric) with variation support (Original, Radio Edit, Clean, Disco Mix, etc.), bidirectional sync to Master Tracks & Releases, and one-time idempotent migration.
+* Moved Tracks and Lyrics above Releases in the Release Studio admin menu and top navigation bar.
+* Added admin-only Streaming Providers taxonomy (streaming_provider) under Attributes with editable brand colors, Font Awesome icons, aliases, and verified {artist}/{title}/{album}/{isrc} search URL templates used as defaults until overwritten by Lookup.
+* Synced Settings -> Block Defaults provider edits and CSV/XML importers with StreamingProviderTaxonomy, and updated Free Core LyricsStore to key by track_id.
+
 = 3.6.1 =
 * Made Master Track CPT (track) the bidirectional SSOT for ISRC, ISWC, PRO Work IDs, duration, SoundCloud URN, streaming links, splits, master splits, sync metadata, and lyrics.
 * Bound track_id back onto Release tracklist rows and propagated updates across all sibling Releases sharing a Master Track while preserving each Release’s disc, track number, and version title.

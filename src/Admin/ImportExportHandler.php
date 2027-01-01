@@ -2010,9 +2010,9 @@ final class ImportExportHandler {
 		$pending_sync_items  = array();
 		$broadcasted_artists = array();
 
-		// Build dynamic list of streaming provider names (configured + legacy defaults).
+		// Build dynamic list of streaming provider names (taxonomy + legacy defaults).
 		$provider_names       = array( 'Spotify', 'Apple Music', 'Amazon Music', 'YouTube Music', 'Soundcloud' );
-		$configured_providers = get_option( 'mds_rs_providers', array() );
+		$configured_providers = \MDS\ReleaseStudio\Core\Providers::defaults();
 		if ( is_array( $configured_providers ) ) {
 			foreach ( $configured_providers as $configured_provider ) {
 				if (
