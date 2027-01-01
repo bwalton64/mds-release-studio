@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [3.8.0] - 2027-01-01
+
+### Added
+- Enabled Unified Title Bar and search/filter dropdowns on Tracks and Lyrics list and edit screens.
+- Upgraded Edit Track and Edit Lyric Sheet to React + MDS Admin UI SDK editors (js/track-editor.js, js/lyric-editor.js) with tooltips on every field, FormTokenField tag-cloud selectors, and AJAX REST endpoints (/mds/v1/tracks/{id}, /mds/v1/lyrics/{id}).
+- Added 1:N Track-to-Lyrics linking so a single Master Track can own multiple Lyric Sheet variations, plus unified full-length audio sources (SoundCloud URN, Local Media Library upload, Dropbox/Google Drive direct-stream URL normalization).
+
 ## [3.7.0] - 2027-01-01
 
 ### Added & Fixed

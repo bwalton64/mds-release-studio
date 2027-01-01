@@ -1822,14 +1822,14 @@ final class AdminInterface {
 		if ( ! $screen ) {
 			return $classes;
 		}
-		if ( in_array( $screen->post_type, array( 'artist', 'label' ), true )
+		if ( in_array( $screen->post_type, array( 'artist', 'label', 'track', 'lyric' ), true )
 			&& in_array( $screen->base, array( 'edit', 'post' ), true ) ) {
 			$classes .= ' mds-ui-post-type-frame-host mds-ui-post-type-frame-host';
 		}
 		if ( self::is_framed_catalog_screen( $screen ) ) {
 			$classes .= ' mds-rs-catalog-screen';
 		}
-		if ( 'post' === $screen->base && in_array( $screen->post_type, array( 'release', 'artist', 'label' ), true ) ) {
+		if ( 'post' === $screen->base && in_array( $screen->post_type, array( 'release', 'artist', 'label', 'track', 'lyric' ), true ) ) {
 			$classes .= ' mds-rs-editor-screen';
 		}
 		return $classes;
@@ -1880,6 +1880,22 @@ final class AdminInterface {
 			$title      = ( 'add' === $screen->action )
 				? __( 'Add New Label', 'mds-release-studio' )
 				: __( 'Edit Label', 'mds-release-studio' );
+		} elseif ( 'edit' === $screen->base && 'track' === $screen->post_type ) {
+			$active_key = 'tracks';
+			$title      = __( 'All Tracks', 'mds-release-studio' );
+		} elseif ( 'post' === $screen->base && 'track' === $screen->post_type ) {
+			$active_key = 'tracks';
+			$title      = ( 'add' === $screen->action )
+				? __( 'Add New Track', 'mds-release-studio' )
+				: __( 'Edit Track', 'mds-release-studio' );
+		} elseif ( 'edit' === $screen->base && 'lyric' === $screen->post_type ) {
+			$active_key = 'lyrics';
+			$title      = __( 'All Lyrics', 'mds-release-studio' );
+		} elseif ( 'post' === $screen->base && 'lyric' === $screen->post_type ) {
+			$active_key = 'lyrics';
+			$title      = ( 'add' === $screen->action )
+				? __( 'Add New Lyric Sheet', 'mds-release-studio' )
+				: __( 'Edit Lyric Sheet', 'mds-release-studio' );
 		} elseif ( 'edit' === $screen->base && 'mds_campaign' === $screen->post_type ) {
 			$active_key = 'campaigns';
 			$title      = __( 'All Campaigns', 'mds-release-studio' );
@@ -1905,6 +1921,8 @@ final class AdminInterface {
 		}
 		if ( class_exists( \MDS\AdminUi\PostTypeHeader::class ) ) {
 			$active_slug = match ( $active_key ) {
+				'tracks'               => 'edit.php?post_type=track',
+				'lyrics'               => 'edit.php?post_type=lyric',
 				'releases'             => 'edit.php?post_type=release',
 				'artists'              => 'edit.php?post_type=artist',
 				'labels'               => 'edit.php?post_type=label',
@@ -1945,11 +1963,11 @@ final class AdminInterface {
 	 * @return bool
 	 */
 	private static function is_framed_catalog_screen( \WP_Screen $screen ): bool {
-		if ( in_array( $screen->base, array( 'edit', 'post' ), true ) && in_array( $screen->post_type, array( 'release', 'artist', 'label', 'mds_campaign' ), true ) ) {
+		if ( in_array( $screen->base, array( 'edit', 'post' ), true ) && in_array( $screen->post_type, array( 'release', 'artist', 'label', 'track', 'lyric', 'mds_campaign' ), true ) ) {
 			return true;
 		}
 		if ( in_array( $screen->base, array( 'edit-tags', 'term' ), true )
-			&& in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag' ), true ) ) {
+			&& in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society', 'streaming_provider', 'mds_fs_platform' ), true ) ) {
 			return true;
 		}
 		return false;

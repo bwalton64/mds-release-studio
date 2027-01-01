@@ -28,21 +28,24 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class TrackModel {
 
-	public const POST_TYPE          = 'track';
-	public const MIGRATED_OPTION    = 'mds_rs_tracks_migrated_v1';
-	public const META_ISRC          = '_mds_track_isrc';
-	public const META_ISWC          = '_mds_track_iswc';
-	public const META_PRO_WORK_IDS  = '_mds_track_pro_work_ids';
-	public const META_DURATION      = '_mds_track_duration';
-	public const META_EXPLICIT      = '_mds_track_explicit';
-	public const META_SC_URN        = '_mds_track_soundcloud_urn';
-	public const META_LINKS         = '_mds_track_streaming_links';
-	public const META_RELEASE_IDS   = '_mds_track_release_ids';
-	public const META_SPLITS        = '_mds_track_splits';
-	public const META_MASTER_SPLITS = '_mds_track_master_splits';
-	public const META_SYNC          = '_mds_track_sync';
-	public const META_LYRICS        = '_mds_track_lyrics';
-	public const META_LYRIC_ID      = '_mds_track_lyric_id';
+	public const POST_TYPE                = 'track';
+	public const MIGRATED_OPTION          = 'mds_rs_tracks_migrated_v1';
+	public const META_ISRC                = '_mds_track_isrc';
+	public const META_ISWC                = '_mds_track_iswc';
+	public const META_PRO_WORK_IDS        = '_mds_track_pro_work_ids';
+	public const META_DURATION            = '_mds_track_duration';
+	public const META_EXPLICIT            = '_mds_track_explicit';
+	public const META_SC_URN              = '_mds_track_soundcloud_urn';
+	public const META_LINKS               = '_mds_track_streaming_links';
+	public const META_RELEASE_IDS         = '_mds_track_release_ids';
+	public const META_SPLITS              = '_mds_track_splits';
+	public const META_MASTER_SPLITS       = '_mds_track_master_splits';
+	public const META_SYNC                = '_mds_track_sync';
+	public const META_LYRICS              = '_mds_track_lyrics';
+	public const META_LYRIC_ID            = '_mds_track_lyric_id';
+	public const META_LYRIC_IDS           = '_mds_track_lyric_ids';
+	public const META_AUDIO_ATTACHMENT_ID = '_mds_track_audio_attachment_id';
+	public const META_AUDIO_EXTERNAL_URL  = '_mds_track_audio_external_url';
 
 	/**
 	 * Re-entrancy guard preventing Release -> Master Track -> Release sync loops.
@@ -64,6 +67,9 @@ final class TrackModel {
 		add_action( 'save_post_' . self::POST_TYPE, array( self::class, 'save_track_meta_box' ), 10, 2 );
 		add_filter( 'manage_' . self::POST_TYPE . '_posts_columns', array( self::class, 'filter_columns' ) );
 		add_action( 'manage_' . self::POST_TYPE . '_posts_custom_column', array( self::class, 'render_column' ), 10, 2 );
+		add_action( 'restrict_manage_posts', array( self::class, 'render_list_filters' ) );
+		add_action( 'pre_get_posts', array( self::class, 'apply_list_filters' ) );
+		add_action( 'rest_api_init', array( self::class, 'register_rest_routes' ) );
 	}
 
 	/**
@@ -510,132 +516,302 @@ final class TrackModel {
 	}
 
 	/**
-	 * Renders the Master Track meta box.
+	 * Normalizes Dropbox and Google Drive share URLs into direct-streamable audio URLs
+	 * usable by HTML5 `<audio>` players and AI audio analysis / transcription.
 	 *
-	 * @param \WP_Post $post Track post.
-	 * @return void
+	 * @param string $url Raw external audio URL.
+	 * @return string Normalized URL.
 	 */
-	public static function render_track_meta_box( \WP_Post $post ): void {
-		$isrc     = (string) get_post_meta( $post->ID, self::META_ISRC, true );
-		$iswc     = (string) get_post_meta( $post->ID, self::META_ISWC, true );
-		$dur      = (int) get_post_meta( $post->ID, self::META_DURATION, true );
-		$sc_urn   = (string) get_post_meta( $post->ID, self::META_SC_URN, true );
-		$work_ids = self::get_json_meta( $post->ID, self::META_PRO_WORK_IDS );
-		$rids     = self::get_json_meta( $post->ID, self::META_RELEASE_IDS );
-		wp_nonce_field( 'mds_save_master_track', 'mds_master_track_nonce' );
-		?>
-		<table class="form-table">
-			<tr>
-				<th><label for="mds_track_isrc"><?php esc_html_e( 'ISRC (Master Recording)', 'mds-release-studio' ); ?></label></th>
-				<td><input type="text" id="mds_track_isrc" name="mds_track_isrc" value="<?php echo esc_attr( $isrc ); ?>" class="regular-text code" placeholder="USRC17607839" /></td>
-			</tr>
-			<tr>
-				<th><label for="mds_track_iswc"><?php esc_html_e( 'ISWC (Composition)', 'mds-release-studio' ); ?></label></th>
-				<td><input type="text" id="mds_track_iswc" name="mds_track_iswc" value="<?php echo esc_attr( $iswc ); ?>" class="regular-text code" placeholder="T-123.456.789-0" /></td>
-			</tr>
-			<tr>
-				<th><label for="mds_track_ascap_work_id"><?php esc_html_e( 'PRO Work IDs', 'mds-release-studio' ); ?></label></th>
-				<td>
-					<p class="description" style="margin-top:0;">
-						<?php
-						if ( empty( $work_ids ) ) {
-							esc_html_e( 'No PRO Work IDs recorded yet. Use MDS Portal Autofill on ASCAP Member Access or enter below.', 'mds-release-studio' );
-						} else {
-							foreach ( $work_ids as $soc => $wid ) {
-								echo '<code>' . esc_html( (string) $soc . ': ' . (string) $wid ) . '</code> ';
-							}
-						}
-						?>
-					</p>
-					<input type="text" id="mds_track_ascap_work_id" name="mds_track_ascap_work_id" value="<?php echo esc_attr( (string) ( $work_ids['ASCAP'] ?? '' ) ); ?>" class="regular-text code" placeholder="<?php esc_attr_e( 'ASCAP Work ID (e.g. 912345678)', 'mds-release-studio' ); ?>" />
-				</td>
-			</tr>
-			<tr>
-				<th><label for="mds_track_duration"><?php esc_html_e( 'Duration (seconds)', 'mds-release-studio' ); ?></label></th>
-				<td><input type="number" id="mds_track_duration" name="mds_track_duration" min="0" value="<?php echo esc_attr( (string) $dur ); ?>" class="small-text" /></td>
-			</tr>
-			<tr>
-				<th><label for="mds_track_sc_urn"><?php esc_html_e( 'SoundCloud Track URN', 'mds-release-studio' ); ?></label></th>
-				<td><input type="text" id="mds_track_sc_urn" name="mds_track_sc_urn" value="<?php echo esc_attr( $sc_urn ); ?>" class="regular-text code" placeholder="soundcloud:tracks:123456789" /></td>
-			</tr>
-			<tr>
-				<th><?php esc_html_e( 'Linked Lyric Sheet', 'mds-release-studio' ); ?></th>
-				<td>
-					<?php
-					$lyric_id = (int) get_post_meta( $post->ID, self::META_LYRIC_ID, true );
-					$lp       = $lyric_id > 0 ? get_post( $lyric_id ) : null;
-					if ( $lp instanceof \WP_Post && LyricModel::POST_TYPE === $lp->post_type ) {
-						$l_var = (string) get_post_meta( $lp->ID, LyricModel::META_VARIANT, true );
-						printf(
-							'<a href="%s">%s</a>%s',
-							esc_url( (string) get_edit_post_link( $lp->ID ) ),
-							esc_html( $lp->post_title ),
-							'' !== $l_var ? ' <span class="description">(' . esc_html( $l_var ) . ')</span>' : ''
-						);
-					} else {
-						echo '<em>' . esc_html__( 'No Lyric Sheet linked yet.', 'mds-release-studio' ) . '</em> ';
-						printf(
-							'<a href="%s">%s</a>',
-							esc_url( admin_url( 'post-new.php?post_type=' . LyricModel::POST_TYPE ) ),
-							esc_html__( 'Create Lyric Sheet', 'mds-release-studio' )
-						);
-					}
-					?>
-				</td>
-			</tr>
-			<tr>
-				<th><?php esc_html_e( 'Used On Releases', 'mds-release-studio' ); ?></th>
-				<td>
-					<?php
-					if ( empty( $rids ) ) {
-						echo '<em>' . esc_html__( 'Not linked to any releases yet.', 'mds-release-studio' ) . '</em>';
-					} else {
-						foreach ( $rids as $rid ) {
-							$rp = get_post( (int) $rid );
-							if ( $rp instanceof \WP_Post ) {
-								printf(
-									'<a href="%s" style="display:inline-block;margin-right:10px;">%s</a>',
-									esc_url( (string) get_edit_post_link( $rp->ID ) ),
-									esc_html( $rp->post_title )
-								);
-							}
-						}
-					}
-					?>
-				</td>
-			</tr>
-		</table>
-		<?php
+	public static function normalize_cloud_audio_url( string $url ): string {
+		$url = trim( $url );
+		if ( '' === $url ) {
+			return '';
+		}
+		if ( false !== stripos( $url, 'dropbox.com' ) ) {
+			$url = preg_replace( '/([?&])dl=0(&|$)/', '$1dl=1$2', $url ) ?? $url;
+			if ( false === stripos( $url, 'dl=1' ) && false === stripos( $url, 'raw=1' ) ) {
+				$url .= ( false === strpos( $url, '?' ) ? '?' : '&' ) . 'dl=1';
+			}
+			return esc_url_raw( $url );
+		}
+		if ( preg_match( '#drive\.google\.com/file/d/([A-Za-z0-9_\-]+)#', $url, $m ) ) {
+			return esc_url_raw( 'https://drive.google.com/uc?export=download&id=' . $m[1] );
+		}
+		if ( preg_match( '#drive\.google\.com/open\?id=([A-Za-z0-9_\-]+)#', $url, $m ) ) {
+			return esc_url_raw( 'https://drive.google.com/uc?export=download&id=' . $m[1] );
+		}
+		return esc_url_raw( $url );
 	}
 
 	/**
-	 * Saves Master Track meta box fields.
+	 * Resolves the best available full-length audio source for a Master Track
+	 * (Local Media Library -> Cloud URL (Dropbox/Google Drive/Direct) -> SoundCloud URN).
 	 *
-	 * @param int      $post_id Track post ID.
-	 * @param \WP_Post $post    Track post object.
+	 * @param int $track_id Master Track post ID.
+	 * @return array<string, mixed>
+	 */
+	public static function resolve_audio_source( int $track_id ): array {
+		$att_id   = (int) get_post_meta( $track_id, self::META_AUDIO_ATTACHMENT_ID, true );
+		$att_url  = $att_id > 0 ? (string) wp_get_attachment_url( $att_id ) : '';
+		$att_name = $att_id > 0 ? basename( (string) get_attached_file( $att_id ) ) : '';
+		$ext_raw  = (string) get_post_meta( $track_id, self::META_AUDIO_EXTERNAL_URL, true );
+		$ext_url  = self::normalize_cloud_audio_url( $ext_raw );
+		$sc_urn   = (string) get_post_meta( $track_id, self::META_SC_URN, true );
+
+		$primary_type = 'none';
+		$primary_url  = '';
+		if ( '' !== $att_url ) {
+			$primary_type = 'local';
+			$primary_url  = $att_url;
+		} elseif ( '' !== $ext_url ) {
+			$primary_type = 'cloud';
+			$primary_url  = $ext_url;
+		} elseif ( '' !== $sc_urn ) {
+			$primary_type = 'soundcloud';
+		}
+
+		return array(
+			'primary_type'         => $primary_type,
+			'primary_url'          => $primary_url,
+			'audio_attachment_id'  => $att_id,
+			'audio_attachment_url' => $att_url,
+			'audio_filename'       => $att_name,
+			'audio_external_url'   => $ext_raw,
+			'audio_stream_url'     => $ext_url,
+			'soundcloud_urn'       => $sc_urn,
+		);
+	}
+
+	/**
+	 * Returns all Lyric Sheet IDs linked to a Master Track (1:N Track -> Lyrics).
+	 *
+	 * @param int $track_id Master Track post ID.
+	 * @return int[]
+	 */
+	public static function get_linked_lyric_ids( int $track_id ): array {
+		$ids     = self::get_json_meta( $track_id, self::META_LYRIC_IDS );
+		$ids     = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		$primary = (int) get_post_meta( $track_id, self::META_LYRIC_ID, true );
+		if ( $primary > 0 && ! in_array( $primary, $ids, true ) ) {
+			array_unshift( $ids, $primary );
+		}
+		return $ids;
+	}
+
+	/**
+	 * Builds the boot payload for `js/track-editor.js` and `GET /mds/v1/tracks/{id}`.
+	 *
+	 * @param int $post_id Master Track post ID.
+	 * @return array<string, mixed>
+	 */
+	public static function get_editor_boot_data( int $post_id ): array {
+		$isrc     = $post_id > 0 ? (string) get_post_meta( $post_id, self::META_ISRC, true ) : '';
+		$iswc     = $post_id > 0 ? (string) get_post_meta( $post_id, self::META_ISWC, true ) : '';
+		$dur      = $post_id > 0 ? (int) get_post_meta( $post_id, self::META_DURATION, true ) : 0;
+		$explicit = $post_id > 0 && '1' === (string) get_post_meta( $post_id, self::META_EXPLICIT, true );
+		$work_ids = $post_id > 0 ? self::get_json_meta( $post_id, self::META_PRO_WORK_IDS ) : array();
+		$rids     = $post_id > 0 ? array_values( array_unique( array_filter( array_map( 'intval', self::get_json_meta( $post_id, self::META_RELEASE_IDS ) ) ) ) ) : array();
+		$lids     = $post_id > 0 ? self::get_linked_lyric_ids( $post_id ) : array();
+		$splits   = $post_id > 0 ? self::get_json_meta( $post_id, self::META_SPLITS ) : array();
+		$msplits  = $post_id > 0 ? self::get_json_meta( $post_id, self::META_MASTER_SPLITS ) : array();
+		$sync     = $post_id > 0 ? self::get_json_meta( $post_id, self::META_SYNC ) : array();
+		$audio    = $post_id > 0 ? self::resolve_audio_source( $post_id ) : self::resolve_audio_source( 0 );
+		$title    = $post_id > 0 ? html_entity_decode( (string) get_the_title( $post_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) : '';
+
+		$artist_name = '';
+		if ( ! empty( $rids ) ) {
+			$first_rid = (int) $rids[0];
+			$aid       = (int) get_post_meta( $first_rid, 'artist_id', true );
+			if ( $aid > 0 ) {
+				$artist_name = html_entity_decode( (string) get_the_title( $aid ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			}
+		}
+
+		$all_releases = array();
+		$rel_posts    = get_posts(
+			array(
+				'post_type'      => 'release',
+				'post_status'    => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+				'posts_per_page' => 100,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+			)
+		);
+		foreach ( $rel_posts as $rp ) {
+			if ( $rp instanceof \WP_Post ) {
+				$all_releases[] = array(
+					'id'       => (int) $rp->ID,
+					'title'    => html_entity_decode( (string) $rp->post_title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+					'edit_url' => (string) get_edit_post_link( $rp->ID, 'raw' ),
+				);
+			}
+		}
+
+		$all_lyrics = class_exists( LyricModel::class ) ? LyricModel::list_all() : array();
+
+		return array(
+			'postId'      => $post_id,
+			'title'       => $title,
+			'artistName'  => $artist_name,
+			'restUrl'     => esc_url_raw( rest_url( 'mds/v1/tracks/' ) ),
+			'nonce'       => wp_create_nonce( 'wp_rest' ),
+			'newLyricUrl' => esc_url_raw( admin_url( 'post-new.php?post_type=' . LyricModel::POST_TYPE ) ),
+			'fields'      => array(
+				'isrc'                 => $isrc,
+				'iswc'                 => $iswc,
+				'pro_work_ids'         => $work_ids,
+				'duration_seconds'     => $dur,
+				'explicit'             => $explicit,
+				'soundcloud_urn'       => (string) ( $audio['soundcloud_urn'] ?? '' ),
+				'audio_attachment_id'  => (int) ( $audio['audio_attachment_id'] ?? 0 ),
+				'audio_attachment_url' => (string) ( $audio['audio_attachment_url'] ?? '' ),
+				'audio_filename'       => (string) ( $audio['audio_filename'] ?? '' ),
+				'audio_external_url'   => (string) ( $audio['audio_external_url'] ?? '' ),
+				'audio_primary_url'    => (string) ( $audio['primary_url'] ?? '' ),
+				'lyric_ids'            => $lids,
+				'release_ids'          => $rids,
+				'composition_splits'   => $splits,
+				'master_splits'        => $msplits,
+				'sync'                 => $sync,
+			),
+			'allLyrics'   => $all_lyrics,
+			'allReleases' => $all_releases,
+		);
+	}
+
+	/**
+	 * Registers REST routes for Master Track editing (`GET/POST /mds/v1/tracks/{id}`).
+	 *
 	 * @return void
 	 */
-	public static function save_track_meta_box( int $post_id, \WP_Post $post ): void {
-		unset( $post );
-		if ( ! isset( $_POST['mds_master_track_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mds_master_track_nonce'] ) ), 'mds_save_master_track' ) ) {
-			return;
-		}
-		if ( ! current_user_can( 'edit_post', $post_id ) ) {
-			return;
-		}
-		update_post_meta( $post_id, self::META_ISRC, TracklistStore::normalize_isrc( sanitize_text_field( (string) wp_unslash( $_POST['mds_track_isrc'] ?? '' ) ) ) );
-		update_post_meta( $post_id, self::META_ISWC, TracklistStore::normalize_iswc( sanitize_text_field( (string) wp_unslash( $_POST['mds_track_iswc'] ?? '' ) ) ) );
-		update_post_meta( $post_id, self::META_DURATION, max( 0, absint( wp_unslash( $_POST['mds_track_duration'] ?? 0 ) ) ) );
-		update_post_meta( $post_id, self::META_SC_URN, sanitize_text_field( (string) wp_unslash( $_POST['mds_track_sc_urn'] ?? '' ) ) );
+	public static function register_rest_routes(): void {
+		register_rest_route(
+			'mds/v1',
+			'/tracks/(?P<id>\d+)',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::READABLE,
+					'permission_callback' => static function ( \WP_REST_Request $req ): bool {
+						return current_user_can( 'edit_post', (int) $req->get_param( 'id' ) );
+					},
+					'callback'            => static function ( \WP_REST_Request $req ): \WP_REST_Response {
+						return rest_ensure_response( self::get_editor_boot_data( (int) $req->get_param( 'id' ) ) );
+					},
+				),
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'permission_callback' => static function ( \WP_REST_Request $req ): bool {
+						return current_user_can( 'edit_post', (int) $req->get_param( 'id' ) );
+					},
+					'callback'            => array( self::class, 'handle_rest_save' ),
+				),
+			)
+		);
+	}
 
-		$ascap_id = sanitize_text_field( (string) wp_unslash( $_POST['mds_track_ascap_work_id'] ?? '' ) );
-		$wids     = self::get_json_meta( $post_id, self::META_PRO_WORK_IDS );
-		if ( '' !== $ascap_id ) {
-			$wids['ASCAP'] = $ascap_id;
-		} else {
-			unset( $wids['ASCAP'] );
+	/**
+	 * Handles AJAX/REST save of a Master Track and propagates changes to linked Releases & Lyrics.
+	 *
+	 * @param \WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response
+	 */
+	public static function handle_rest_save( \WP_REST_Request $request ): \WP_REST_Response {
+		$post_id = (int) $request->get_param( 'id' );
+		$body    = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			$body = $request->get_params();
 		}
-		update_post_meta( $post_id, self::META_PRO_WORK_IDS, wp_slash( (string) wp_json_encode( $wids ) ) );
+		self::persist_fields( $post_id, $body );
+		return rest_ensure_response(
+			array(
+				'saved'   => true,
+				'message' => __( 'Master Track saved and synced across linked Releases.', 'mds-release-studio' ),
+				'data'    => self::get_editor_boot_data( $post_id ),
+			)
+		);
+	}
+
+	/**
+	 * Persists Master Track fields from either classic POST or REST JSON payload.
+	 *
+	 * @param int                  $post_id Track post ID.
+	 * @param array<string, mixed> $data    Field payload.
+	 * @return void
+	 */
+	public static function persist_fields( int $post_id, array $data ): void {
+		if ( $post_id <= 0 ) {
+			return;
+		}
+		if ( array_key_exists( 'isrc', $data ) ) {
+			update_post_meta( $post_id, self::META_ISRC, TracklistStore::normalize_isrc( sanitize_text_field( (string) $data['isrc'] ) ) );
+		}
+		if ( array_key_exists( 'iswc', $data ) ) {
+			update_post_meta( $post_id, self::META_ISWC, TracklistStore::normalize_iswc( sanitize_text_field( (string) $data['iswc'] ) ) );
+		}
+		if ( array_key_exists( 'duration_seconds', $data ) ) {
+			update_post_meta( $post_id, self::META_DURATION, max( 0, absint( $data['duration_seconds'] ) ) );
+		}
+		if ( array_key_exists( 'explicit', $data ) ) {
+			update_post_meta( $post_id, self::META_EXPLICIT, ! empty( $data['explicit'] ) ? '1' : '' );
+		}
+		if ( array_key_exists( 'soundcloud_urn', $data ) ) {
+			update_post_meta( $post_id, self::META_SC_URN, sanitize_text_field( (string) $data['soundcloud_urn'] ) );
+		}
+		if ( array_key_exists( 'audio_attachment_id', $data ) ) {
+			$att_id = max( 0, absint( $data['audio_attachment_id'] ) );
+			if ( $att_id > 0 ) {
+				update_post_meta( $post_id, self::META_AUDIO_ATTACHMENT_ID, $att_id );
+			} else {
+				delete_post_meta( $post_id, self::META_AUDIO_ATTACHMENT_ID );
+			}
+		}
+		if ( array_key_exists( 'audio_external_url', $data ) ) {
+			$ext = trim( esc_url_raw( (string) $data['audio_external_url'] ) );
+			if ( '' !== $ext ) {
+				update_post_meta( $post_id, self::META_AUDIO_EXTERNAL_URL, $ext );
+			} else {
+				delete_post_meta( $post_id, self::META_AUDIO_EXTERNAL_URL );
+			}
+		}
+		if ( isset( $data['pro_work_ids'] ) && is_array( $data['pro_work_ids'] ) ) {
+			$clean_wids = array();
+			foreach ( $data['pro_work_ids'] as $soc => $wid ) {
+				$s_clean = strtoupper( sanitize_text_field( (string) $soc ) );
+				$w_clean = sanitize_text_field( (string) $wid );
+				if ( '' !== $s_clean && '' !== $w_clean ) {
+					$clean_wids[ $s_clean ] = $w_clean;
+				}
+			}
+			update_post_meta( $post_id, self::META_PRO_WORK_IDS, wp_slash( (string) wp_json_encode( $clean_wids ) ) );
+		}
+		if ( isset( $data['composition_splits'] ) && is_array( $data['composition_splits'] ) ) {
+			update_post_meta( $post_id, self::META_SPLITS, wp_slash( (string) wp_json_encode( array_values( $data['composition_splits'] ), JSON_INVALID_UTF8_SUBSTITUTE ) ) );
+		}
+		if ( isset( $data['master_splits'] ) && is_array( $data['master_splits'] ) ) {
+			update_post_meta( $post_id, self::META_MASTER_SPLITS, wp_slash( (string) wp_json_encode( array_values( $data['master_splits'] ), JSON_INVALID_UTF8_SUBSTITUTE ) ) );
+		}
+		if ( isset( $data['sync'] ) && is_array( $data['sync'] ) ) {
+			update_post_meta( $post_id, self::META_SYNC, wp_slash( (string) wp_json_encode( $data['sync'], JSON_INVALID_UTF8_SUBSTITUTE ) ) );
+		}
+		if ( isset( $data['lyric_ids'] ) && is_array( $data['lyric_ids'] ) ) {
+			$lids = array_values( array_unique( array_filter( array_map( 'intval', $data['lyric_ids'] ) ) ) );
+			update_post_meta( $post_id, self::META_LYRIC_IDS, wp_slash( (string) wp_json_encode( $lids ) ) );
+			if ( ! empty( $lids ) ) {
+				update_post_meta( $post_id, self::META_LYRIC_ID, (int) $lids[0] );
+			} else {
+				delete_post_meta( $post_id, self::META_LYRIC_ID );
+			}
+			if ( class_exists( LyricModel::class ) ) {
+				foreach ( $lids as $lid ) {
+					LyricModel::link_track( $lid, $post_id, true );
+				}
+			}
+		}
+		if ( isset( $data['release_ids'] ) && is_array( $data['release_ids'] ) ) {
+			$rids = array_values( array_unique( array_filter( array_map( 'intval', $data['release_ids'] ) ) ) );
+			update_post_meta( $post_id, self::META_RELEASE_IDS, wp_slash( (string) wp_json_encode( $rids ) ) );
+		}
+
 		if ( ! self::$syncing ) {
 			self::$syncing = true;
 			try {
@@ -643,6 +819,245 @@ final class TrackModel {
 			} finally {
 				self::$syncing = false;
 			}
+		}
+	}
+
+	/**
+	 * Renders the Master Track meta box mount point for `js/track-editor.js`.
+	 *
+	 * @param \WP_Post $post Track post.
+	 * @return void
+	 */
+	public static function render_track_meta_box( \WP_Post $post ): void {
+		wp_nonce_field( 'mds_save_master_track', 'mds_master_track_nonce' );
+		echo '<div id="mds-rs-track-editor-root" data-post-id="' . esc_attr( (string) $post->ID ) . '">';
+		echo '<p class="description">' . esc_html__( 'Loading Master Track Studio…', 'mds-release-studio' ) . '</p>';
+		echo '</div>';
+		echo '<input type="hidden" id="mds_track_editor_payload" name="mds_track_editor_payload" value="" />';
+	}
+
+	/**
+	 * Saves Master Track meta box fields (supports React JSON payload and fallback fields).
+	 *
+	 * @param int      $post_id Track post ID.
+	 * @param \WP_Post $post    Track post object.
+	 * @return void
+	 */
+	public static function save_track_meta_box( int $post_id, \WP_Post $post ): void {
+		unset( $post );
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+		if ( ! isset( $_POST['mds_master_track_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mds_master_track_nonce'] ) ), 'mds_save_master_track' ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+		if ( ! empty( $_POST['mds_track_editor_payload'] ) ) {
+			$raw_json = sanitize_textarea_field( (string) wp_unslash( $_POST['mds_track_editor_payload'] ) );
+			$decoded  = json_decode( $raw_json, true );
+			if ( is_array( $decoded ) ) {
+				self::persist_fields( $post_id, $decoded );
+				return;
+			}
+		}
+		if ( isset( $_POST['mds_track_isrc'] ) ) {
+			$ascap_id = sanitize_text_field( (string) wp_unslash( $_POST['mds_track_ascap_work_id'] ?? '' ) );
+			$wids     = self::get_json_meta( $post_id, self::META_PRO_WORK_IDS );
+			if ( '' !== $ascap_id ) {
+				$wids['ASCAP'] = $ascap_id;
+			} else {
+				unset( $wids['ASCAP'] );
+			}
+			self::persist_fields(
+				$post_id,
+				array(
+					'isrc'             => sanitize_text_field( (string) wp_unslash( $_POST['mds_track_isrc'] ?? '' ) ),
+					'iswc'             => sanitize_text_field( (string) wp_unslash( $_POST['mds_track_iswc'] ?? '' ) ),
+					'duration_seconds' => absint( wp_unslash( $_POST['mds_track_duration'] ?? 0 ) ),
+					'soundcloud_urn'   => sanitize_text_field( (string) wp_unslash( $_POST['mds_track_sc_urn'] ?? '' ) ),
+					'pro_work_ids'     => $wids,
+				)
+			);
+		}
+	}
+
+	/**
+	 * Renders search and filter dropdowns above the Tracks list table.
+	 *
+	 * @param string $post_type Active post type.
+	 * @return void
+	 */
+	public static function render_list_filters( string $post_type ): void {
+		if ( self::POST_TYPE !== $post_type ) {
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only WP list-table filter GET params.
+		$f_isrc  = sanitize_key( (string) ( $_GET['mds_f_isrc'] ?? '' ) );
+		$f_iswc  = sanitize_key( (string) ( $_GET['mds_f_iswc'] ?? '' ) );
+		$f_audio = sanitize_key( (string) ( $_GET['mds_f_audio'] ?? '' ) );
+		$f_lyric = sanitize_key( (string) ( $_GET['mds_f_lyric'] ?? '' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		?>
+		<select name="mds_f_isrc" aria-label="<?php esc_attr_e( 'Filter by ISRC', 'mds-release-studio' ); ?>">
+			<option value=""><?php esc_html_e( 'All ISRC', 'mds-release-studio' ); ?></option>
+			<option value="has" <?php selected( $f_isrc, 'has' ); ?>><?php esc_html_e( 'Has ISRC', 'mds-release-studio' ); ?></option>
+			<option value="missing" <?php selected( $f_isrc, 'missing' ); ?>><?php esc_html_e( 'Missing ISRC', 'mds-release-studio' ); ?></option>
+		</select>
+		<select name="mds_f_iswc" aria-label="<?php esc_attr_e( 'Filter by ISWC', 'mds-release-studio' ); ?>">
+			<option value=""><?php esc_html_e( 'All ISWC', 'mds-release-studio' ); ?></option>
+			<option value="has" <?php selected( $f_iswc, 'has' ); ?>><?php esc_html_e( 'Has ISWC', 'mds-release-studio' ); ?></option>
+			<option value="missing" <?php selected( $f_iswc, 'missing' ); ?>><?php esc_html_e( 'Missing ISWC', 'mds-release-studio' ); ?></option>
+		</select>
+		<select name="mds_f_audio" aria-label="<?php esc_attr_e( 'Filter by Full Audio', 'mds-release-studio' ); ?>">
+			<option value=""><?php esc_html_e( 'All Audio', 'mds-release-studio' ); ?></option>
+			<option value="has" <?php selected( $f_audio, 'has' ); ?>><?php esc_html_e( 'Has Full Audio', 'mds-release-studio' ); ?></option>
+			<option value="missing" <?php selected( $f_audio, 'missing' ); ?>><?php esc_html_e( 'No Full Audio', 'mds-release-studio' ); ?></option>
+		</select>
+		<select name="mds_f_lyric" aria-label="<?php esc_attr_e( 'Filter by Lyrics', 'mds-release-studio' ); ?>">
+			<option value=""><?php esc_html_e( 'All Lyrics', 'mds-release-studio' ); ?></option>
+			<option value="has" <?php selected( $f_lyric, 'has' ); ?>><?php esc_html_e( 'Has Lyrics', 'mds-release-studio' ); ?></option>
+			<option value="missing" <?php selected( $f_lyric, 'missing' ); ?>><?php esc_html_e( 'Missing Lyrics', 'mds-release-studio' ); ?></option>
+		</select>
+		<?php
+	}
+
+	/**
+	 * Applies Tracks list-table dropdown filters and ISRC/ISWC/PRO search matching.
+	 *
+	 * @param \WP_Query $query Current query.
+	 * @return void
+	 */
+	public static function apply_list_filters( \WP_Query $query ): void {
+		if ( ! is_admin() || ! $query->is_main_query() || self::POST_TYPE !== $query->get( 'post_type' ) ) {
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only WP list-table filter GET params.
+		$f_isrc  = sanitize_key( (string) ( $_GET['mds_f_isrc'] ?? '' ) );
+		$f_iswc  = sanitize_key( (string) ( $_GET['mds_f_iswc'] ?? '' ) );
+		$f_audio = sanitize_key( (string) ( $_GET['mds_f_audio'] ?? '' ) );
+		$f_lyric = sanitize_key( (string) ( $_GET['mds_f_lyric'] ?? '' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$meta_query = (array) $query->get( 'meta_query' );
+		if ( 'has' === $f_isrc ) {
+			$meta_query[] = array(
+				'key'     => self::META_ISRC,
+				'value'   => '',
+				'compare' => '!=',
+			);
+		} elseif ( 'missing' === $f_isrc ) {
+			$meta_query[] = array(
+				'relation' => 'OR',
+				array(
+					'key'     => self::META_ISRC,
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => self::META_ISRC,
+					'value'   => '',
+					'compare' => '=',
+				),
+			);
+		}
+		if ( 'has' === $f_iswc ) {
+			$meta_query[] = array(
+				'key'     => self::META_ISWC,
+				'value'   => '',
+				'compare' => '!=',
+			);
+		} elseif ( 'missing' === $f_iswc ) {
+			$meta_query[] = array(
+				'relation' => 'OR',
+				array(
+					'key'     => self::META_ISWC,
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => self::META_ISWC,
+					'value'   => '',
+					'compare' => '=',
+				),
+			);
+		}
+		if ( 'has' === $f_audio ) {
+			$meta_query[] = array(
+				'relation' => 'OR',
+				array(
+					'key'     => self::META_SC_URN,
+					'value'   => '',
+					'compare' => '!=',
+				),
+				array(
+					'key'     => self::META_AUDIO_ATTACHMENT_ID,
+					'value'   => 0,
+					'compare' => '>',
+					'type'    => 'NUMERIC',
+				),
+				array(
+					'key'     => self::META_AUDIO_EXTERNAL_URL,
+					'value'   => '',
+					'compare' => '!=',
+				),
+			);
+		} elseif ( 'missing' === $f_audio ) {
+			$meta_query[] = array(
+				'relation' => 'AND',
+				array(
+					'relation' => 'OR',
+					array(
+						'key'     => self::META_SC_URN,
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => self::META_SC_URN,
+						'value'   => '',
+						'compare' => '=',
+					),
+				),
+				array(
+					'key'     => self::META_AUDIO_ATTACHMENT_ID,
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'relation' => 'OR',
+					array(
+						'key'     => self::META_AUDIO_EXTERNAL_URL,
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => self::META_AUDIO_EXTERNAL_URL,
+						'value'   => '',
+						'compare' => '=',
+					),
+				),
+			);
+		}
+		if ( 'has' === $f_lyric ) {
+			$meta_query[] = array(
+				'key'     => self::META_LYRIC_ID,
+				'value'   => 0,
+				'compare' => '>',
+				'type'    => 'NUMERIC',
+			);
+		} elseif ( 'missing' === $f_lyric ) {
+			$meta_query[] = array(
+				'relation' => 'OR',
+				array(
+					'key'     => self::META_LYRIC_ID,
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => self::META_LYRIC_ID,
+					'value'   => 0,
+					'compare' => '<=',
+					'type'    => 'NUMERIC',
+				),
+			);
+		}
+		if ( ! empty( $meta_query ) ) {
+			$query->set( 'meta_query', $meta_query );
 		}
 	}
 

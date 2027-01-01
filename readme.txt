@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.7.0
+Stable tag: 3.8.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -66,6 +66,11 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
+= 3.8.0 =
+* Enabled Unified Title Bar and search/filter dropdowns on Tracks and Lyrics list and edit screens.
+* Upgraded Edit Track and Edit Lyric Sheet to React + MDS Admin UI SDK editors (js/track-editor.js, js/lyric-editor.js) with tooltips on every field, FormTokenField tag-cloud selectors, and AJAX REST endpoints (/mds/v1/tracks/{id}, /mds/v1/lyrics/{id}).
+* Added 1:N Track-to-Lyrics linking so a single Master Track can own multiple Lyric Sheet variations, plus unified full-length audio sources (SoundCloud URN, Local Media Library upload, Dropbox/Google Drive direct-stream URL normalization).
+
 = 3.7.0 =
 * Added admin-only Master Lyrics CPT (lyric) with variation support (Original, Radio Edit, Clean, Disco Mix, etc.), bidirectional sync to Master Tracks & Releases, and one-time idempotent migration.
 * Moved Tracks and Lyrics above Releases in the Release Studio admin menu and top navigation bar.

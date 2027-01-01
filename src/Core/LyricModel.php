@@ -86,6 +86,9 @@ final class LyricModel {
 		add_action( 'save_post_' . self::POST_TYPE, array( self::class, 'save_meta_box' ), 10, 2 );
 		add_filter( 'manage_' . self::POST_TYPE . '_posts_columns', array( self::class, 'filter_columns' ) );
 		add_action( 'manage_' . self::POST_TYPE . '_posts_custom_column', array( self::class, 'render_column' ), 10, 2 );
+		add_action( 'restrict_manage_posts', array( self::class, 'render_list_filters' ) );
+		add_action( 'pre_get_posts', array( self::class, 'apply_list_filters' ) );
+		add_action( 'rest_api_init', array( self::class, 'register_rest_routes' ) );
 	}
 
 	/**
@@ -131,8 +134,8 @@ final class LyricModel {
 				if ( $lyric_id > 0 || ! is_array( $entry ) || ! self::has_content( $entry ) ) {
 					continue;
 				}
-				$title = html_entity_decode( (string) get_the_title( $tid ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-				$iswc  = (string) get_post_meta( $tid, TrackModel::META_ISWC, true );
+				$title         = html_entity_decode( (string) get_the_title( $tid ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				$iswc          = (string) get_post_meta( $tid, TrackModel::META_ISWC, true );
 				$entry['iswc'] = $iswc;
 				$created_id    = self::save_entry( 0, $entry, $tid, $title );
 				if ( $created_id > 0 ) {
@@ -304,27 +307,26 @@ final class LyricModel {
 	}
 
 	/**
-	 * Links a Master Track to a Lyric CPT post (and unlinks any previous Lyric post on that Track).
+	 * Links a Master Track to a Lyric CPT post (1:N Track -> Lyrics; a Track can have many Lyric variations).
 	 *
-	 * @param int $lyric_id Lyric post ID.
-	 * @param int $track_id Master Track post ID.
+	 * @param int  $lyric_id          Lyric post ID.
+	 * @param int  $track_id          Master Track post ID.
+	 * @param bool $preserve_existing Keep existing Lyric Sheets on the Track (always true for 1:N).
 	 * @return void
 	 */
-	public static function link_track( int $lyric_id, int $track_id ): void {
+	public static function link_track( int $lyric_id, int $track_id, bool $preserve_existing = true ): void {
+		unset( $preserve_existing );
 		if ( $lyric_id <= 0 || $track_id <= 0 ) {
 			return;
 		}
-		$prev_lyric_id = (int) get_post_meta( $track_id, TrackModel::META_LYRIC_ID, true );
-		if ( $prev_lyric_id > 0 && $prev_lyric_id !== $lyric_id ) {
-			$prev_raw  = get_post_meta( $prev_lyric_id, self::META_TRACK_IDS, true );
-			$prev_tids = is_string( $prev_raw ) ? json_decode( $prev_raw, true ) : $prev_raw;
-			if ( is_array( $prev_tids ) ) {
-				$prev_tids = array_values( array_diff( array_map( 'intval', $prev_tids ), array( $track_id ) ) );
-				update_post_meta( $prev_lyric_id, self::META_TRACK_IDS, wp_slash( (string) wp_json_encode( $prev_tids ) ) );
-			}
+		$existing_lids = TrackModel::get_linked_lyric_ids( $track_id );
+		if ( ! in_array( $lyric_id, $existing_lids, true ) ) {
+			$existing_lids[] = $lyric_id;
 		}
-
-		update_post_meta( $track_id, TrackModel::META_LYRIC_ID, $lyric_id );
+		update_post_meta( $track_id, TrackModel::META_LYRIC_IDS, wp_slash( (string) wp_json_encode( array_values( array_unique( array_filter( $existing_lids ) ) ) ) ) );
+		if ( (int) get_post_meta( $track_id, TrackModel::META_LYRIC_ID, true ) <= 0 ) {
+			update_post_meta( $track_id, TrackModel::META_LYRIC_ID, $lyric_id );
+		}
 
 		$raw  = get_post_meta( $lyric_id, self::META_TRACK_IDS, true );
 		$tids = is_string( $raw ) ? json_decode( $raw, true ) : $raw;
@@ -474,85 +476,180 @@ final class LyricModel {
 	}
 
 	/**
-	 * Renders the Lyric Sheet meta box.
+	 * Builds the boot payload for `js/lyric-editor.js` and `GET /mds/v1/lyrics/{id}`.
+	 *
+	 * @param int $post_id Lyric post ID.
+	 * @return array<string, mixed>
+	 */
+	public static function get_editor_boot_data( int $post_id ): array {
+		$entry = $post_id > 0 ? self::get_entry( $post_id ) : array();
+		if ( empty( $entry ) ) {
+			$entry = array(
+				'lyric_id'     => $post_id,
+				'title'        => '',
+				'variant'      => 'Original',
+				'iswc'         => '',
+				'ownership'    => 'owned',
+				'language'     => 'en',
+				'explicit'     => false,
+				'instrumental' => false,
+				'plain'        => '',
+				'synced_lrc'   => '',
+				'external_url' => '',
+				'translations' => array(),
+				'track_ids'    => array(),
+			);
+		}
+
+		$all_tracks  = array();
+		$artist_name = '';
+		$album_name  = '';
+		if ( post_type_exists( TrackModel::POST_TYPE ) ) {
+			$track_posts = get_posts(
+				array(
+					'post_type'      => TrackModel::POST_TYPE,
+					'post_status'    => array( 'publish', 'draft', 'private' ),
+					'posts_per_page' => 100,
+					'orderby'        => 'title',
+					'order'          => 'ASC',
+				)
+			);
+			foreach ( $track_posts as $tp ) {
+				if ( ! $tp instanceof \WP_Post ) {
+					continue;
+				}
+				$tid   = (int) $tp->ID;
+				$audio = TrackModel::resolve_audio_source( $tid );
+				$rids  = TrackModel::get_editor_boot_data( 0 );
+				unset( $rids );
+				$rel_raw  = get_post_meta( $tid, TrackModel::META_RELEASE_IDS, true );
+				$rel_ids  = is_string( $rel_raw ) ? json_decode( $rel_raw, true ) : $rel_raw;
+				$t_artist = '';
+				$t_album  = '';
+				if ( is_array( $rel_ids ) && ! empty( $rel_ids ) ) {
+					$first_rid = (int) $rel_ids[0];
+					$t_album   = html_entity_decode( (string) get_the_title( $first_rid ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+					$aid       = (int) get_post_meta( $first_rid, 'artist_id', true );
+					if ( $aid > 0 ) {
+						$t_artist = html_entity_decode( (string) get_the_title( $aid ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+					}
+				}
+				if ( '' === $artist_name && in_array( $tid, (array) ( $entry['track_ids'] ?? array() ), true ) && '' !== $t_artist ) {
+					$artist_name = $t_artist;
+					$album_name  = $t_album;
+				}
+				$all_tracks[] = array(
+					'id'               => $tid,
+					'title'            => html_entity_decode( (string) $tp->post_title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+					'isrc'             => (string) get_post_meta( $tid, TrackModel::META_ISRC, true ),
+					'iswc'             => (string) get_post_meta( $tid, TrackModel::META_ISWC, true ),
+					'duration_seconds' => (int) get_post_meta( $tid, TrackModel::META_DURATION, true ),
+					'artist_name'      => $t_artist,
+					'album_name'       => $t_album,
+					'audio'            => $audio,
+					'edit_url'         => (string) get_edit_post_link( $tid, 'raw' ),
+				);
+			}
+		}
+
+		return array(
+			'postId'         => $post_id,
+			'title'          => (string) ( $entry['title'] ?? '' ),
+			'artistName'     => $artist_name,
+			'albumName'      => $album_name,
+			'restUrl'        => esc_url_raw( rest_url( 'mds/v1/lyrics/' ) ),
+			'nonce'          => wp_create_nonce( 'wp_rest' ),
+			'variantPresets' => self::DEFAULT_VARIANTS,
+			'fields'         => $entry,
+			'allTracks'      => $all_tracks,
+		);
+	}
+
+	/**
+	 * Registers REST routes for Lyric Sheet editing (`GET/POST /mds/v1/lyrics/{id}`).
+	 *
+	 * @return void
+	 */
+	public static function register_rest_routes(): void {
+		register_rest_route(
+			'mds/v1',
+			'/lyrics/(?P<id>\d+)',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::READABLE,
+					'permission_callback' => static function ( \WP_REST_Request $req ): bool {
+						return current_user_can( 'edit_post', (int) $req->get_param( 'id' ) );
+					},
+					'callback'            => static function ( \WP_REST_Request $req ): \WP_REST_Response {
+						return rest_ensure_response( self::get_editor_boot_data( (int) $req->get_param( 'id' ) ) );
+					},
+				),
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'permission_callback' => static function ( \WP_REST_Request $req ): bool {
+						return current_user_can( 'edit_post', (int) $req->get_param( 'id' ) );
+					},
+					'callback'            => array( self::class, 'handle_rest_save' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Handles AJAX/REST save of a Lyric Sheet and syncs bidirectional Track links.
+	 *
+	 * @param \WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response
+	 */
+	public static function handle_rest_save( \WP_REST_Request $request ): \WP_REST_Response {
+		$post_id = (int) $request->get_param( 'id' );
+		$body    = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			$body = $request->get_params();
+		}
+		self::persist_with_tracks( $post_id, $body );
+		return rest_ensure_response(
+			array(
+				'saved'   => true,
+				'message' => __( 'Lyric Sheet saved and synced across linked Tracks & Releases.', 'mds-release-studio' ),
+				'data'    => self::get_editor_boot_data( $post_id ),
+			)
+		);
+	}
+
+	/**
+	 * Saves lyric fields + updates bidirectional `track_ids` links.
+	 *
+	 * @param int                  $post_id Lyric post ID.
+	 * @param array<string, mixed> $data    Payload.
+	 * @return void
+	 */
+	public static function persist_with_tracks( int $post_id, array $data ): void {
+		if ( $post_id <= 0 ) {
+			return;
+		}
+		if ( isset( $data['track_ids'] ) && is_array( $data['track_ids'] ) ) {
+			$tids = array_values( array_unique( array_filter( array_map( 'intval', $data['track_ids'] ) ) ) );
+			update_post_meta( $post_id, self::META_TRACK_IDS, wp_slash( (string) wp_json_encode( $tids ) ) );
+			foreach ( $tids as $tid ) {
+				self::link_track( $post_id, $tid, true );
+			}
+		}
+		self::save_entry( $post_id, $data );
+	}
+
+	/**
+	 * Renders the Lyric Sheet meta box mount point for `js/lyric-editor.js`.
 	 *
 	 * @param \WP_Post $post Lyric post.
 	 * @return void
 	 */
 	public static function render_meta_box( \WP_Post $post ): void {
 		wp_nonce_field( 'mds_lyric_save', 'mds_lyric_nonce' );
-		$entry = self::get_entry( $post->ID );
-		?>
-		<table class="form-table" role="presentation">
-			<tr>
-				<th><label for="mds_lyric_variant"><?php esc_html_e( 'Variation', 'mds-release-studio' ); ?></label></th>
-				<td>
-					<input type="text" id="mds_lyric_variant" name="mds_lyric_variant" list="mds_lyric_variant_presets" value="<?php echo esc_attr( (string) ( $entry['variant'] ?? 'Original' ) ); ?>" class="regular-text" placeholder="Original, Radio Edit, Clean, Disco Mix" />
-					<datalist id="mds_lyric_variant_presets">
-						<?php foreach ( self::DEFAULT_VARIANTS as $preset ) : ?>
-							<option value="<?php echo esc_attr( $preset ); ?>"></option>
-						<?php endforeach; ?>
-					</datalist>
-				</td>
-			</tr>
-			<tr>
-				<th><label for="mds_lyric_iswc"><?php esc_html_e( 'Composition ISWC', 'mds-release-studio' ); ?></label></th>
-				<td><input type="text" id="mds_lyric_iswc" name="mds_lyric_iswc" value="<?php echo esc_attr( (string) ( $entry['iswc'] ?? '' ) ); ?>" class="regular-text code" placeholder="T-123.456.789-0" /></td>
-			</tr>
-			<tr>
-				<th><label for="mds_lyric_ownership"><?php esc_html_e( 'Ownership & Rights Mode', 'mds-release-studio' ); ?></label></th>
-				<td>
-					<select id="mds_lyric_ownership" name="mds_lyric_ownership">
-						<option value="owned" <?php selected( (string) ( $entry['ownership'] ?? 'owned' ), 'owned' ); ?>><?php esc_html_e( 'Original / Owned', 'mds-release-studio' ); ?></option>
-						<option value="licensed" <?php selected( (string) ( $entry['ownership'] ?? 'owned' ), 'licensed' ); ?>><?php esc_html_e( 'Licensed (Cover / Co-Write)', 'mds-release-studio' ); ?></option>
-						<option value="link_only" <?php selected( (string) ( $entry['ownership'] ?? 'owned' ), 'link_only' ); ?>><?php esc_html_e( 'Link Only (External)', 'mds-release-studio' ); ?></option>
-					</select>
-				</td>
-			</tr>
-			<tr>
-				<th><label for="mds_lyric_language"><?php esc_html_e( 'Language (ISO 639-1)', 'mds-release-studio' ); ?></label></th>
-				<td>
-					<input type="text" id="mds_lyric_language" name="mds_lyric_language" value="<?php echo esc_attr( (string) ( $entry['language'] ?? 'en' ) ); ?>" class="small-text" />
-					<label style="margin-left:16px;"><input type="checkbox" name="mds_lyric_explicit" value="1" <?php checked( ! empty( $entry['explicit'] ) ); ?> /> <?php esc_html_e( 'Explicit', 'mds-release-studio' ); ?></label>
-					<label style="margin-left:12px;"><input type="checkbox" name="mds_lyric_instrumental" value="1" <?php checked( ! empty( $entry['instrumental'] ) ); ?> /> <?php esc_html_e( 'Instrumental', 'mds-release-studio' ); ?></label>
-				</td>
-			</tr>
-			<tr>
-				<th><label for="mds_lyric_plain"><?php esc_html_e( 'Plain Lyrics', 'mds-release-studio' ); ?></label></th>
-				<td><textarea id="mds_lyric_plain" name="mds_lyric_plain" rows="10" class="large-text" style="font-family:monospace;"><?php echo esc_textarea( (string) ( $entry['plain'] ?? '' ) ); ?></textarea></td>
-			</tr>
-			<tr>
-				<th><label for="mds_lyric_synced_lrc"><?php esc_html_e( 'Time-Synced Lyrics (LRC)', 'mds-release-studio' ); ?></label></th>
-				<td><textarea id="mds_lyric_synced_lrc" name="mds_lyric_synced_lrc" rows="10" class="large-text" style="font-family:monospace;"><?php echo esc_textarea( (string) ( $entry['synced_lrc'] ?? '' ) ); ?></textarea></td>
-			</tr>
-			<tr>
-				<th><label for="mds_lyric_external_url"><?php esc_html_e( 'External Lyrics URL', 'mds-release-studio' ); ?></label></th>
-				<td><input type="url" id="mds_lyric_external_url" name="mds_lyric_external_url" value="<?php echo esc_attr( (string) ( $entry['external_url'] ?? '' ) ); ?>" class="regular-text" placeholder="https://..." /></td>
-			</tr>
-			<tr>
-				<th><?php esc_html_e( 'Linked Master Tracks', 'mds-release-studio' ); ?></th>
-				<td>
-					<?php
-					$tids = is_array( $entry['track_ids'] ?? null ) ? $entry['track_ids'] : array();
-					if ( empty( $tids ) ) {
-						echo '<em>' . esc_html__( 'No Master Tracks linked yet.', 'mds-release-studio' ) . '</em>';
-					} else {
-						echo '<ul style="margin:0;">';
-						foreach ( $tids as $tid ) {
-							$edit_url = get_edit_post_link( (int) $tid );
-							$t_title  = get_the_title( (int) $tid );
-							$t_isrc   = (string) get_post_meta( (int) $tid, TrackModel::META_ISRC, true );
-							if ( '' !== $t_title ) {
-								echo '<li><a href="' . esc_url( (string) $edit_url ) . '">' . esc_html( $t_title ) . '</a>' . ( '' !== $t_isrc ? ' <code>' . esc_html( $t_isrc ) . '</code>' : '' ) . '</li>';
-							}
-						}
-						echo '</ul>';
-					}
-					?>
-				</td>
-			</tr>
-		</table>
-		<?php
+		echo '<div id="mds-rs-lyric-editor-root" data-post-id="' . esc_attr( (string) $post->ID ) . '">';
+		echo '<p class="description">' . esc_html__( 'Loading Lyric Sheet Studio…', 'mds-release-studio' ) . '</p>';
+		echo '</div>';
+		echo '<input type="hidden" id="mds_lyric_editor_payload" name="mds_lyric_editor_payload" value="" />';
 	}
 
 	/**
@@ -573,19 +670,162 @@ final class LyricModel {
 			return;
 		}
 
-		$data = array(
-			'title'        => html_entity_decode( (string) $post->post_title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
-			'variant'      => sanitize_text_field( (string) wp_unslash( $_POST['mds_lyric_variant'] ?? 'Original' ) ),
-			'iswc'         => sanitize_text_field( (string) wp_unslash( $_POST['mds_lyric_iswc'] ?? '' ) ),
-			'ownership'    => sanitize_text_field( (string) wp_unslash( $_POST['mds_lyric_ownership'] ?? 'owned' ) ),
-			'language'     => sanitize_text_field( (string) wp_unslash( $_POST['mds_lyric_language'] ?? 'en' ) ),
-			'explicit'     => ! empty( $_POST['mds_lyric_explicit'] ),
-			'instrumental' => ! empty( $_POST['mds_lyric_instrumental'] ),
-			'plain'        => sanitize_textarea_field( (string) wp_unslash( $_POST['mds_lyric_plain'] ?? '' ) ),
-			'synced_lrc'   => sanitize_textarea_field( (string) wp_unslash( $_POST['mds_lyric_synced_lrc'] ?? '' ) ),
-			'external_url' => esc_url_raw( (string) wp_unslash( $_POST['mds_lyric_external_url'] ?? '' ) ),
-		);
-		self::save_entry( $post_id, $data );
+		if ( ! empty( $_POST['mds_lyric_editor_payload'] ) ) {
+			$raw_json = sanitize_textarea_field( (string) wp_unslash( $_POST['mds_lyric_editor_payload'] ) );
+			$decoded  = json_decode( $raw_json, true );
+			if ( is_array( $decoded ) ) {
+				$decoded['title'] = html_entity_decode( (string) $post->post_title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				self::persist_with_tracks( $post_id, $decoded );
+				return;
+			}
+		}
+
+		if ( isset( $_POST['mds_lyric_variant'] ) ) {
+			$data = array(
+				'title'        => html_entity_decode( (string) $post->post_title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+				'variant'      => sanitize_text_field( (string) wp_unslash( $_POST['mds_lyric_variant'] ?? 'Original' ) ),
+				'iswc'         => sanitize_text_field( (string) wp_unslash( $_POST['mds_lyric_iswc'] ?? '' ) ),
+				'ownership'    => sanitize_text_field( (string) wp_unslash( $_POST['mds_lyric_ownership'] ?? 'owned' ) ),
+				'language'     => sanitize_text_field( (string) wp_unslash( $_POST['mds_lyric_language'] ?? 'en' ) ),
+				'explicit'     => ! empty( $_POST['mds_lyric_explicit'] ),
+				'instrumental' => ! empty( $_POST['mds_lyric_instrumental'] ),
+				'plain'        => sanitize_textarea_field( (string) wp_unslash( $_POST['mds_lyric_plain'] ?? '' ) ),
+				'synced_lrc'   => sanitize_textarea_field( (string) wp_unslash( $_POST['mds_lyric_synced_lrc'] ?? '' ) ),
+				'external_url' => esc_url_raw( (string) wp_unslash( $_POST['mds_lyric_external_url'] ?? '' ) ),
+			);
+			self::save_entry( $post_id, $data );
+		}
+	}
+
+	/**
+	 * Renders search and filter dropdowns above the Lyrics list table.
+	 *
+	 * @param string $post_type Active post type.
+	 * @return void
+	 */
+	public static function render_list_filters( string $post_type ): void {
+		if ( self::POST_TYPE !== $post_type ) {
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only WP list-table filter GET params.
+		$f_var   = sanitize_text_field( (string) wp_unslash( $_GET['mds_l_var'] ?? '' ) );
+		$f_fmt   = sanitize_key( (string) ( $_GET['mds_l_fmt'] ?? '' ) );
+		$f_adv   = sanitize_key( (string) ( $_GET['mds_l_adv'] ?? '' ) );
+		$f_owner = sanitize_key( (string) ( $_GET['mds_l_owner'] ?? '' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		?>
+		<select name="mds_l_var" aria-label="<?php esc_attr_e( 'Filter by Variation', 'mds-release-studio' ); ?>">
+			<option value=""><?php esc_html_e( 'All Variations', 'mds-release-studio' ); ?></option>
+			<?php foreach ( self::DEFAULT_VARIANTS as $v ) : ?>
+				<option value="<?php echo esc_attr( $v ); ?>" <?php selected( $f_var, $v ); ?>><?php echo esc_html( $v ); ?></option>
+			<?php endforeach; ?>
+		</select>
+		<select name="mds_l_fmt" aria-label="<?php esc_attr_e( 'Filter by Format', 'mds-release-studio' ); ?>">
+			<option value=""><?php esc_html_e( 'All Formats', 'mds-release-studio' ); ?></option>
+			<option value="lrc" <?php selected( $f_fmt, 'lrc' ); ?>><?php esc_html_e( 'Synced LRC', 'mds-release-studio' ); ?></option>
+			<option value="plain" <?php selected( $f_fmt, 'plain' ); ?>><?php esc_html_e( 'Plain Text Only', 'mds-release-studio' ); ?></option>
+			<option value="instrumental" <?php selected( $f_fmt, 'instrumental' ); ?>><?php esc_html_e( 'Instrumental', 'mds-release-studio' ); ?></option>
+		</select>
+		<select name="mds_l_adv" aria-label="<?php esc_attr_e( 'Filter by Advisory', 'mds-release-studio' ); ?>">
+			<option value=""><?php esc_html_e( 'All Advisory', 'mds-release-studio' ); ?></option>
+			<option value="explicit" <?php selected( $f_adv, 'explicit' ); ?>><?php esc_html_e( 'Explicit', 'mds-release-studio' ); ?></option>
+			<option value="clean" <?php selected( $f_adv, 'clean' ); ?>><?php esc_html_e( 'Clean', 'mds-release-studio' ); ?></option>
+		</select>
+		<select name="mds_l_owner" aria-label="<?php esc_attr_e( 'Filter by Ownership', 'mds-release-studio' ); ?>">
+			<option value=""><?php esc_html_e( 'All Ownership', 'mds-release-studio' ); ?></option>
+			<option value="owned" <?php selected( $f_owner, 'owned' ); ?>><?php esc_html_e( 'Original / Owned', 'mds-release-studio' ); ?></option>
+			<option value="licensed" <?php selected( $f_owner, 'licensed' ); ?>><?php esc_html_e( 'Licensed', 'mds-release-studio' ); ?></option>
+			<option value="link_only" <?php selected( $f_owner, 'link_only' ); ?>><?php esc_html_e( 'Link Only', 'mds-release-studio' ); ?></option>
+		</select>
+		<?php
+	}
+
+	/**
+	 * Applies Lyrics list-table dropdown filters.
+	 *
+	 * @param \WP_Query $query Current query.
+	 * @return void
+	 */
+	public static function apply_list_filters( \WP_Query $query ): void {
+		if ( ! is_admin() || ! $query->is_main_query() || self::POST_TYPE !== $query->get( 'post_type' ) ) {
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only WP list-table filter GET params.
+		$f_var   = sanitize_text_field( (string) wp_unslash( $_GET['mds_l_var'] ?? '' ) );
+		$f_fmt   = sanitize_key( (string) ( $_GET['mds_l_fmt'] ?? '' ) );
+		$f_adv   = sanitize_key( (string) ( $_GET['mds_l_adv'] ?? '' ) );
+		$f_owner = sanitize_key( (string) ( $_GET['mds_l_owner'] ?? '' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$meta_query = (array) $query->get( 'meta_query' );
+		if ( '' !== $f_var ) {
+			$meta_query[] = array(
+				'key'     => self::META_VARIANT,
+				'value'   => $f_var,
+				'compare' => '=',
+			);
+		}
+		if ( 'lrc' === $f_fmt ) {
+			$meta_query[] = array(
+				'key'     => self::META_SYNCED_LRC,
+				'value'   => '',
+				'compare' => '!=',
+			);
+		} elseif ( 'plain' === $f_fmt ) {
+			$meta_query[] = array(
+				'key'     => self::META_PLAIN,
+				'value'   => '',
+				'compare' => '!=',
+			);
+			$meta_query[] = array(
+				'relation' => 'OR',
+				array(
+					'key'     => self::META_SYNCED_LRC,
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => self::META_SYNCED_LRC,
+					'value'   => '',
+					'compare' => '=',
+				),
+			);
+		} elseif ( 'instrumental' === $f_fmt ) {
+			$meta_query[] = array(
+				'key'     => self::META_INSTRUMENTAL,
+				'value'   => '1',
+				'compare' => '=',
+			);
+		}
+		if ( 'explicit' === $f_adv ) {
+			$meta_query[] = array(
+				'key'     => self::META_EXPLICIT,
+				'value'   => '1',
+				'compare' => '=',
+			);
+		} elseif ( 'clean' === $f_adv ) {
+			$meta_query[] = array(
+				'relation' => 'OR',
+				array(
+					'key'     => self::META_EXPLICIT,
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => self::META_EXPLICIT,
+					'value'   => '1',
+					'compare' => '!=',
+				),
+			);
+		}
+		if ( '' !== $f_owner ) {
+			$meta_query[] = array(
+				'key'     => self::META_OWNERSHIP,
+				'value'   => $f_owner,
+				'compare' => '=',
+			);
+		}
+		if ( ! empty( $meta_query ) ) {
+			$query->set( 'meta_query', $meta_query );
+		}
 	}
 
 	/**
@@ -596,14 +836,14 @@ final class LyricModel {
 	 */
 	public static function filter_columns( array $columns ): array {
 		return array(
-			'cb'            => $columns['cb'] ?? '<input type="checkbox" />',
-			'title'         => __( 'Lyric Sheet', 'mds-release-studio' ),
-			'mds_variant'   => __( 'Variation', 'mds-release-studio' ),
-			'mds_iswc'      => __( 'ISWC', 'mds-release-studio' ),
-			'mds_status'    => __( 'Format', 'mds-release-studio' ),
-			'mds_explicit'  => __( 'Advisory', 'mds-release-studio' ),
-			'mds_tracks'    => __( 'Tracks', 'mds-release-studio' ),
-			'date'          => $columns['date'] ?? __( 'Date', 'mds-release-studio' ),
+			'cb'           => $columns['cb'] ?? '<input type="checkbox" />',
+			'title'        => __( 'Lyric Sheet', 'mds-release-studio' ),
+			'mds_variant'  => __( 'Variation', 'mds-release-studio' ),
+			'mds_iswc'     => __( 'ISWC', 'mds-release-studio' ),
+			'mds_status'   => __( 'Format', 'mds-release-studio' ),
+			'mds_explicit' => __( 'Advisory', 'mds-release-studio' ),
+			'mds_tracks'   => __( 'Tracks', 'mds-release-studio' ),
+			'date'         => $columns['date'] ?? __( 'Date', 'mds-release-studio' ),
 		);
 	}
 

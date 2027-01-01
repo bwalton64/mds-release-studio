@@ -50,7 +50,7 @@ final class StudioHost {
 		}
 
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( ! $screen || ! in_array( $screen->post_type, array( 'release', 'artist', 'label' ), true ) ) {
+		if ( ! $screen || ! in_array( $screen->post_type, array( 'release', 'artist', 'label', 'track', 'lyric' ), true ) ) {
 			return;
 		}
 
@@ -82,6 +82,43 @@ final class StudioHost {
 						'restUrl' => esc_url_raw( rest_url( 'mds/v1/labels/' ) ),
 						'nonce'   => wp_create_nonce( 'wp_rest' ),
 					)
+				) . ';',
+				'before'
+			);
+		}
+
+		if ( 'track' === (string) $screen->post_type ) {
+			wp_enqueue_media();
+			$handle = 'mds-rs-track-editor';
+			wp_enqueue_script(
+				$handle,
+				MDS_RS_URL . 'js/track-editor.js',
+				array( 'wp-element', 'wp-components', 'wp-i18n', 'wp-api-fetch', AdminUiLoader::SCRIPT_HANDLE ),
+				defined( 'MDS_RS_VERSION' ) ? MDS_RS_VERSION : '1.0.0',
+				true
+			);
+			wp_add_inline_script(
+				$handle,
+				'window.mdsTrackEditorData = ' . wp_json_encode(
+					\MDS\ReleaseStudio\Core\TrackModel::get_editor_boot_data( $post_id )
+				) . ';',
+				'before'
+			);
+		}
+
+		if ( 'lyric' === (string) $screen->post_type ) {
+			$handle = 'mds-rs-lyric-editor';
+			wp_enqueue_script(
+				$handle,
+				MDS_RS_URL . 'js/lyric-editor.js',
+				array( 'wp-element', 'wp-components', 'wp-i18n', 'wp-api-fetch', AdminUiLoader::SCRIPT_HANDLE ),
+				defined( 'MDS_RS_VERSION' ) ? MDS_RS_VERSION : '1.0.0',
+				true
+			);
+			wp_add_inline_script(
+				$handle,
+				'window.mdsLyricEditorData = ' . wp_json_encode(
+					\MDS\ReleaseStudio\Core\LyricModel::get_editor_boot_data( $post_id )
 				) . ';',
 				'before'
 			);

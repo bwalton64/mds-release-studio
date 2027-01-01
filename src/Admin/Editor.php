@@ -29,7 +29,7 @@ final class Editor {
 	 *
 	 * @var string[]
 	 */
-	private const POST_TYPES = array( 'release', 'artist', 'label' );
+	private const POST_TYPES = array( 'release', 'artist', 'label', 'track', 'lyric' );
 
 	/**
 	 * Registers the editor hooks.
