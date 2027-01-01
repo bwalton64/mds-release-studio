@@ -162,49 +162,143 @@ final class TrackModel {
 	}
 
 	/**
-	 * Hydrates any empty canonical fields on a Release track row from its bound Master Track CPT.
+	 * Looks up a Master Track CPT ID by normalized 12-char ISRC.
 	 *
-	 * @param array<string, mixed> $row      Release track row.
-	 * @param int                  $track_id Master Track CPT post ID.
+	 * @param string $isrc Normalized ISRC.
+	 * @return int Master Track post ID or 0.
+	 */
+	public static function find_by_isrc( string $isrc ): int {
+		$isrc = TracklistStore::normalize_isrc( $isrc );
+		if ( '' === $isrc ) {
+			return 0;
+		}
+		$found = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array( 'publish', 'draft', 'private' ),
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'meta_key'       => self::META_ISRC, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'     => $isrc, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			)
+		);
+		return ! empty( $found[0] ) ? (int) $found[0] : 0;
+	}
+
+	/**
+	 * Looks up a Master Track CPT ID by normalized title.
+	 *
+	 * @param string $normalized_title Normalized lowercase title.
+	 * @return int Master Track post ID or 0.
+	 */
+	public static function find_by_normalized_title( string $normalized_title ): int {
+		if ( '' === $normalized_title ) {
+			return 0;
+		}
+		$posts = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array( 'publish', 'draft', 'private' ),
+				'posts_per_page' => 100,
+			)
+		);
+		foreach ( $posts as $p ) {
+			if ( $p instanceof \WP_Post && self::normalize_title( (string) $p->post_title ) === $normalized_title ) {
+				return (int) $p->ID;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * Hydrates a Release tracklist row from its bound Master Track CPT (`track`).
+	 * When `$authoritative` is true (every read from `TracklistStore::get_tracklist()` and
+	 * `CatalogMeta::get_tracklist()`), the Master Track CPT is the 100% live SSOT for ISRC,
+	 * ISWC, duration, explicit, audio, splits, master_splits, sync, streaming_links, and
+	 * 1:N linked Lyric Sheets — zero split-brain.
+	 *
+	 * @param array<string, mixed> $row           Release track row.
+	 * @param int                  $track_id      Optional Master Track CPT post ID (0 to auto-resolve).
+	 * @param bool                 $authoritative True to let Master Track CPT override Release cache.
 	 * @return array<string, mixed>
 	 */
-	public static function hydrate_row_from_master( array $row, int $track_id ): array {
+	public static function hydrate_row_from_master( array $row, int $track_id = 0, bool $authoritative = false ): array {
+		if ( $track_id <= 0 ) {
+			$track_id = (int) ( $row['track_id'] ?? 0 );
+		}
+		if ( $track_id <= 0 ) {
+			$isrc = TracklistStore::normalize_isrc( (string) ( $row['isrc'] ?? '' ) );
+			if ( '' !== $isrc ) {
+				$track_id = self::find_by_isrc( $isrc );
+			}
+			if ( $track_id <= 0 && ! empty( $row['title'] ) ) {
+				$track_id = self::find_by_normalized_title( self::normalize_title( (string) $row['title'] ) );
+			}
+		}
+		if ( $track_id <= 0 ) {
+			return $row;
+		}
+		$post = get_post( $track_id );
+		if ( ! $post instanceof \WP_Post || self::POST_TYPE !== $post->post_type ) {
+			return $row;
+		}
+		$row['track_id'] = $track_id;
+
 		$m_isrc = (string) get_post_meta( $track_id, self::META_ISRC, true );
 		$m_iswc = (string) get_post_meta( $track_id, self::META_ISWC, true );
 		$m_dur  = (int) get_post_meta( $track_id, self::META_DURATION, true );
+		$m_exp  = '1' === (string) get_post_meta( $track_id, self::META_EXPLICIT, true );
 		$m_urn  = (string) get_post_meta( $track_id, self::META_SC_URN, true );
 		$m_wids = self::get_json_meta( $track_id, self::META_PRO_WORK_IDS );
 		$m_lnks = self::get_json_meta( $track_id, self::META_LINKS );
 		$m_spl  = self::get_json_meta( $track_id, self::META_SPLITS );
 		$m_mspl = self::get_json_meta( $track_id, self::META_MASTER_SPLITS );
 		$m_sync = self::get_json_meta( $track_id, self::META_SYNC );
+		$m_lids = self::get_linked_lyric_ids( $track_id );
+		$audio  = self::resolve_audio_source( $track_id );
 
-		if ( '' !== $m_isrc && '' === trim( (string) ( $row['isrc'] ?? '' ) ) ) {
+		if ( '' !== $m_isrc && ( $authoritative || '' === trim( (string) ( $row['isrc'] ?? '' ) ) ) ) {
 			$row['isrc'] = $m_isrc;
 		}
-		if ( '' !== $m_iswc && '' === trim( (string) ( $row['iswc'] ?? '' ) ) ) {
+		if ( '' !== $m_iswc && ( $authoritative || '' === trim( (string) ( $row['iswc'] ?? '' ) ) ) ) {
 			$row['iswc'] = $m_iswc;
 		}
-		if ( $m_dur > 0 && (int) ( $row['duration'] ?? 0 ) <= 0 ) {
+		if ( $m_dur > 0 && ( $authoritative || (int) ( $row['duration'] ?? 0 ) <= 0 ) ) {
 			$row['duration'] = $m_dur;
 		}
-		if ( '' !== $m_urn && '' === trim( (string) ( $row['soundcloud_urn'] ?? '' ) ) ) {
+		if ( $authoritative ) {
+			$row['explicit'] = $m_exp;
+		}
+		if ( '' !== $m_urn && ( $authoritative || '' === trim( (string) ( $row['soundcloud_urn'] ?? '' ) ) ) ) {
 			$row['soundcloud_urn'] = $m_urn;
 		}
-		if ( ! empty( $m_wids ) && empty( $row['pro_work_ids'] ) ) {
+		if ( ! empty( $m_wids ) && ( $authoritative || empty( $row['pro_work_ids'] ) ) ) {
 			$row['pro_work_ids'] = $m_wids;
 		}
-		if ( ! empty( $m_lnks ) && empty( $row['streaming_links'] ) ) {
+		if ( ! empty( $m_lnks ) && ( $authoritative || empty( $row['streaming_links'] ) ) ) {
 			$row['streaming_links'] = $m_lnks;
 		}
-		if ( ! empty( $m_spl ) && empty( $row['splits'] ) ) {
-			$row['splits'] = $m_spl;
-		}
-		if ( ! empty( $m_mspl ) && empty( $row['master_splits'] ) ) {
-			$row['master_splits'] = $m_mspl;
-		}
-		if ( ! empty( $m_sync ) && empty( $row['sync'] ) ) {
-			$row['sync'] = $m_sync;
+		if ( $authoritative ) {
+			$row['splits']                 = $m_spl;
+			$row['master_splits']          = $m_mspl;
+			$row['sync']                   = $m_sync;
+			$row['lyric_ids']              = $m_lids;
+			$row['lyric_count']            = count( $m_lids );
+			$row['audio_attachment_id']    = (int) ( $audio['audio_attachment_id'] ?? 0 );
+			$row['audio_external_url']     = (string) ( $audio['audio_external_url'] ?? '' );
+			$row['audio_primary_url']      = (string) ( $audio['primary_url'] ?? '' );
+			$row['track_edit_url']         = (string) get_edit_post_link( $track_id, 'raw' );
+			$row['primary_lyric_edit_url'] = ! empty( $m_lids ) ? (string) get_edit_post_link( (int) $m_lids[0], 'raw' ) : '';
+		} else {
+			if ( ! empty( $m_spl ) && empty( $row['splits'] ) ) {
+				$row['splits'] = $m_spl;
+			}
+			if ( ! empty( $m_mspl ) && empty( $row['master_splits'] ) ) {
+				$row['master_splits'] = $m_mspl;
+			}
+			if ( ! empty( $m_sync ) && empty( $row['sync'] ) ) {
+				$row['sync'] = $m_sync;
+			}
 		}
 		return $row;
 	}

@@ -107,7 +107,13 @@ final class TracklistStore {
 		if ( is_string( $raw ) ) {
 			$raw = json_decode( $raw, true );
 		}
-		return is_array( $raw ) ? self::sanitize_tracklist( $raw ) : array();
+		$rows = is_array( $raw ) ? self::sanitize_tracklist( $raw ) : array();
+		if ( ! empty( $rows ) && class_exists( TrackModel::class ) && post_type_exists( TrackModel::POST_TYPE ) ) {
+			foreach ( $rows as $idx => $row ) {
+				$rows[ $idx ] = TrackModel::hydrate_row_from_master( $row, 0, true );
+			}
+		}
+		return $rows;
 	}
 
 	/**

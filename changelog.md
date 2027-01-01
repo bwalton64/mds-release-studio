@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [3.8.1] - 2027-01-01
+
+### Fixed
+- Made TracklistStore::get_tracklist() authoritatively hydrate every row live from its bound Master Track CPT (TrackModel::hydrate_row_from_master) for splits, master_splits, sync, audio sources, ISRC/ISWC, and 1:N linked Lyric Sheets — eliminating split-brain.
+- Added TrackModel::find_by_isrc() and find_by_normalized_title() auto-binding on read plus an Edit Track direct action link on Release -> Tracks rows.
+
 ## [3.8.0] - 2027-01-01
 
 ### Added

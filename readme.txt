@@ -4,7 +4,7 @@ Tags: music, discography, artists, releases, streaming
 Requires at least: 7.0
 Tested up to: 7.x
 Requires PHP: 8.0
-Stable tag: 3.8.0
+Stable tag: 3.8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -66,6 +66,10 @@ Yes. Manage records on the Hub site and activate Release Studio on Spoke sites t
 Yes. **Release Studio Ã¢â€ â€™ Settings Ã¢â€ â€™ General** includes crawler-protection and licensing-policy controls for catalog pages.
 
 == Changelog ==
+= 3.8.1 =
+* Made TracklistStore::get_tracklist() authoritatively hydrate every row live from its bound Master Track CPT (TrackModel::hydrate_row_from_master) for splits, master_splits, sync, audio sources, ISRC/ISWC, and 1:N linked Lyric Sheets — eliminating split-brain.
+* Added TrackModel::find_by_isrc() and find_by_normalized_title() auto-binding on read plus an Edit Track direct action link on Release -> Tracks rows.
+
 = 3.8.0 =
 * Enabled Unified Title Bar and search/filter dropdowns on Tracks and Lyrics list and edit screens.
 * Upgraded Edit Track and Edit Lyric Sheet to React + MDS Admin UI SDK editors (js/track-editor.js, js/lyric-editor.js) with tooltips on every field, FormTokenField tag-cloud selectors, and AJAX REST endpoints (/mds/v1/tracks/{id}, /mds/v1/lyrics/{id}).

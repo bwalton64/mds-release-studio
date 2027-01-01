@@ -2980,16 +2980,29 @@
 																					} ),
 																			} );
 																		}
+																		if ( track.track_edit_url ) {
+																			rowActions.push( {
+																				key: 'edit-track',
+																				label: __( 'Edit Track', 'mds-release-studio' ),
+																				onClick: () => {
+																					window.location.href = track.track_edit_url;
+																				},
+																			} );
+																		}
 																		if ( hasBackstage ) {
+																			const lyricCount = parseInt( track.lyric_count, 10 ) || ( Array.isArray( track.lyric_ids ) ? track.lyric_ids.length : 0 );
 																			rowActions.push( {
 																				key: 'lyrics',
-																				label: __( 'Lyrics', 'mds-release-studio' ),
+																				label: lyricCount > 0
+																					? __( 'Lyrics', 'mds-release-studio' ) + ' (' + lyricCount + ')'
+																					: __( 'Lyrics', 'mds-release-studio' ),
 																				onClick: () =>
 																					openTrackModal( 'mds-backstage:open-track-lyrics', idx, track ),
 																			} );
 																			rowActions.push( {
 																				key: 'splits',
-																				label: Array.isArray( track.splits ) && track.splits.length > 0
+																				label: ( ( Array.isArray( track.splits ) && track.splits.length > 0 ) ||
+																					( Array.isArray( track.master_splits ) && track.master_splits.length > 0 ) )
 																					? __( 'Splits ✓', 'mds-release-studio' )
 																					: __( 'Splits', 'mds-release-studio' ),
 																				onClick: () =>
@@ -2999,6 +3012,7 @@
 																				key: 'sync',
 																				label: track.sync &&
 																					( track.sync.bpm ||
+																						track.sync.key ||
 																						track.sync.musical_key ||
 																						( track.sync.deliverables &&
 																							Object.keys( track.sync.deliverables ).length > 0 ) )
