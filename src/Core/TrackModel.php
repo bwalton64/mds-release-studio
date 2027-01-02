@@ -36,6 +36,7 @@ final class TrackModel {
 	public const META_DURATION            = '_mds_track_duration';
 	public const META_EXPLICIT            = '_mds_track_explicit';
 	public const META_SC_URN              = '_mds_track_soundcloud_urn';
+	public const META_SC_TITLE            = '_mds_track_soundcloud_title';
 	public const META_LINKS               = '_mds_track_streaming_links';
 	public const META_RELEASE_IDS         = '_mds_track_release_ids';
 	public const META_SPLITS              = '_mds_track_splits';
@@ -743,20 +744,86 @@ final class TrackModel {
 
 		$all_lyrics = class_exists( LyricModel::class ) ? LyricModel::list_all() : array();
 
+		$all_artists = array();
+		$art_posts   = get_posts(
+			array(
+				'post_type'      => 'artist',
+				'post_status'    => array( 'publish', 'draft', 'private' ),
+				'posts_per_page' => 100,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+			)
+		);
+		foreach ( $art_posts as $ap ) {
+			if ( ! $ap instanceof \WP_Post ) {
+				continue;
+			}
+			$pro_terms = wp_get_post_terms( $ap->ID, RoyaltySocietyTaxonomy::TAXONOMY, array( 'fields' => 'names' ) );
+			$pro_name  = ( is_array( $pro_terms ) && ! empty( $pro_terms ) ) ? (string) $pro_terms[0] : (string) get_post_meta( $ap->ID, '_mds_artist_pro', true );
+			$all_artists[] = array(
+				'id'   => (int) $ap->ID,
+				'name' => html_entity_decode( (string) $ap->post_title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+				'ipi'  => (string) get_post_meta( $ap->ID, '_mds_artist_ipi', true ),
+				'pro'  => $pro_name,
+			);
+		}
+
+		$all_labels = array();
+		$lbl_posts  = get_posts(
+			array(
+				'post_type'      => 'label',
+				'post_status'    => array( 'publish', 'draft', 'private' ),
+				'posts_per_page' => 100,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+			)
+		);
+		foreach ( $lbl_posts as $lp ) {
+			if ( ! $lp instanceof \WP_Post ) {
+				continue;
+			}
+			$all_labels[] = array(
+				'id'   => (int) $lp->ID,
+				'name' => html_entity_decode( (string) $lp->post_title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+				'ipi'  => (string) get_post_meta( $lp->ID, LabelModel::META_IPI, true ),
+				'pro'  => (string) get_post_meta( $lp->ID, '_mds_label_pro', true ),
+			);
+		}
+
+		$split_roles = class_exists( SplitRoleTaxonomy::class )
+			? SplitRoleTaxonomy::get_grouped_roles()
+			: array(
+				'composition' => array(),
+				'master'      => array(),
+			);
+
+		$linked_lyrics_full = array();
+		if ( class_exists( LyricModel::class ) ) {
+			foreach ( $lids as $lid ) {
+				$le = LyricModel::get_entry( (int) $lid );
+				if ( ! empty( $le ) ) {
+					$le['edit_url']       = (string) get_edit_post_link( (int) $lid, 'raw' );
+					$linked_lyrics_full[] = $le;
+				}
+			}
+		}
+
 		return array(
-			'postId'      => $post_id,
-			'title'       => $title,
-			'artistName'  => $artist_name,
-			'restUrl'     => esc_url_raw( rest_url( 'mds/v1/tracks/' ) ),
-			'nonce'       => wp_create_nonce( 'wp_rest' ),
-			'newLyricUrl' => esc_url_raw( admin_url( 'post-new.php?post_type=' . LyricModel::POST_TYPE ) ),
-			'fields'      => array(
+			'postId'        => $post_id,
+			'title'         => $title,
+			'artistName'    => $artist_name,
+			'restUrl'       => esc_url_raw( rest_url( 'mds/v1/tracks/' ) ),
+			'nonce'         => wp_create_nonce( 'wp_rest' ),
+			'newLyricUrl'   => esc_url_raw( admin_url( 'post-new.php?post_type=' . LyricModel::POST_TYPE ) ),
+			'splitRolesUrl' => esc_url_raw( admin_url( 'edit-tags.php?taxonomy=' . SplitRoleTaxonomy::TAXONOMY . '&post_type=track' ) ),
+			'fields'        => array(
 				'isrc'                 => $isrc,
 				'iswc'                 => $iswc,
 				'pro_work_ids'         => $work_ids,
 				'duration_seconds'     => $dur,
 				'explicit'             => $explicit,
 				'soundcloud_urn'       => (string) ( $audio['soundcloud_urn'] ?? '' ),
+				'soundcloud_title'     => $post_id > 0 ? (string) get_post_meta( $post_id, self::META_SC_TITLE, true ) : '',
 				'audio_attachment_id'  => (int) ( $audio['audio_attachment_id'] ?? 0 ),
 				'audio_attachment_url' => (string) ( $audio['audio_attachment_url'] ?? '' ),
 				'audio_filename'       => (string) ( $audio['audio_filename'] ?? '' ),
@@ -768,8 +835,12 @@ final class TrackModel {
 				'master_splits'        => $msplits,
 				'sync'                 => $sync,
 			),
-			'allLyrics'   => $all_lyrics,
-			'allReleases' => $all_releases,
+			'allLyrics'     => $all_lyrics,
+			'linkedLyrics'  => $linked_lyrics_full,
+			'allReleases'   => $all_releases,
+			'allArtists'    => $all_artists,
+			'allLabels'     => $all_labels,
+			'splitRoles'    => $split_roles,
 		);
 	}
 
@@ -850,6 +921,9 @@ final class TrackModel {
 		}
 		if ( array_key_exists( 'soundcloud_urn', $data ) ) {
 			update_post_meta( $post_id, self::META_SC_URN, sanitize_text_field( (string) $data['soundcloud_urn'] ) );
+		}
+		if ( array_key_exists( 'soundcloud_title', $data ) ) {
+			update_post_meta( $post_id, self::META_SC_TITLE, sanitize_text_field( (string) $data['soundcloud_title'] ) );
 		}
 		if ( array_key_exists( 'audio_attachment_id', $data ) ) {
 			$att_id = max( 0, absint( $data['audio_attachment_id'] ) );

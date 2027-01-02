@@ -2768,6 +2768,8 @@
 																					'Track title',
 																					'mds-release-studio'
 																				),
+																			readOnly: Boolean( track.track_id ),
+																			style: track.track_id ? { background: '#f6f7f7', color: '#1d2327', borderColor: '#dcdcde' } : undefined,
 																			value:
 																				track.title ||
 																				'',
@@ -2775,7 +2777,7 @@
 																				(
 																					e
 																				) =>
-																					updateTrack(
+																					! track.track_id && updateTrack(
 																						idx,
 																						{
 																							title: e
@@ -2784,153 +2786,91 @@
 																						}
 																					),
 																		}
-																	)
+																	),
+																	track.track_id
+																		? el(
+																			'div',
+																			{ style: { fontSize: '11px', color: '#646970', marginTop: '3px' } },
+																			[
+																				( parseInt( track.lyric_count, 10 ) || ( Array.isArray( track.lyric_ids ) ? track.lyric_ids.length : 0 ) ) > 0
+																					? __( 'Lyrics', 'mds-release-studio' ) + ' (' + ( parseInt( track.lyric_count, 10 ) || track.lyric_ids.length ) + ')'
+																					: __( 'No Lyrics', 'mds-release-studio' ),
+																				( ( Array.isArray( track.splits ) && track.splits.length > 0 ) || ( Array.isArray( track.master_splits ) && track.master_splits.length > 0 ) )
+																					? __( 'Splits ✓', 'mds-release-studio' )
+																					: __( 'No Splits', 'mds-release-studio' ),
+																				( track.sync && ( track.sync.bpm || track.sync.key || track.sync.musical_key ) )
+																					? __( 'Sync ✓', 'mds-release-studio' )
+																					: __( 'No Sync', 'mds-release-studio' ),
+																			].join( ' · ' )
+																		)
+																		: null
 																),
 																el(
 																	'td',
 																	null,
-																	el(
-																		'input',
-																		{
-																			type: 'text',
-																			className:
-																				'widefat',
-																			placeholder:
-																				'3:45',
-																			'aria-label':
-																				__(
-																					'Duration (mm:ss)',
-																					'mds-release-studio'
-																				),
-																			defaultValue:
-																				formatTrackDuration(
-																					track.duration
-																				),
-																			onBlur: (
-																				e
-																			) =>
-																				updateTrack(
-																					idx,
-																					{
-																						duration:
-																							parseTrackDuration(
-																								e
-																									.target
-																									.value
-																							),
-																					}
-																				),
-																		}
-																	)
+																	track.track_id
+																		? el( 'code', null, formatTrackDuration( track.duration ) || '—' )
+																		: el(
+																			'input',
+																			{
+																				type: 'text',
+																				className: 'widefat',
+																				placeholder: '3:45',
+																				'aria-label': __( 'Duration (mm:ss)', 'mds-release-studio' ),
+																				defaultValue: formatTrackDuration( track.duration ),
+																				onBlur: ( e ) => updateTrack( idx, { duration: parseTrackDuration( e.target.value ) } ),
+																			}
+																		)
 																),
 																el(
 																	'td',
 																	null,
-																	el(
-																		'input',
-																		{
-																			type: 'text',
-																			className:
-																				'widefat',
-																			placeholder:
-																				'USRC17607839',
-																			'aria-label':
-																				__(
-																					'ISRC',
-																					'mds-release-studio'
-																				),
-																			value:
-																				track.isrc ||
-																				'',
-																			onChange:
-																				(
-																					e
-																				) =>
-																					updateTrack(
-																						idx,
-																						{
-																							isrc: e.target.value
-																								.toUpperCase()
-																								.replace(
-																									/[^A-Z0-9]/g,
-																									''
-																								),
-																						}
-																					),
-																		}
-																	)
+																	track.track_id
+																		? el( 'code', null, track.isrc || '—' )
+																		: el(
+																			'input',
+																			{
+																				type: 'text',
+																				className: 'widefat',
+																				placeholder: 'USRC17607839',
+																				'aria-label': __( 'ISRC', 'mds-release-studio' ),
+																				value: track.isrc || '',
+																				onChange: ( e ) => updateTrack( idx, { isrc: e.target.value.toUpperCase().replace( /[^A-Z0-9]/g, '' ) } ),
+																			}
+																		)
 																),
 																el(
 																	'td',
 																	null,
-																	el(
-																		'input',
-																		{
-																			type: 'text',
-																			className:
-																				'widefat',
-																			placeholder:
-																				'T-123.456.789-0',
-																			'aria-label':
-																				__(
-																					'ISWC',
-																					'mds-release-studio'
-																				),
-																			value:
-																				track.iswc ||
-																				'',
-																			onChange:
-																				(
-																					e
-																				) =>
-																					updateTrack(
-																						idx,
-																						{
-																							iswc: e.target.value
-																								.toUpperCase()
-																								.replace(
-																									/[^T0-9.\-]/g,
-																									''
-																								),
-																						}
-																					),
-																		}
-																	)
+																	track.track_id
+																		? el( 'code', null, track.iswc || '—' )
+																		: el(
+																			'input',
+																			{
+																				type: 'text',
+																				className: 'widefat',
+																				placeholder: 'T-123.456.789-0',
+																				'aria-label': __( 'ISWC', 'mds-release-studio' ),
+																				value: track.iswc || '',
+																				onChange: ( e ) => updateTrack( idx, { iswc: e.target.value.toUpperCase().replace( /[^T0-9.\-]/g, '' ) } ),
+																			}
+																		)
 																),
 																el(
 																	'td',
 																	{
 																		style: {
-																			textAlign:
-																				'center',
+																			textAlign: 'center',
 																		},
 																	},
 																	el(
 																		'input',
 																		{
 																			type: 'checkbox',
-																			'aria-label':
-																				__(
-																					'Explicit',
-																					'mds-release-studio'
-																				),
-																			checked:
-																				Boolean(
-																					track.explicit
-																				),
-																			onChange:
-																				(
-																					e
-																				) =>
-																					updateTrack(
-																						idx,
-																						{
-																							explicit:
-																								e
-																									.target
-																									.checked,
-																						}
-																					),
+																			disabled: Boolean( track.track_id ),
+																			'aria-label': __( 'Explicit', 'mds-release-studio' ),
+																			checked: Boolean( track.explicit ),
+																			onChange: ( e ) => ! track.track_id && updateTrack( idx, { explicit: e.target.checked } ),
 																		}
 																	)
 																),
@@ -2943,24 +2883,12 @@
 																	},
 																	( () => {
 																		const rowActions = [];
-																		if ( hasBackstage ) {
+																		if ( track.track_edit_url ) {
 																			rowActions.push( {
-																				key: 'lookup',
-																				label: __( 'Lookup', 'mds-release-studio' ),
+																				key: 'edit-track',
+																				label: __( 'Edit Track', 'mds-release-studio' ),
 																				onClick: () => {
-																					const titleEl = document.getElementById( 'title' );
-																					window.dispatchEvent(
-																						new CustomEvent( 'mds-backstage:open-track-lookup', {
-																							detail: {
-																								postId: data.postId,
-																								trackIndex: idx,
-																								track,
-																								artistName: artistTitle || '',
-																								releaseTitle: ( titleEl && titleEl.value ) || '',
-																								isSingleRelease,
-																							},
-																						} )
-																					);
+																					window.location.href = track.track_edit_url;
 																				},
 																			} );
 																		}
@@ -2978,48 +2906,6 @@
 																						isrc: track.isrc || '',
 																						links: Object.assign( {}, track.streaming_links || {} ),
 																					} ),
-																			} );
-																		}
-																		if ( track.track_edit_url ) {
-																			rowActions.push( {
-																				key: 'edit-track',
-																				label: __( 'Edit Track', 'mds-release-studio' ),
-																				onClick: () => {
-																					window.location.href = track.track_edit_url;
-																				},
-																			} );
-																		}
-																		if ( hasBackstage ) {
-																			const lyricCount = parseInt( track.lyric_count, 10 ) || ( Array.isArray( track.lyric_ids ) ? track.lyric_ids.length : 0 );
-																			rowActions.push( {
-																				key: 'lyrics',
-																				label: lyricCount > 0
-																					? __( 'Lyrics', 'mds-release-studio' ) + ' (' + lyricCount + ')'
-																					: __( 'Lyrics', 'mds-release-studio' ),
-																				onClick: () =>
-																					openTrackModal( 'mds-backstage:open-track-lyrics', idx, track ),
-																			} );
-																			rowActions.push( {
-																				key: 'splits',
-																				label: ( ( Array.isArray( track.splits ) && track.splits.length > 0 ) ||
-																					( Array.isArray( track.master_splits ) && track.master_splits.length > 0 ) )
-																					? __( 'Splits ✓', 'mds-release-studio' )
-																					: __( 'Splits', 'mds-release-studio' ),
-																				onClick: () =>
-																					openTrackModal( 'mds-backstage:open-track-splits', idx, track ),
-																			} );
-																			rowActions.push( {
-																				key: 'sync',
-																				label: track.sync &&
-																					( track.sync.bpm ||
-																						track.sync.key ||
-																						track.sync.musical_key ||
-																						( track.sync.deliverables &&
-																							Object.keys( track.sync.deliverables ).length > 0 ) )
-																					? __( 'Sync ✓', 'mds-release-studio' )
-																					: __( 'Sync', 'mds-release-studio' ),
-																				onClick: () =>
-																					openTrackModal( 'mds-backstage:open-track-sync', idx, track ),
 																			} );
 																		}
 																		rowActions.push( {

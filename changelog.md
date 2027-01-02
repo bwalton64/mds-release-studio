@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [3.9.0] - 2027-01-02
+
+### Added
+- Registered the hierarchical `split_role` taxonomy (`SplitRoleTaxonomy`) under **Attributes -> Split Roles** with documented CWR/DDEX composition and master role acronyms.
+- Added Artist and Label CPT comboboxes (`<datalist>` with free-text fallback) plus inline **Link** buttons next to every IPI Number and PRO/CMO input in **Edit Track -> Splits** that auto-sync from the linked entity.
+- Added **Translations** storage (`_mds_lyric_translations`) and display under Time-Synced Lyrics in **Edit Lyric Sheet**.
+- Added **Export Linked Lyrics** bar (`.lrc`, Apple `.ttml`, Musixmatch, USCO, DistroKid Plain) in **Edit Track -> Track Details**.
+
+### Changed
+- Unified Track, Lyric, and Release editing (Option A): removed duplicate Release-side Lyrics/Splits/Sync modals in **Release -> Tracks** so Master Track CPT is the single source of truth; renamed Track editor tabs to **Track Details**, **Splits**, and **Sync & Metadata**.
+- Moved **Full-Length Audio Sources** into **Edit Track -> Sync & Metadata** with searchable SoundCloud lookup (storing `_mds_track_soundcloud_urn` and `_mds_track_soundcloud_title` with read-only track name display), field tooltips, and SDK `AiIcon` on AI action buttons.
+- Simplified **Edit Lyric Sheet** to a single **Lyrics Details** metabox with a unified **Lyrics Tools** card at the top and native WordPress Publish/Update (removing the duplicate Save button).
+- Updated **Apply 50/50 Artist & Label Template** in **Splits** to distribute shares equally (`50/50`) with linked IPI/PRO values.
+
 ## [3.8.1] - 2027-01-01
 
 ### Fixed

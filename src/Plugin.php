@@ -46,6 +46,7 @@ final class Plugin {
 		\MDS\ReleaseStudio\Core\DistributorTaxonomy::register_hooks();
 		\MDS\ReleaseStudio\Core\RoyaltySocietyTaxonomy::register_hooks();
 		\MDS\ReleaseStudio\Core\StreamingProviderTaxonomy::register_hooks();
+		\MDS\ReleaseStudio\Core\SplitRoleTaxonomy::register_hooks();
 		\MDS\ReleaseStudio\Core\TrackModel::register_hooks();
 		\MDS\ReleaseStudio\Core\LyricModel::register_hooks();
 		\MDS\ReleaseStudio\Core\LabelModel::register_hooks();

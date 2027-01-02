@@ -467,7 +467,7 @@ final class LyricModel {
 	public static function register_meta_boxes(): void {
 		add_meta_box(
 			'mds_lyric_details',
-			__( 'Lyric Sheet Details & Linked Tracks', 'mds-release-studio' ),
+			__( 'Lyrics Details', 'mds-release-studio' ),
 			array( self::class, 'render_meta_box' ),
 			self::POST_TYPE,
 			'normal',

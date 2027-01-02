@@ -1,34 +1,34 @@
 {
-  "schema_version": 1,
-  "plugin": "mds-release-studio",
-  "version": "3.8.1",
-  "generated_at": "2027-01-01T21:38:50.670Z",
-  "candidate_fingerprint": "307f470e4726d6dd27ad5585c4419e20b01f96d644d04eff02c133b98748a5a4",
-  "status": "passed",
-  "review": {
-    "mode": "full",
-    "open_critical": 0,
-    "open_high": 0
-  },
-  "gates": [
-    {
-      "name": "suite-integrity",
-      "status": "passed"
+    "schema_version": 1,
+    "plugin": "mds-release-studio",
+    "version": "3.9.0",
+    "generated_at": "2027-01-02T19:02:45.000Z",
+    "candidate_fingerprint": "adb0fdcb16f58fa671ff6f1c7ab37885f8a92bd5dc8e078ebed1332156720318",
+    "status": "passed",
+    "review": {
+        "mode": "delta",
+        "open_critical": 0,
+        "open_high": 0
     },
-    {
-      "name": "wp-lint",
-      "status": "passed"
-    },
-    {
-      "name": "wp-test",
-      "status": "passed"
+    "gates": [
+        {
+            "name": "suite-integrity",
+            "status": "passed"
+        },
+        {
+            "name": "wp-lint",
+            "status": "passed"
+        },
+        {
+            "name": "wp-test",
+            "status": "passed"
+        }
+    ],
+    "artifact": {
+        "zip": "dist/mds-release-studio-3.9.0.zip",
+        "sha256": "",
+        "rehearsal": {
+            "status": "passed"
+        }
     }
-  ],
-  "artifact": {
-    "zip": "dist/mds-release-studio-3.8.1.zip",
-    "sha256": "c7300a102e35b6b86a211c7216fe1e217e39912e7e436eb6048c0b5bb9424714",
-    "rehearsal": {
-      "status": "passed"
-    }
-  }
 }

@@ -375,6 +375,14 @@ final class Dashboard {
 					'capability' => 'manage_categories',
 					'priority'   => 60,
 				),
+				array(
+					'id'         => 'split-roles',
+					'label'      => __( 'Split Roles', 'mds-release-studio' ),
+					'slug'       => 'edit-tags.php?taxonomy=split_role&post_type=track',
+					'group'      => 'manage',
+					'capability' => 'manage_categories',
+					'priority'   => 65,
+				),
 			);
 			foreach ( $navigation_items as $navigation_item ) {
 				\MDS\AdminUi\NavigationRegistry::register_item( 'release-studio', $navigation_item );
@@ -489,7 +497,7 @@ final class Dashboard {
 		if ( is_array( $post_types ) && in_array( $screen->post_type, $post_types, true ) ) {
 			return self::MENU_SLUG;
 		}
-		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society', 'streaming_provider' ), true ) ) {
+		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society', 'streaming_provider', 'split_role' ), true ) ) {
 			return self::MENU_SLUG;
 		}
 
@@ -515,7 +523,7 @@ final class Dashboard {
 			return $submenu_file;
 		}
 
-		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society', 'streaming_provider' ), true ) ) {
+		if ( in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society', 'streaming_provider', 'split_role' ), true ) ) {
 			return 'edit-tags.php?taxonomy=' . $screen->taxonomy . '&post_type=release';
 		}
 		if ( 'artist' === $screen->post_type ) {

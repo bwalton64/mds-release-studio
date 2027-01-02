@@ -1967,7 +1967,7 @@ final class AdminInterface {
 			return true;
 		}
 		if ( in_array( $screen->base, array( 'edit-tags', 'term' ), true )
-			&& in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society', 'streaming_provider', 'mds_fs_platform' ), true ) ) {
+			&& in_array( $screen->taxonomy, array( 'release_type', 'release_media_format', 'release_tag', 'release_distributor', 'royalty_society', 'streaming_provider', 'split_role', 'mds_fs_platform' ), true ) ) {
 			return true;
 		}
 		return false;

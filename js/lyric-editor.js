@@ -160,19 +160,14 @@
 				? h( SettingsNotice, { status: noticeState.status }, noticeState.message )
 				: null,
 
-			// 1. Lyric Sheet Details Card.
+			// 1. Lyrics Tools Card (at top: Lookup, Polish & Translate, AI Audio Sync, Export / Submission).
+			typeof ext.renderToolsCard === 'function' ? ext.renderToolsCard( extContext ) : null,
+
+			// 2. Lyrics Details Card (uses native WordPress Publish / Update button — no duplicate Save button).
 			h(
 				Card,
 				{
-					title: __( 'Lyric Sheet Details', 'mds-release-studio' ),
-					actions: ActionBtn( {
-						intent: 'primary',
-						density: 'compact',
-						loading: saving,
-						loadingLabel: __( 'Saving…', 'mds-release-studio' ),
-						disabled: saving || ! boot.postId,
-						onClick: saveAjax,
-					}, __( 'Save Lyric Sheet', 'mds-release-studio' ) ),
+					title: __( 'Lyrics Details', 'mds-release-studio' ),
 				},
 				renderRows( [
 					{
@@ -292,7 +287,7 @@
 						id: 'lyric-synced',
 						label: h( TooltipLabel, {
 							text: __( 'Time-Synced Lyrics (LRC)', 'mds-release-studio' ),
-							tip: __( 'Line-by-line timestamped lyrics in standard [mm:ss.xx] LRC format used by Spotify, Apple Music, LRCLIB, and live karaoke players. Build automatically from associated Track audio below.', 'mds-release-studio' ),
+							tip: __( 'Line-by-line timestamped lyrics in standard [mm:ss.xx] LRC format used by Spotify, Apple Music, LRCLIB, and live karaoke players. Build automatically from associated Track audio above.', 'mds-release-studio' ),
 						} ),
 						control: h( 'textarea', {
 							rows: 10,
@@ -302,6 +297,57 @@
 							placeholder: '[00:12.40] Line one…',
 							onChange: ( e ) => patch( { synced_lrc: e.target.value } ),
 						} ),
+					},
+					{
+						id: 'lyric-translations',
+						label: h( TooltipLabel, {
+							text: __( 'Translations', 'mds-release-studio' ),
+							tip: __( 'Saved AI or manual translations of this Lyric Sheet keyed by ISO language code (e.g. ES, FR, DE). Generate translations via Lyrics Tools -> Polish & Translate above.', 'mds-release-studio' ),
+						} ),
+						control: ( () => {
+							const trans = ( form.translations && typeof form.translations === 'object' && ! Array.isArray( form.translations ) ) ? form.translations : {};
+							const langs = Object.keys( trans );
+							if ( langs.length === 0 ) {
+								return h( 'span', { className: 'description' }, __( 'No translations saved yet. Use AI Translate in Lyrics Tools above to generate and save translated lyric sheets.', 'mds-release-studio' ) );
+							}
+							return h(
+								'div',
+								{ style: { display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' } },
+								langs.map( ( lcode ) => h(
+									'div',
+									{ key: lcode, style: { border: '1px solid #dcdcde', borderRadius: '4px', padding: '10px', background: '#f9f9f9' } },
+									h(
+										'div',
+										{ style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' } },
+										h( 'strong', null, lcode.toUpperCase() ),
+										h(
+											'button',
+											{
+												type: 'button',
+												className: 'button-link button-link-delete',
+												onClick: () => {
+													const next = Object.assign( {}, trans );
+													delete next[ lcode ];
+													patch( { translations: next } );
+												},
+											},
+											__( 'Remove', 'mds-release-studio' )
+										)
+									),
+									h( 'textarea', {
+										rows: 6,
+										className: 'large-text',
+										style: { fontFamily: 'monospace' },
+										value: trans[ lcode ] || '',
+										onChange: ( e ) => {
+											const next = Object.assign( {}, trans );
+											next[ lcode ] = e.target.value;
+											patch( { translations: next } );
+										},
+									} )
+								) )
+							);
+						} )(),
 					},
 					{
 						id: 'lyric-external-url',
@@ -336,11 +382,8 @@
 							} )
 							: h( 'em', null, __( 'Tag selector unavailable.', 'mds-release-studio' ) ),
 					},
-				], __( 'Lyric Sheet Details', 'mds-release-studio' ) )
-			),
-
-			// 2. Backstage Pro & AI Tools Card (Lookup, Audio-to-LRC Sync, AI Polish/Translate, LRCLIB Publish & Exports).
-			typeof ext.renderToolsCard === 'function' ? ext.renderToolsCard( extContext ) : null
+				].filter( Boolean ), __( 'Lyrics Details', 'mds-release-studio' ) )
+			)
 		);
 	}
 

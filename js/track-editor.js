@@ -65,6 +65,7 @@
 			duration_seconds: 0,
 			explicit: false,
 			soundcloud_urn: '',
+			soundcloud_title: '',
 			audio_attachment_id: 0,
 			audio_attachment_url: '',
 			audio_filename: '',
@@ -162,6 +163,12 @@
 			postId: boot.postId,
 			title: ( document.getElementById( 'title' ) && document.getElementById( 'title' ).value ) || boot.title || '',
 			artistName: boot.artistName || '',
+			allArtists: Array.isArray( boot.allArtists ) ? boot.allArtists : [],
+			allLabels: Array.isArray( boot.allLabels ) ? boot.allLabels : [],
+			splitRoles: boot.splitRoles || { composition: [], master: [] },
+			splitRolesUrl: boot.splitRolesUrl || '',
+			linkedLyrics: Array.isArray( boot.linkedLyrics ) ? boot.linkedLyrics : [],
+			openLocalAudioPicker,
 			form,
 			patch,
 			notice: showNotice,
@@ -191,13 +198,13 @@
 		const selectedReleaseTokens = ( form.release_ids || [] ).map( ( id ) => releaseLabelById[ id ] ).filter( Boolean );
 
 		const tabs = [
-			{ id: 'details', label: __( 'Track Details & Audio', 'mds-release-studio' ) },
+			{ id: 'details', label: __( 'Track Details', 'mds-release-studio' ) },
 		];
 		if ( typeof ext.renderSplitsTab === 'function' ) {
-			tabs.push( { id: 'splits', label: __( 'Splits & Ownership', 'mds-release-studio' ) } );
+			tabs.push( { id: 'splits', label: __( 'Splits', 'mds-release-studio' ) } );
 		}
 		if ( typeof ext.renderSyncTab === 'function' ) {
-			tabs.push( { id: 'sync', label: __( 'Sync & AI Metadata', 'mds-release-studio' ) } );
+			tabs.push( { id: 'sync', label: __( 'Sync & Metadata', 'mds-release-studio' ) } );
 		}
 
 		const renderRows = ( rows, label ) =>
@@ -357,74 +364,7 @@
 				], __( 'Master Recording Identifiers', 'mds-release-studio' ) )
 			),
 
-			// 2. Full-Length Audio Sources Card (powers AI BPM/Moods/Style & Synced Lyrics).
-			h(
-				Card,
-				{
-					title: __( 'Full-Length Audio Sources (For AI Sync, BPM, Moods & Lyrics)', 'mds-release-studio' ),
-				},
-				renderRows( [
-					{
-						id: 'track-sc-urn',
-						label: h( TooltipLabel, {
-							text: __( 'SoundCloud Track URN', 'mds-release-studio' ),
-							tip: __( 'SoundCloud Artist Pro track identifier (e.g. soundcloud:tracks:123456789). Streams full-length audio for AI BPM/Moods analysis and Time-Synced Lyrics without uploading files.', 'mds-release-studio' ),
-						} ),
-						control: h(
-							'div',
-							{ style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
-							h( 'input', {
-								type: 'text',
-								className: 'regular-text code',
-								value: form.soundcloud_urn || '',
-								placeholder: 'soundcloud:tracks:123456789',
-								onChange: ( e ) => patch( { soundcloud_urn: e.target.value } ),
-							} ),
-							typeof ext.renderSoundCloudAction === 'function' ? ext.renderSoundCloudAction( extContext ) : null
-						),
-					},
-					{
-						id: 'track-local-audio',
-						label: h( TooltipLabel, {
-							text: __( 'Local Audio File (Upload)', 'mds-release-studio' ),
-							tip: __( 'Upload or select a full-length MP3, WAV, M4A, or FLAC master file in your WordPress Media Library. Used directly by AI Sync analysis and Lyric Tap-Sync / AI Transcription.', 'mds-release-studio' ),
-						} ),
-						control: h(
-							'div',
-							{ style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
-							ActionBtn( { intent: 'secondary', density: 'compact', onClick: openLocalAudioPicker }, form.audio_attachment_id ? __( 'Replace Audio File', 'mds-release-studio' ) : __( 'Upload / Select Audio', 'mds-release-studio' ) ),
-							form.audio_attachment_id
-								? h(
-									Fragment,
-									null,
-									h( 'code', null, form.audio_filename || ( '#' + form.audio_attachment_id ) ),
-									ActionBtn( {
-										intent: 'tertiary',
-										density: 'compact',
-										onClick: () => patch( { audio_attachment_id: 0, audio_attachment_url: '', audio_filename: '' } ),
-									}, __( 'Remove', 'mds-release-studio' ) )
-								)
-								: h( 'span', { className: 'description' }, __( 'No local file attached.', 'mds-release-studio' ) )
-						),
-					},
-					{
-						id: 'track-cloud-audio',
-						label: h( TooltipLabel, {
-							text: __( 'Cloud Audio URL (Dropbox / Google Drive / Direct)', 'mds-release-studio' ),
-							tip: __( 'Paste a Dropbox share link, Google Drive share link, or direct MP3/WAV URL. Dropbox (?dl=0) and Google Drive view links are automatically normalized for playback and AI analysis.', 'mds-release-studio' ),
-						} ),
-						control: h( 'input', {
-							type: 'url',
-							className: 'large-text',
-							value: form.audio_external_url || '',
-							placeholder: 'https://www.dropbox.com/s/.../master.mp3?dl=0  or  https://drive.google.com/file/d/.../view',
-							onChange: ( e ) => patch( { audio_external_url: e.target.value } ),
-						} ),
-					},
-				], __( 'Full-Length Audio Sources', 'mds-release-studio' ) )
-			),
-
-			// 3. Relationships Card (Tag-Cloud Selectors for 1:N Lyrics & Used On Releases).
+			// 2. Relationships Card (Tag-Cloud Selectors for 1:N Lyrics & Used On Releases + Export Lyrics).
 			h(
 				Card,
 				{
@@ -440,18 +380,23 @@
 							text: __( 'Linked Lyric Sheets (1:N)', 'mds-release-studio' ),
 							tip: __( 'A single Master Track can have multiple Lyric Sheet variations (e.g. Original, Radio Edit, Clean, Acoustic, Translation). Type to search and attach Lyric Sheets.', 'mds-release-studio' ),
 						} ),
-						control: FormTokenField
-							? h( FormTokenField, {
-								label: '',
-								value: selectedLyricTokens,
-								suggestions: Object.keys( lyricIdByLabel ),
-								help: __( 'Select one or more Lyric Sheet variations for this track.', 'mds-release-studio' ),
-								onChange: ( tokens ) => {
-									const ids = tokens.map( ( t ) => lyricIdByLabel[ t ] ).filter( Boolean );
-									patch( { lyric_ids: ids } );
-								},
-							} )
-							: h( 'em', null, __( 'Tag selector unavailable.', 'mds-release-studio' ) ),
+						control: h(
+							'div',
+							{ style: { display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' } },
+							FormTokenField
+								? h( FormTokenField, {
+									label: '',
+									value: selectedLyricTokens,
+									suggestions: Object.keys( lyricIdByLabel ),
+									help: __( 'Select one or more Lyric Sheet variations for this track.', 'mds-release-studio' ),
+									onChange: ( tokens ) => {
+										const ids = tokens.map( ( t ) => lyricIdByLabel[ t ] ).filter( Boolean );
+										patch( { lyric_ids: ids } );
+									},
+								} )
+								: h( 'em', null, __( 'Tag selector unavailable.', 'mds-release-studio' ) ),
+							typeof ext.renderTrackLyricsExport === 'function' ? ext.renderTrackLyricsExport( extContext ) : null
+						),
 					},
 					{
 						id: 'track-releases',
